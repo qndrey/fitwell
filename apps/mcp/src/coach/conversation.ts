@@ -58,6 +58,8 @@ export interface ConversationParts {
   startTurn(channel: Channel): Promise<TurnRuntime>;
   sender(channel: Channel): ChannelSender | undefined;
   recordUsage(day: string, usage: Usage, costMicros: number | null): Promise<void>;
+  /** The reply to give instead of a turn when the person has used their allowance for the day, else null. Checked before anything is sent to the model. */
+  limitReply?(): Promise<string | null>;
   now?(): number;
   log?(event: string, detail: Record<string, unknown>): void;
 }
@@ -151,6 +153,14 @@ export class Conversation {
     let state = await store.load();
     // Gone quiet for two days: a fresh start (a waiting confirmation is long stale too).
     if (state.updatedAt && this.now() - state.updatedAt > HISTORY_IDLE_MS) state = emptyState();
+
+    // The day's allowance is used up: said once per message, and nothing is spent on it (not the model, not a photo's download, not a transcript).
+    const limited = await this.parts.limitReply?.();
+    if (limited) {
+      this.parts.log?.('limit', { channel: g.to.channel });
+      await this.reply(g.to, { type: 'text', text: limited });
+      return;
+    }
 
     let history = state.history;
     let input: TurnInput | undefined;

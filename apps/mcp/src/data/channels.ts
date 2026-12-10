@@ -134,3 +134,19 @@ export async function usageOn(db: D1Database, userId: string, day: string): Prom
   const r = await db.prepare('SELECT * FROM coach_usage WHERE user_id = ? AND day = ?').bind(userId, day).first<{ messages: number; input_tokens: number; cached_tokens: number; output_tokens: number; cost_micros: number }>();
   return { messages: r?.messages ?? 0, inputTokens: r?.input_tokens ?? 0, cachedTokens: r?.cached_tokens ?? 0, outputTokens: r?.output_tokens ?? 0, costMicros: r?.cost_micros ?? 0 };
 }
+
+export interface CostReport {
+  day: string;
+  /** People the coach answered that day. */
+  people: number;
+  messages: number;
+  costMicros: number;
+  /** The most one person used that day, to see whether the limits are about right. */
+  topCostMicros: number;
+}
+
+/** What the coach cost on one day, for the owner's daily log line (the days in coach_usage are each person's own local days). */
+export async function costReport(db: D1Database, day: string): Promise<CostReport> {
+  const r = await db.prepare('SELECT COUNT(*) AS people, COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(cost_micros), 0) AS cost, COALESCE(MAX(cost_micros), 0) AS top FROM coach_usage WHERE day = ?').bind(day).first<{ people: number; messages: number; cost: number; top: number }>();
+  return { day, people: r?.people ?? 0, messages: r?.messages ?? 0, costMicros: r?.cost ?? 0, topCostMicros: r?.top ?? 0 };
+}

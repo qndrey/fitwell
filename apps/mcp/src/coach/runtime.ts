@@ -11,10 +11,12 @@ import { offClient } from '../off';
 import { anthropicProvider } from './providers/anthropic';
 import { COACH_SYSTEM, turnContext } from './prompt';
 import { toolboxFor } from './tools';
+import { usageOn } from '../data/channels';
+import { LIMIT_REPLY, limitsFrom, overLimit } from './limits';
 import type { TurnRuntime } from './conversation';
 
 /** ANTHROPIC_API_KEY is a secret (wrangler secret put ANTHROPIC_API_KEY); COACH_MODEL is an optional var that overrides the default. */
-export type CoachEnv = Env & { ANTHROPIC_API_KEY?: string; COACH_MODEL?: string; RESEND_API_KEY?: string };
+export type CoachEnv = Env & { ANTHROPIC_API_KEY?: string; COACH_MODEL?: string; COACH_DAILY_MESSAGES?: string; COACH_DAILY_USD?: string; RESEND_API_KEY?: string };
 
 export const DEFAULT_COACH_MODEL = 'claude-opus-5-5';
 
@@ -47,4 +49,10 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
     classifyError: (e) => provider.classifyError(e),
     close: () => toolbox.close(),
   };
+}
+
+/** The "back tomorrow" reply when the person has used today's allowance (see limits.ts), else null. */
+export async function limitReply(env: CoachEnv, userId: string, now = new Date()): Promise<string | null> {
+  const day = todayIn((await new UserData(env.DB, userId).profile()).timeZone, now);
+  return overLimit(await usageOn(env.DB, userId, day), limitsFrom(env)) ? LIMIT_REPLY : null;
 }

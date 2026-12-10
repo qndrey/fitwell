@@ -47,7 +47,7 @@ const tg: Recipient = { channel: 'telegram', externalId: '1001' };
 const text = (t: string, at = 0, to: Recipient = tg): Inbound => ({ kind: 'message', ...to, blocks: [{ type: 'text', text: t }], receivedAt: at });
 const answer = (yes: boolean, id?: string): Inbound => ({ kind: 'answer', ...tg, yes, ...(id ? { id } : {}), receivedAt: 0 });
 
-async function setup(script: (ModelResponse | Error)[], opts: { now?: () => number; classify?: (e: unknown) => ModelErrorKind; resolve?: (ref: MediaRef) => Promise<Block[]>; views?: boolean } = {}) {
+async function setup(script: (ModelResponse | Error)[], opts: { now?: () => number; classify?: (e: unknown) => ModelErrorKind; resolve?: (ref: MediaRef) => Promise<Block[]>; views?: boolean; limitReply?: () => Promise<string | null> } = {}) {
   const { env } = createTestEnv();
   const user = await signedInUser(env, 'coach@example.com');
   const toolbox = await toolboxFor({ off: cachedOff(env.DB, offlineOff), db: env.DB, publicUrl: 'https://mcp.fitwell.test', user, deleteAccount: async () => {} }, { views: opts.views });
@@ -72,6 +72,7 @@ async function setup(script: (ModelResponse | Error)[], opts: { now?: () => numb
     startTurn: async () => ({ deps: { provider, toolbox, model: 'claude-sonnet-5-5', system: COACH_SYSTEM, context: 'note' }, day: '2026-12-10', classifyError: provider.classifyError, close: async () => void closed++ }),
     sender: () => ({ send: async (to, reply) => void sent.push({ to, reply }), typing: async (to) => void typed.push(to), ...(opts.resolve ? { resolve: opts.resolve } : {}) }),
     recordUsage: async (day, u, cost) => void used.push({ day, tokens: u.inputTokens, cost }),
+    ...(opts.limitReply ? { limitReply: opts.limitReply } : {}),
     now: opts.now,
   };
   return { conv: new Conversation(parts), store, sent, typed, used, requests, env, user, closed: () => closed };
@@ -108,6 +109,40 @@ describe('a burst of messages', () => {
     // 100 input at $2/M + 50 cached at $0.10/M + 20 output at $10/M, per turn.
     expect(t.used).toEqual([{ day: '2026-12-10', tokens: 100, cost: 405 }, { day: '2026-12-10', tokens: 100, cost: 405 }]);
     expect(t.closed()).toBe(2);
+  });
+});
+
+describe('the daily allowance', () => {
+  it('answers with the limit text and does nothing else: no model, no usage, no history', async () => {
+    const t = await setup([], { limitReply: async () => 'Back tomorrow.' });
+    await t.conv.enqueue(text('one more'));
+    await t.conv.process();
+    expect(t.sent).toEqual([{ to: tg, reply: { type: 'text', text: 'Back tomorrow.' } }]);
+    expect(t.requests).toEqual([]);
+    expect(t.used).toEqual([]);
+    expect(t.store.state.history).toEqual([]);
+  });
+
+  it('is checked before a photo is fetched or a voice note transcribed, which cost money too', async () => {
+    let fetched = 0;
+    const t = await setup([], { limitReply: async () => 'Back tomorrow.', resolve: async () => (fetched++, []) });
+    await t.conv.enqueue({ kind: 'message', ...tg, blocks: [{ type: 'media', media: 'voice', fileId: 'v', durationS: 5 }], receivedAt: 0 });
+    await t.conv.process();
+    expect(fetched).toBe(0);
+    expect(t.sent[0]!.reply).toEqual({ type: 'text', text: 'Back tomorrow.' });
+  });
+
+  it('lets a message through again when the limit no longer applies', async () => {
+    let limited: string | null = 'Back tomorrow.';
+    const t = await setup([say('Hi.')], { limitReply: async () => limited });
+    await t.conv.enqueue(text('first'));
+    await t.conv.process();
+    limited = null;
+    await t.conv.enqueue(text('second'));
+    await t.conv.process();
+    expect(t.requests).toHaveLength(1);
+    expect(JSON.stringify(t.requests[0]!.messages)).toContain('second');
+    expect(JSON.stringify(t.requests[0]!.messages)).not.toContain('first');
   });
 });
 

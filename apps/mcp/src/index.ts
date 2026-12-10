@@ -5,6 +5,7 @@ import { mailerFor } from './auth/mailer';
 import { page, privacyBody, supportBody, termsBody } from './auth/pages';
 import { handleRequestAccess } from './auth/requestAccess';
 import { runChallenges } from './digests/challenges';
+import { costReport } from './data/channels';
 import { chatDelivery } from './digests/chat';
 import { runDigests } from './digests/run';
 import { handleUnsubscribe } from './digests/unsubscribe';
@@ -148,6 +149,7 @@ export default {
         secret,
         api: new TelegramApi(token),
         mailer: mailerFor(env as EnvWithOAuth),
+        publicUrl: env.PUBLIC_URL,
         enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),
         forget: (userId) => conversationFor(env, userId).erase(),
         waitUntil: (p) => ctx.waitUntil(p),
@@ -177,6 +179,15 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const reviewEmail = parseReviewLogin((env as EnvWithOAuth).REVIEW_LOGIN)?.email;
     const skip = (email: string) => email === DEV_EMAIL || email.toLowerCase() === reviewEmail;
+    // Once a day, at 06:00 UTC: what the coach cost yesterday, as one log line for the owner (the limits are tuned from it).
+    if (new Date().getUTCHours() === 6) {
+      ctx.waitUntil(
+        costReport(env.DB, new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)).then(
+          (r) => r.messages && console.log('coach_cost', JSON.stringify({ ...r, costUsd: r.costMicros / 1e6, topCostUsd: r.topCostMicros / 1e6 })),
+          (e) => console.error('coach_cost', e instanceof Error ? e.message : String(e)),
+        ),
+      );
+    }
     ctx.waitUntil(
       runChallenges({ db: env.DB, mailer: mailerFor(env as EnvWithOAuth), publicUrl: env.PUBLIC_URL, skip }).then((r) => {
         if (r.closed || r.emailed || r.failed) console.log('challenges', JSON.stringify(r));

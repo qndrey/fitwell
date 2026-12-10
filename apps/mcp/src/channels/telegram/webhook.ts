@@ -42,6 +42,8 @@ export interface TelegramDeps {
   secret: string;
   api: TelegramApi;
   mailer: Mailer;
+  /** The server's public address, for the privacy notice link (/privacy). */
+  publicUrl: string;
   enqueue(userId: string, item: Inbound): Promise<void>;
   /** Erases a person's conversation (history and anything waiting): when they have no chat app linked any more. */
   forget(userId: string): Promise<void>;
@@ -49,7 +51,8 @@ export interface TelegramDeps {
   now?: () => number;
 }
 
-export const HELP = "I am the Fitwell coach. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today's plan, /stop to pause reminders, /unlink to disconnect this chat.";
+export const HELP = "I am the Fitwell coach, an AI. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today's plan, /stop to pause reminders, /unlink to disconnect this chat, /privacy for how your data is used.";
+export const privacyText = (publicUrl: string) => `Fitwell's privacy notice, with what is sent where when you talk to the coach: ${publicUrl}/privacy`;
 export const NOT_A_MEMBER = 'Hi, I am the Fitwell coach. I only talk to people with a Fitwell account. If you have one, send /start to connect this chat (or ask Claude for a link). If not, you can ask for an invitation at https://fitwell.fyi.';
 export const TEXT_ONLY = 'I can read text, photos and voice notes. That kind of message I cannot read yet.';
 export const TODAY = 'What is on my plan for today?';
@@ -145,6 +148,9 @@ class Ctx {
     const name = msg.from.first_name ?? null;
     const text = msg.text?.trim();
     const cmd = command(text);
+
+    // The privacy notice is for everyone, linked or not: it is what someone reads before deciding to connect.
+    if (cmd?.name === 'privacy') return this.say(msg.chat.id, privacyText(this.deps.publicUrl));
 
     // A link made in Claude (t.me/<bot>?start=<code>): works for a stranger and for someone moving to this account.
     if (cmd?.name === 'start' && cmd.arg) return this.linkWithCode(msg.chat.id, externalId, name, cmd.arg, false);

@@ -1,5 +1,6 @@
 // One-time (and after any change below): points the Telegram bot at the Worker and sets its commands and descriptions.
-//   1. Make the bot with @BotFather (/newbot), set its name "Fitwell Coach" and picture there.
+//   1. Make the bot with @BotFather (/newbot) and set its picture there (/setuserpic). In BotFather's /setprivacy leave group privacy on: the coach is for private chats only.
+//      Its name is set below; its privacy policy link is the /privacy command, which every chat can use.
 //   2. wrangler secret put TELEGRAM_BOT_TOKEN        (the token BotFather gave)
 //      wrangler secret put TELEGRAM_WEBHOOK_SECRET   (any long random string: openssl rand -hex 32)
 //   3. TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... npm run telegram:setup -w @fitwell/mcp
@@ -21,9 +22,13 @@ if (secret.length < 24 || !/^[A-Za-z0-9_-]+$/.test(secret)) {
 const api = new TelegramApi(token);
 const me = await api.getMe();
 await api.setWebhook(`${publicUrl}/channels/telegram`, secret);
+await api.setName('Fitwell Coach');
 await api.setCommands([
   { command: 'today', description: "Today's plan" },
   { command: 'help', description: 'What I can do' },
+  { command: 'stop', description: 'Pause reminders' },
+  { command: 'unlink', description: 'Disconnect this chat' },
+  { command: 'privacy', description: 'How your data is used' },
 ]);
 await api.setDescription('Your Fitwell coach: log food and workouts by text, get today\'s plan and see how your week is going. You need a Fitwell account; link this chat from Claude.');
 await api.setShortDescription('Your Fitwell coach: food, training and progress.');

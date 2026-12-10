@@ -82,6 +82,17 @@ function fakeTelegram(failures: Record<string, { code: number; description: stri
   return { api: new TelegramApi('TOKEN', doFetch), calls };
 }
 
+describe('/privacy', () => {
+  it('gives the privacy notice to anyone, connected or not, and never reaches the model', async () => {
+    const h = await harness();
+    await h.post(h.msg('/privacy', 1001));
+    await h.post(h.msg('/privacy', 9999));
+    const sent = h.tg.calls.filter((c) => c.method === 'sendMessage');
+    expect(sent.map((c) => [c.body.chat_id, c.body.text])).toEqual([['1001', expect.stringContaining('https://mcp.fitwell.test/privacy')], ['9999', expect.stringContaining('https://mcp.fitwell.test/privacy')]]);
+    expect(h.queued).toEqual([]);
+  });
+});
+
 describe('the Telegram API client and sender', () => {
   it('calls the bot API with the token in the address and reads the result', async () => {
     const urls: string[] = [];
@@ -127,7 +138,7 @@ async function harness() {
   const forgotten: string[] = [];
   const background: Promise<unknown>[] = [];
   let n = 100;
-  const deps: TelegramDeps = { db: env.DB, secret: SECRET, api: tg.api, mailer: { send: async (m) => void mails.push(m) }, forget: async (id) => void forgotten.push(id), enqueue: async (userId, item) => void queued.push({ userId, item }), waitUntil: (p) => void background.push(p), now: () => 1_700_000_000_000 };
+  const deps: TelegramDeps = { db: env.DB, secret: SECRET, api: tg.api, mailer: { send: async (m) => void mails.push(m) }, publicUrl: 'https://mcp.fitwell.test', forget: async (id) => void forgotten.push(id), enqueue: async (userId, item) => void queued.push({ userId, item }), waitUntil: (p) => void background.push(p), now: () => 1_700_000_000_000 };
   const post = async (update: object, headers: Record<string, string> = { 'X-Telegram-Bot-Api-Secret-Token': SECRET }) => {
     const res = await handleTelegram(new Request('https://mcp.fitwell.test/channels/telegram', { method: 'POST', headers, body: JSON.stringify({ update_id: ++n, ...update }) }), deps);
     await Promise.all(background.splice(0));

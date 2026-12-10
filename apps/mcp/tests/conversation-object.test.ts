@@ -1,7 +1,7 @@
 // The Durable Object shell: the alarm that gathers a burst, erase, and a turn that cannot start. Storage is a Map with the alarm calls.
 import { describe, expect, it, vi } from 'vitest';
-import { ConversationObject } from '../src/coach/conversationObject';
-import { BATCH_MS, type Inbound } from '../src/coach/conversation';
+import { ConversationObject, MAX_INBOX } from '../src/coach/conversationObject';
+import { BATCH_MS, HISTORY_IDLE_MS, type Inbound } from '../src/coach/conversation';
 import { registerConnector, senderFor } from '../src/channels/registry';
 import { createTestEnv } from './support/env';
 import { signedInUser } from './support/mcp';
@@ -72,6 +72,46 @@ describe('the conversation object', () => {
     await obj.erase();
     expect(s.data.size).toBe(0);
     expect(s.alarm()).toBeNull();
+  });
+});
+
+describe('keeping and forgetting the conversation', () => {
+  const state = (updatedAt: number) => ({ history: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }], pending: null, updatedAt });
+
+  it('drops messages beyond what can wait for a turn', async () => {
+    const { env } = createTestEnv();
+    const { s, obj } = make(env);
+    for (let i = 0; i < MAX_INBOX + 25; i++) await obj.enqueue('u1', message(`m${i}`));
+    expect((s.data.get('inbox') as Inbound[]).length).toBe(MAX_INBOX);
+  });
+
+  it('sets an alarm for the expiry after a turn, two days after the last message', async () => {
+    const { env } = createTestEnv();
+    const { s, obj } = make(env);
+    const last = Date.now() - 3_600_000;
+    await s.api.put('userId', 'u1');
+    await s.api.put('state', state(last));
+    await obj.alarm();
+    expect(s.alarm()).toBe(last + HISTORY_IDLE_MS + 1000);
+    expect(s.data.get('state')).toBeDefined();
+  });
+
+  it('erases the conversation at that alarm, and keeps nothing', async () => {
+    const { env } = createTestEnv();
+    const { s, obj } = make(env);
+    await s.api.put('userId', 'u1');
+    await s.api.put('state', state(Date.now() - HISTORY_IDLE_MS - 5_000));
+    await obj.alarm();
+    expect(s.data.size).toBe(0);
+  });
+
+  it('does not let the far-off expiry alarm delay the answer to a new message', async () => {
+    const { env } = createTestEnv();
+    const { s, obj } = make(env);
+    await s.api.setAlarm(Date.now() + HISTORY_IDLE_MS);
+    const before = Date.now();
+    await obj.enqueue('u1', message('hello'));
+    expect(s.alarm()!).toBeLessThanOrEqual(before + BATCH_MS + 1000);
   });
 });
 

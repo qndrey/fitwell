@@ -57,6 +57,9 @@ export class TelegramApi {
   setCommands(commands: { command: string; description: string }[]) {
     return this.call('setMyCommands', { commands });
   }
+  setName(name: string) {
+    return this.call('setMyName', { name });
+  }
   setDescription(description: string) {
     return this.call('setMyDescription', { description });
   }

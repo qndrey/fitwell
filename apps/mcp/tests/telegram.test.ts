@@ -3,6 +3,7 @@ import worker from '../src/index';
 import { TelegramApi, TelegramError } from '../src/channels/telegram/api';
 import { telegramSender } from '../src/channels/telegram';
 import { escapeHtml, MAX_TEXT, renderReply, splitHtml, toHtml } from '../src/channels/telegram/render';
+import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, VOICE_TOO_LONG } from '../src/channels/telegram/media';
 import { handleTelegram, HELP, NOT_A_MEMBER, TEXT_ONLY, TODAY, type TelegramDeps } from '../src/channels/telegram/webhook';
 import type { Inbound } from '../src/coach/conversation';
 import type { Mail } from '../src/auth/mailer';
@@ -188,11 +189,36 @@ describe('the webhook', () => {
     expect(h.queued.map((q) => (q.item as { blocks: { text: string }[] }).blocks[0]!.text)).toEqual([TODAY]);
   });
 
-  it('says it reads only text for now when sent a photo', async () => {
+  it('says what it cannot read when sent something else', async () => {
     const h = await harness();
-    await h.post(h.msg(undefined, 1001, { photo: [{ file_id: 'x' }] }));
+    await h.post(h.msg(undefined, 1001, { sticker: { file_id: 's' } }));
     expect(h.tg.calls[0]!.body.text).toBe(TEXT_ONLY);
     expect(h.queued).toEqual([]);
+  });
+
+  it('hands a photo to the coach by reference (the largest size), with its caption', async () => {
+    const h = await harness();
+    await h.post(h.msg(undefined, 1001, { caption: 'my lunch', photo: [{ file_id: 'small', file_size: 900 }, { file_id: 'big', file_size: 90_000 }] }));
+    expect(h.queued[0]!.item).toMatchObject({ kind: 'message', blocks: [{ type: 'text', text: 'my lunch' }, { type: 'media', media: 'photo', fileId: 'big' }] });
+    // Nothing was downloaded here: that happens when the turn runs.
+    expect(h.tg.calls).toEqual([]);
+  });
+
+  it('hands over a voice note with its length, and refuses one that is too long or a photo that is too big', async () => {
+    const h = await harness();
+    await h.post(h.msg(undefined, 1001, { voice: { file_id: 'v1', duration: 45 } }));
+    expect(h.queued[0]!.item).toMatchObject({ blocks: [{ type: 'media', media: 'voice', fileId: 'v1', durationS: 45 }] });
+    await h.post(h.msg(undefined, 1001, { voice: { file_id: 'v2', duration: 121 } }));
+    await h.post(h.msg(undefined, 1001, { photo: [{ file_id: 'huge', file_size: MAX_PHOTO_BYTES + 1 }] }));
+    expect(h.queued).toHaveLength(1);
+    expect(h.tg.calls.map((c) => c.body.text)).toEqual([VOICE_TOO_LONG, PHOTO_TOO_BIG]);
+  });
+
+  it('does not take a stranger\'s photo or voice note', async () => {
+    const h = await harness();
+    await h.post(h.msg(undefined, 9999, { photo: [{ file_id: 'x', file_size: 10 }] }));
+    expect(h.queued).toEqual([]);
+    expect(h.tg.calls[0]!.body.text).toBe(NOT_A_MEMBER);
   });
 
   it('turns a Yes or No button into an answer for that question, and takes the buttons off', async () => {

@@ -1,4 +1,5 @@
 // What every chat app connector (Telegram, WhatsApp, iMessage) looks like to the coach. The coach never knows which app it is in beyond this.
+import type { Block } from '../coach/types';
 import type { Channel } from '../data/channels';
 
 export type { Channel };
@@ -14,8 +15,24 @@ export interface Recipient {
   externalId: string;
 }
 
+/**
+ * A photo or a voice note the person sent, by reference: the file stays at the app until the turn that needs it (a Durable Object value is
+ * limited to 2 MB, and the bytes are only worth fetching, and paying to transcribe, when the coach is about to read them).
+ */
+export interface MediaRef {
+  type: 'media';
+  media: 'photo' | 'voice';
+  fileId: string;
+  durationS?: number;
+}
+
+/** A media file that cannot be used; the message is meant for the person ("That photo is too big (5 MB at most)."). */
+export class MediaError extends Error {}
+
 export interface ChannelSender {
   send(to: Recipient, reply: CoachReply): Promise<void>;
+  /** Fetches a photo (as an image block) or transcribes a voice note (as a text block). Throws MediaError for what the person should hear about. */
+  resolve?(ref: MediaRef): Promise<Block[]>;
   /** "typing…" while a turn runs, where the app has it. */
   typing?(to: Recipient): Promise<void>;
 }

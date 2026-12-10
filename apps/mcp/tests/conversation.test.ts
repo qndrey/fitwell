@@ -1,11 +1,11 @@
 // The conversation of one person: batching, one turn at a time, confirmations by answer, history upkeep. In-memory storage, a scripted model,
 // the real tools, a recording chat sender.
 import { describe, expect, it } from 'vitest';
-import { BATCH_MS, compact, Conversation, emptyState, HISTORY_IDLE_MS, MAX_HISTORY, STORED_RESULT_CHARS, type ConversationParts, type ConversationState, type ConversationStore, type Inbound } from '../src/coach/conversation';
+import { BATCH_MS, compact, Conversation, emptyState, HISTORY_IDLE_MS, MAX_HISTORY, STORED_RESULT_CHARS, type ConversationParts, type ConversationState, type ConversationStore, type Inbound, type InboundBlock } from '../src/coach/conversation';
 import { COACH_SYSTEM } from '../src/coach/prompt';
 import { toolboxFor } from '../src/coach/tools';
 import type { Block, ModelErrorKind, ModelProvider, ModelResponse, ModelRequest, Msg } from '../src/coach/types';
-import type { CoachReply, Recipient } from '../src/channels/types';
+import { MediaError, type CoachReply, type MediaRef, type Recipient } from '../src/channels/types';
 import { cachedOff } from '../src/data/offCache';
 import { createTestEnv } from './support/env';
 import { offlineOff, signedInUser } from './support/mcp';
@@ -47,7 +47,7 @@ const tg: Recipient = { channel: 'telegram', externalId: '1001' };
 const text = (t: string, at = 0, to: Recipient = tg): Inbound => ({ kind: 'message', ...to, blocks: [{ type: 'text', text: t }], receivedAt: at });
 const answer = (yes: boolean, id?: string): Inbound => ({ kind: 'answer', ...tg, yes, ...(id ? { id } : {}), receivedAt: 0 });
 
-async function setup(script: (ModelResponse | Error)[], opts: { now?: () => number; classify?: (e: unknown) => ModelErrorKind } = {}) {
+async function setup(script: (ModelResponse | Error)[], opts: { now?: () => number; classify?: (e: unknown) => ModelErrorKind; resolve?: (ref: MediaRef) => Promise<Block[]> } = {}) {
   const { env } = createTestEnv();
   const user = await signedInUser(env, 'coach@example.com');
   const toolbox = await toolboxFor({ off: cachedOff(env.DB, offlineOff), db: env.DB, publicUrl: 'https://mcp.fitwell.test', user, deleteAccount: async () => {} });
@@ -70,7 +70,7 @@ async function setup(script: (ModelResponse | Error)[], opts: { now?: () => numb
   const parts: ConversationParts = {
     store,
     startTurn: async () => ({ deps: { provider, toolbox, model: 'claude-sonnet-5-5', system: COACH_SYSTEM, context: 'note' }, day: '2026-12-10', classifyError: provider.classifyError, close: async () => void closed++ }),
-    sender: () => ({ send: async (to, reply) => void sent.push({ to, reply }), typing: async (to) => void typed.push(to) }),
+    sender: () => ({ send: async (to, reply) => void sent.push({ to, reply }), typing: async (to) => void typed.push(to), ...(opts.resolve ? { resolve: opts.resolve } : {}) }),
     recordUsage: async (day, u, cost) => void used.push({ day, tokens: u.inputTokens, cost }),
     now: opts.now,
   };
@@ -108,6 +108,68 @@ describe('a burst of messages', () => {
     // 100 input at $2/M + 50 cached at $0.10/M + 20 output at $10/M, per turn.
     expect(t.used).toEqual([{ day: '2026-12-10', tokens: 100, cost: 405 }, { day: '2026-12-10', tokens: 100, cost: 405 }]);
     expect(t.closed()).toBe(2);
+  });
+});
+
+describe('photos and voice notes', () => {
+  const photo: MediaRef = { type: 'media', media: 'photo', fileId: 'p1' };
+  const voice: MediaRef = { type: 'media', media: 'voice', fileId: 'v1', durationS: 5 };
+  const withMedia = (blocks: InboundBlock[], at = 0): Inbound => ({ kind: 'message', ...tg, blocks, receivedAt: at });
+  const resolve = async (ref: MediaRef): Promise<Block[]> =>
+    ref.media === 'photo' ? [{ type: 'image', mediaType: 'image/jpeg', data: 'QUJD' }] : [{ type: 'text', text: '[Voice note, transcribed by machine and possibly inexact] two eggs' }];
+
+  it('are fetched at turn time and read by the model with the words around them', async () => {
+    const t = await setup([say('Logged.')], { resolve });
+    await t.conv.enqueue(withMedia([{ type: 'text', text: 'my lunch' }, photo]));
+    await t.conv.enqueue(withMedia([voice], 1));
+    await t.conv.process();
+    expect(t.requests[0]!.messages[0]!.content).toEqual([
+      { type: 'text', text: 'my lunch' },
+      { type: 'image', mediaType: 'image/jpeg', data: 'QUJD' },
+      { type: 'text', text: '[Voice note, transcribed by machine and possibly inexact] two eggs' },
+    ]);
+    expect(t.typed.length).toBe(1);
+  });
+
+  it('are not kept in the history as images afterwards', async () => {
+    const t = await setup([say('Logged.')], { resolve });
+    await t.conv.enqueue(withMedia([photo]));
+    await t.conv.process();
+    expect(JSON.stringify(t.store.state.history)).not.toContain('QUJD');
+    expect(JSON.stringify(t.store.state.history)).toContain('[photo]');
+  });
+
+  it('answer with the reason, and no model call, when the only thing sent cannot be used', async () => {
+    const t = await setup([], { resolve: async () => { throw new MediaError('That photo is too big (5 MB at most). Send a smaller one.'); } });
+    await t.conv.enqueue(withMedia([photo]));
+    await t.conv.process();
+    expect(t.requests.length).toBe(0);
+    expect(t.sent).toEqual([{ to: tg, reply: { type: 'text', text: 'That photo is too big (5 MB at most). Send a smaller one.' } }]);
+    expect(t.used).toEqual([]);
+  });
+
+  it('let the rest of the message through, with a note, when one file cannot be used', async () => {
+    const t = await setup([say('I could not see the photo, but logged the rice.')], { resolve: async (r) => { if (r.media === 'photo') throw new MediaError('That photo is too big.'); return resolve(r); } });
+    await t.conv.enqueue(withMedia([{ type: 'text', text: 'had rice' }, photo]));
+    await t.conv.process();
+    const blocks = t.requests[0]!.messages[0]!.content;
+    expect(blocks[0]).toEqual({ type: 'text', text: 'had rice' });
+    expect(blocks[1]).toEqual({ type: 'text', text: '[An attachment (photo) could not be read: That photo is too big.]' });
+  });
+
+  it('say they could not be read, in general words, when the fetch fails for another reason', async () => {
+    const t = await setup([], { resolve: async () => { throw new Error('socket hang up'); } });
+    await t.conv.enqueue(withMedia([photo]));
+    await t.conv.process();
+    expect(t.sent[0]!.reply).toEqual({ type: 'text', text: 'I could not read that file. Try sending it again.' });
+    expect(t.requests.length).toBe(0);
+  });
+
+  it('are declined by an app that cannot read them', async () => {
+    const t = await setup([]);
+    await t.conv.enqueue(withMedia([voice]));
+    await t.conv.process();
+    expect(t.sent[0]!.reply).toEqual({ type: 'text', text: 'I cannot read that kind of message here yet.' });
   });
 });
 

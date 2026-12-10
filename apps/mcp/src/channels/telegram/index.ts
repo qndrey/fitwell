@@ -2,13 +2,15 @@
 import { registerConnector } from '../registry';
 import type { ChannelSender } from '../types';
 import { TelegramApi, TelegramError } from './api';
+import { resolveTelegramMedia, whisper, type Transcriber } from './media';
 import { renderReply } from './render';
 
 /** The three are secrets (wrangler secret put): the bot's token, the webhook's secret, and the bot's @name (for the link Claude gives out). */
 export type TelegramEnv = Env & { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_WEBHOOK_SECRET?: string; TELEGRAM_BOT_USERNAME?: string };
 
-export function telegramSender(api: TelegramApi): ChannelSender {
+export function telegramSender(api: TelegramApi, transcriber?: Transcriber): ChannelSender {
   return {
+    resolve: (ref) => resolveTelegramMedia(api, ref, transcriber, (event, detail) => console.log('coach', event, JSON.stringify(detail))),
     async send(to, reply) {
       try {
         for (const part of renderReply(reply)) await api.sendMessage(to.externalId, part.text, part.markup);
@@ -24,7 +26,8 @@ export function telegramSender(api: TelegramApi): ChannelSender {
 
 registerConnector('telegram', (env) => {
   const token = (env as TelegramEnv).TELEGRAM_BOT_TOKEN;
-  return token ? telegramSender(new TelegramApi(token)) : undefined;
+  const ai = (env as { AI?: Ai }).AI;
+  return token ? telegramSender(new TelegramApi(token), ai ? whisper(ai) : undefined) : undefined;
 });
 
 export { handleTelegram } from './webhook';

@@ -194,12 +194,17 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 ### PR T5. Photos, voice and barcodes
 
-- **Photos** come in through `getFile`, are downloaded on the Worker and sent to Claude as base64 images. Meal photos follow the server instructions as written: name each item, `search_foods`, estimate grams, log with `amount_estimated`.
-- **Barcodes:** the prompt asks the coach to read the digits off a barcode photo and call `lookup_barcode`.
-- **Voice notes** are transcribed with Workers AI's Whisper model (an `AI` binding; the audio stays on Cloudflare). The transcript goes to the coach as text, marked as a voice note.
-- **Limits:** photos up to 5 MB and voice up to 2 minutes. Anything larger gets a fixed reply.
+- **By reference, not by value:** the webhook puts only a reference (`MediaRef`: app file id, kind, length) in the person's inbox, because a Durable Object value is limited to 2 MB. The file is fetched when the turn runs, with "typing…" showing.
+- **Photos** come in through `getFile`, are downloaded on the Worker and sent to Claude as base64 image blocks (the largest size Telegram makes, at most 1280 px). Meal photos follow the server instructions as written: name each item, `search_foods`, estimate grams, log with `amount_estimated`. The photo is replaced by a "[photo]" note in the stored history once the turn is over.
+- **Barcodes:** the prompt asks the coach to read the digits off a barcode photo and call `lookup_barcode`, and to ask for them typed when they are unreadable.
+- **Voice notes** are transcribed with Workers AI's `@cf/openai/whisper-large-v3-turbo` (an `AI` binding; the audio stays on Cloudflare), behind a small `Transcriber` interface so the model can be swapped. The transcript goes to the coach as text marked "[Voice note, transcribed by machine and possibly inexact]".
+  - **Open risk:** Cloudflare does not list OGG/Opus, Telegram's voice format, among the formats this model accepts. Test a real voice note after deploying. If it fails, the person is asked to type and the error is logged; the fix is a different model behind the same interface.
+- **Limits:** photos up to 5 MB and voice up to 2 minutes (and 10 MB of audio). Anything larger gets a fixed reply and no model call.
+- **A file that cannot be used:** if it was the only thing sent, the person gets the reason and no model call; if there are other words, the coach sees a note about the failed attachment and answers the rest.
 
-*Done when:* a test with a recorded photo update produces an image block in the model request.
+*Done when:* a test with a recorded photo update produces an image block in the model request, and a voice note reaches the model as a transcript. (Done with fakes: `tests/telegram-media.test.ts`, `tests/conversation.test.ts`. Real Whisper and real Telegram files are still to try.)
+
+---
 
 ### PR T6. The coach texts first
 

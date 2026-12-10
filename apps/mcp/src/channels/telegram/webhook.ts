@@ -9,8 +9,10 @@ import type { Mailer } from '../../auth/mailer';
 import { sameDigest, sha256 } from '../../auth/secrets';
 import type { Inbound } from '../../coach/conversation';
 import { claimInbound, consumeLinkToken, findIdentity, identitiesOf, linkIdentity, setNotify, touchInbound, unlinkIdentity } from '../../data/channels';
+import type { MediaRef } from '../types';
 import { ASK_EMAIL, beginLinking, cancelLinking, CANCELLED, handleLinkingText } from '../linking';
 import type { TelegramApi } from './api';
+import { MAX_PHOTO_BYTES, MAX_VOICE_SECONDS, PHOTO_TOO_BIG, VOICE_TOO_LONG } from './media';
 
 interface TgUser {
   id: number;
@@ -22,6 +24,10 @@ interface TgMessage {
   from?: TgUser;
   chat: { id: number; type: string };
   text?: string;
+  caption?: string;
+  /** The same picture in several sizes, smallest first; Telegram makes the largest at most 1280 px. */
+  photo?: { file_id: string; file_size?: number }[];
+  voice?: { file_id: string; duration: number; file_size?: number };
 }
 interface TgUpdate {
   update_id: number;
@@ -44,7 +50,7 @@ export interface TelegramDeps {
 
 export const HELP = "I am the Fitwell coach. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today's plan, /stop to pause reminders, /unlink to disconnect this chat.";
 export const NOT_A_MEMBER = 'Hi, I am the Fitwell coach. I only talk to people with a Fitwell account. If you have one, send /start to connect this chat (or ask Claude for a link). If not, you can ask for an invitation at https://fitwell.fyi.';
-export const TEXT_ONLY = 'I can only read text for now. Photos and voice notes are coming soon.';
+export const TEXT_ONLY = 'I can read text, photos and voice notes. That kind of message I cannot read yet.';
 export const TODAY = 'What is on my plan for today?';
 export const JUST_CONNECTED = 'I just connected this chat to my Fitwell account. Say hello in a line. If my account is new, start the setup.';
 export const BAD_LINK = 'That link has expired or was already used. Ask Claude for a new one, or send /start here to connect with a code.';
@@ -135,6 +141,14 @@ class Ctx {
     if (!identity) return this.stranger(msg.chat.id, externalId, name, text, cmd?.name);
 
     await touchInbound(db, 'telegram', externalId, this.now);
+    // A photo or voice note goes to the coach as a reference: the file is fetched (and a voice note transcribed) when its turn runs.
+    const media = this.media(msg);
+    if (media === 'too_big') return this.say(msg.chat.id, PHOTO_TOO_BIG);
+    if (media === 'too_long') return this.say(msg.chat.id, VOICE_TOO_LONG);
+    if (media) {
+      const caption = msg.caption?.trim();
+      return this.deps.enqueue(identity.userId, { kind: 'message', channel: 'telegram', externalId, blocks: [...(caption ? [{ type: 'text' as const, text: caption }] : []), media], receivedAt: this.now });
+    }
     if (!text) return this.say(msg.chat.id, TEXT_ONLY);
     switch (cmd?.name) {
       case 'start':
@@ -151,6 +165,13 @@ class Ctx {
     }
     const content = cmd?.name === 'today' ? TODAY : text;
     await this.deps.enqueue(identity.userId, { kind: 'message', channel: 'telegram', externalId, blocks: [{ type: 'text', text: content }], receivedAt: this.now });
+  }
+
+  private media(msg: TgMessage): MediaRef | 'too_big' | 'too_long' | undefined {
+    const photo = msg.photo?.at(-1);
+    if (photo) return (photo.file_size ?? 0) > MAX_PHOTO_BYTES ? 'too_big' : { type: 'media', media: 'photo', fileId: photo.file_id };
+    if (msg.voice) return msg.voice.duration > MAX_VOICE_SECONDS ? 'too_long' : { type: 'media', media: 'voice', fileId: msg.voice.file_id, durationS: msg.voice.duration };
+    return undefined;
   }
 
   private async stranger(chatId: number, externalId: string, name: string | null, text: string | undefined, cmd: string | undefined): Promise<void> {

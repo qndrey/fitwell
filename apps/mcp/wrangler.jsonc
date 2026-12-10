@@ -39,6 +39,8 @@
   // in the EU jurisdiction (conversationFor), like D1.
   "durable_objects": { "bindings": [{ "name": "CONVERSATIONS", "class_name": "ConversationObject" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConversationObject"] }],
+  // Speech to text for voice notes in chat apps (Whisper); the audio stays on Cloudflare.
+  "ai": { "binding": "AI" },
   // Fallback sender when RESEND_API_KEY is not set (local development). On the free plan only verified destination addresses can receive these.
   "send_email": [{ "name": "EMAIL" }]
 }

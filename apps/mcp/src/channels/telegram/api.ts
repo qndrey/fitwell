@@ -63,6 +63,16 @@ export class TelegramApi {
   setShortDescription(shortDescription: string) {
     return this.call('setMyShortDescription', { short_description: shortDescription });
   }
+  /** Where a file the person sent can be fetched, and its size when Telegram knows it. */
+  getFile(fileId: string) {
+    return this.call<{ file_path?: string; file_size?: number }>('getFile', { file_id: fileId });
+  }
+  /** The bytes of a file (Telegram allows 20 MB through the bot API). */
+  async download(filePath: string): Promise<ArrayBuffer> {
+    const res = await this.doFetch(`https://api.telegram.org/file/bot${this.token}/${filePath}`);
+    if (!res.ok) throw new TelegramError('download', res.status, 'the file could not be fetched');
+    return res.arrayBuffer();
+  }
   getMe() {
     return this.call<{ id: number; username: string }>('getMe');
   }

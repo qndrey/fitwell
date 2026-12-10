@@ -8,7 +8,7 @@
 import { runTurn, declinePending, type PendingConfirm, type TurnDeps, type TurnInput, type TurnResult } from './loop';
 import { costMicros } from './pricing';
 import type { Block, ModelErrorKind, Msg, Usage } from './types';
-import type { Channel, ChannelSender, CoachReply, Recipient } from '../channels/types';
+import { MediaError, type Channel, type ChannelSender, type CoachReply, type MediaRef, type Recipient } from '../channels/types';
 
 /** Messages this close together are one turn. */
 export const BATCH_MS = 1500;
@@ -21,7 +21,10 @@ export const STORED_RESULT_CHARS = 6_000;
 /** "typing…" lasts a few seconds in the apps, so it is repeated this often while a turn runs. */
 export const TYPING_EVERY_MS = 4_000;
 
-export type Inbound = { channel: Channel; externalId: string; receivedAt: number } & ({ kind: 'message'; blocks: Block[] } | { kind: 'answer'; yes: boolean; /** The confirmation it answers (from the button); absent when the app has no buttons. */ id?: string });
+/** What a message holds when it arrives: words, and photos or voice notes still at the app (MediaRef). */
+export type InboundBlock = Block | MediaRef;
+
+export type Inbound = { channel: Channel; externalId: string; receivedAt: number } & ({ kind: 'message'; blocks: InboundBlock[] } | { kind: 'answer'; yes: boolean; /** The confirmation it answers (from the button); absent when the app has no buttons. */ id?: string });
 
 export interface ConversationState {
   history: Msg[];
@@ -87,7 +90,7 @@ export function compact(history: Msg[]): Msg[] {
   return out;
 }
 
-type Group = { kind: 'message'; blocks: Block[]; to: Recipient } | { kind: 'answer'; yes: boolean; id?: string; to: Recipient };
+type Group = { kind: 'message'; blocks: InboundBlock[]; to: Recipient } | { kind: 'answer'; yes: boolean; id?: string; to: Recipient };
 
 /** Consecutive messages are one; an answer to a confirmation stands alone. Each group is answered where its last item came from. */
 function group(items: Inbound[]): Group[] {
@@ -150,7 +153,7 @@ export class Conversation {
     if (state.updatedAt && this.now() - state.updatedAt > HISTORY_IDLE_MS) state = emptyState();
 
     let history = state.history;
-    let input: TurnInput;
+    let input: TurnInput | undefined;
     if (g.kind === 'answer') {
       // No change waiting, or this button belongs to an older question: nothing is run.
       if (!state.pending || (g.id !== undefined && g.id !== state.pending.toolUseId)) {
@@ -161,14 +164,22 @@ export class Conversation {
     } else {
       // Something else instead of an answer: the waiting change is dropped, not made.
       if (state.pending) history = declinePending(history, state.pending);
-      input = { type: 'message', content: g.blocks };
     }
 
     let runtime: TurnRuntime | undefined;
     const typing = this.startTyping(g.to);
     try {
+      if (g.kind === 'message') {
+        // Photos are fetched and voice notes transcribed now, with "typing…" showing; a file that cannot be used is said so, and the rest goes on.
+        const got = await this.resolve(g);
+        if (!got.blocks.length) {
+          await this.reply(g.to, { type: 'text', text: got.reasons.join(' ') });
+          return;
+        }
+        input = { type: 'message', content: got.blocks };
+      }
       runtime = await this.parts.startTurn(g.to.channel);
-      const result: TurnResult = await runTurn(runtime.deps, history, input);
+      const result: TurnResult = await runTurn(runtime.deps, history, input!);
       await store.save({ history: compact(result.history), pending: result.type === 'confirm' ? result.pending : null, updatedAt: this.now() });
       await this.parts.recordUsage(runtime.day, result.usage, costMicros(result.model, result.usage));
       this.parts.log?.('turn', { channel: g.to.channel, rounds: result.rounds, model: result.model, input: result.usage.inputTokens, cached: result.usage.cachedInputTokens, output: result.usage.outputTokens });
@@ -188,6 +199,34 @@ export class Conversation {
       typing.stop();
       await runtime?.close().catch(() => {});
     }
+  }
+
+  /**
+   * The message as the model reads it. A photo or voice note that cannot be used becomes a note in the text (so the coach can say so in its own
+   * words) when there are other words in the message; when nothing else is left, `blocks` is empty and `reasons` is the answer to the person.
+   */
+  private async resolve(g: Extract<Group, { kind: 'message' }>): Promise<{ blocks: Block[]; reasons: string[] }> {
+    const sender = this.parts.sender(g.to.channel);
+    const blocks: Block[] = [];
+    const reasons: string[] = [];
+    for (const b of g.blocks) {
+      if (b.type !== 'media') {
+        blocks.push(b);
+        continue;
+      }
+      try {
+        if (!sender?.resolve) throw new MediaError('I cannot read that kind of message here yet.');
+        blocks.push(...(await sender.resolve(b)));
+      } catch (e) {
+        const reason = e instanceof MediaError ? e.message : 'I could not read that file. Try sending it again.';
+        if (!(e instanceof MediaError)) this.parts.log?.('media_failed', { channel: g.to.channel, media: b.media, error: e instanceof Error ? e.message : 'unknown' });
+        reasons.push(reason);
+        blocks.push({ type: 'text', text: `[An attachment (${b.media === 'photo' ? 'photo' : 'voice note'}) could not be read: ${reason}]` });
+      }
+    }
+    // Only notes about failures and nothing the person wrote or sent: no turn, just the reasons.
+    const useful = blocks.some((b) => b.type === 'image' || (b.type === 'text' && !b.text.startsWith('[An attachment (')));
+    return { blocks: useful ? blocks : [], reasons };
   }
 
   private startTyping(to: Recipient): { stop(): void } {

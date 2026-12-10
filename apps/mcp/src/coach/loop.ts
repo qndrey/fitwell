@@ -56,6 +56,19 @@ const textOf = (blocks: Block[]) =>
 type ToolUse = Extract<Block, { type: 'tool_use' }>;
 type ToolResult = Extract<Block, { type: 'tool_result' }>;
 
+/**
+ * The person wrote something else instead of answering a confirmation: the change is not made, and the history is made whole again
+ * (every tool call needs an answer before the next message), so the new message can follow.
+ */
+export function declinePending(history: Msg[], pending: PendingConfirm): Msg[] {
+  const last = history[history.length - 1];
+  const uses = last?.role === 'assistant' ? last.content.filter((b): b is ToolUse => b.type === 'tool_use') : [];
+  if (!uses.some((u) => u.id === pending.toolUseId)) return history;
+  const done = new Map(pending.results.map((r) => [r.toolUseId, r] as const));
+  const results = uses.map((u): ToolResult => done.get(u.id) ?? { type: 'tool_result', toolUseId: u.id, text: 'Not run: the person moved on without answering. Nothing was changed.', isError: true });
+  return [...history, { role: 'user', content: results }];
+}
+
 export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput): Promise<TurnResult> {
   const messages: Msg[] = [...history];
   let usage = noUsage();

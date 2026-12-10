@@ -1,0 +1,22 @@
+// Which connector sends for which app. Connectors register here as they are built (Telegram in T3, WhatsApp in W2, iMessage in I2);
+// until one exists the coach has nowhere to answer and says so in the log.
+import type { Capabilities } from '../coach/prompt';
+import type { Channel, ChannelSender } from './types';
+
+/** What each app can show. Views stay 'none' until the Mini App (T7) and the view links exist. */
+export const CAPABILITIES: Record<Channel, Capabilities> = {
+  telegram: { views: 'none', buttons: true, format: 'html' },
+  whatsapp: { views: 'none', buttons: true, format: 'whatsapp' },
+  imessage: { views: 'none', buttons: false, format: 'plain' },
+};
+
+const connectors = new Map<Channel, (env: Env) => ChannelSender>();
+
+/** A connector says how to build its sender from the Worker's env (its token, its API address). */
+export function registerConnector(channel: Channel, make: (env: Env) => ChannelSender): void {
+  connectors.set(channel, make);
+}
+
+export function senderFor(env: Env, channel: Channel): ChannelSender | undefined {
+  return connectors.get(channel)?.(env);
+}

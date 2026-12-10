@@ -12,7 +12,10 @@ import { handleImport } from './import/routes';
 import { cachedOff } from './data/offCache';
 import { deleteUser, findUser, inviteUser, recordLogin, type User } from './data/users';
 import { offClient } from './off';
+import { conversationFor } from './coach/conversationObject';
 import { createServer } from './server';
+
+export { ConversationObject } from './coach/conversationObject';
 
 /** What completeAuthorization() stored for the token: the signed-in person. */
 interface Props {
@@ -53,6 +56,9 @@ async function serveMcp(request: Request, env: Env & OptionalSecrets & { REVIEW_
           // Sign out everywhere first, then erase the data.
           if (oauth) for (const g of (await oauth.listUserGrants(user.id)).items) await oauth.revokeGrant(g.id, user.id);
           await deleteUser(env.DB, user);
+          // The chat history and anything waiting for the coach go too.
+          // (Absent only in the test environment, which has no Durable Objects.)
+          if (env.CONVERSATIONS) await conversationFor(env, user.id).erase();
         },
       }),
     { onerror: (e) => console.error('mcp', e.message) },

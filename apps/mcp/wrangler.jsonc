@@ -27,12 +27,18 @@
     // Contact on the privacy notice (/privacy).
     "CONTACT_EMAIL": "hello@fitwell.fyi",
     // Comma-separated: these people also get the owner's invitation tools (list, approve, add or remove invitations from Claude).
-    "ADMIN_EMAILS": "qndrey@proton.me"
+    "ADMIN_EMAILS": "qndrey@proton.me",
+    // The coach's model in chat apps (the secret ANTHROPIC_API_KEY pays for it). Opus 5.5 at low effort until a week of real costs says otherwise.
+    "COACH_MODEL": "claude-opus-5-5"
   },
   // Created with --jurisdiction eu on 2026-10-13 (data stays in the EU). Local dev uses a local SQLite copy.
   "d1_databases": [{ "binding": "DB", "database_name": "fitwell", "database_id": "5cc25386-c8a7-480d-9f79-155155abb62c", "migrations_dir": "migrations" }],
   // OAuth clients, grants and tokens (stored hashed/encrypted by the library).
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "1caef8faebdb4c3081d4dfef8602773c" }],
+  // One conversation per person (src/coach/conversationObject.ts): chat history and the messages waiting for the next turn. Always created
+  // in the EU jurisdiction (conversationFor), like D1.
+  "durable_objects": { "bindings": [{ "name": "CONVERSATIONS", "class_name": "ConversationObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConversationObject"] }],
   // Fallback sender when RESEND_API_KEY is not set (local development). On the free plan only verified destination addresses can receive these.
   "send_email": [{ "name": "EMAIL" }]
 }

@@ -136,7 +136,7 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 - `enqueue(message)` stores the message and sets an alarm 1.5 s ahead, so three quick texts become one turn.
 - The alarm runs `runTurn` and sends the reply through the right connector.
 - One turn at a time.
-- History: the last 40 messages or 48 hours, whichever is shorter. Longer memory is Fitwell's own data, which the tools already read.
+- History: the last 40 messages, and a conversation silent for 48 hours starts fresh. Photos are replaced by a note and tool results are cut to 6,000 characters once the turn is over. Longer memory is Fitwell's own data, which the tools already read.
 - Typing indicator: refreshed every ~4 s while a turn runs.
 
 **Account deletion:** `deleteUser` also deletes the person's `channel_identities` and clears their Durable Object.

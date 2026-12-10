@@ -53,6 +53,7 @@ async function serveMcp(request: Request, env: Env & OptionalSecrets & { REVIEW_
         isReviewer: parseReviewLogin(env.REVIEW_LOGIN)?.email === user.email.toLowerCase(),
         mailer: mailerFor(env),
         contact: env.CONTACT_EMAIL,
+        telegramBot: (env as TelegramEnv).TELEGRAM_BOT_USERNAME,
         deleteAccount: async () => {
           // Sign out everywhere first, then erase the data.
           if (oauth) for (const g of (await oauth.listUserGrants(user.id)).items) await oauth.revokeGrant(g.id, user.id);
@@ -140,7 +141,15 @@ export default {
     if (url.pathname === '/channels/telegram') {
       const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_WEBHOOK_SECRET: secret } = env as TelegramEnv;
       if (!token || !secret) return new Response('Not found', { status: 404 });
-      return handleTelegram(request, { db: env.DB, secret, api: new TelegramApi(token), enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item), waitUntil: (p) => ctx.waitUntil(p) });
+      return handleTelegram(request, {
+        db: env.DB,
+        secret,
+        api: new TelegramApi(token),
+        mailer: mailerFor(env as EnvWithOAuth),
+        enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),
+        forget: (userId) => conversationFor(env, userId).erase(),
+        waitUntil: (p) => ctx.waitUntil(p),
+      });
     }
     return oauthProvider(env).fetch(request, env, ctx);
   },

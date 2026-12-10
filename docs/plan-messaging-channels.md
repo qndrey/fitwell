@@ -170,20 +170,27 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 ### PR T4. Linking accounts
 
 **Starting from Claude** (most current users):
-- New MCP tool `connect_chat_app` with a `channel` argument. It returns `https://t.me/<bot>?start=<token>`.
-- Telegram then sends `/start <token>`. We check the token and link the account.
-- The first reply greets the person by name and sends the setup questions only if `get_profile` says the account is new.
+- New MCP tool `connect_chat_app` (`src/tools/chat.ts`) with a `channel` argument (only `telegram` for now). It returns `https://t.me/<bot>?start=<token>`, one-time and valid 15 minutes, and says whether a chat is already connected. The bot's @name is the secret `TELEGRAM_BOT_USERNAME`.
+- Telegram then sends `/start <token>`. The webhook consumes the token and links the account. The coach then says hello and, for a new account, starts the setup from `get_profile`.
+- The tool is left out of the coach's own tool list, and listed as unlisted on the landing Tools page until the beta opens (T8).
 
-**Starting from Telegram:**
-- `/start` without a token replies with a link to `https://mcp.fitwell.fyi/connect?c=<nonce>`.
-- That page reuses the email-code sign-in from `src/auth/login.ts` (same limits, same pages), without the OAuth parts.
-- On success the Telegram account linked to the nonce is bound.
+**Starting from Telegram** (changed from the first draft, which had a web page):
+- Everything happens in the chat, with no page, cookie or polling:
+  1. `/start` asks "Which email do you use for Fitwell?"
+  2. The person sends the address. If it is a Fitwell account that has signed in before (so it accepted the terms), a 6-digit code is emailed. The answer is the same for every address, so the chat can't be used to find out who has an account.
+  3. The person types the code and the chat is linked.
+- Same limits as the web sign-in: 5 tries per code, 10 minutes, at most 3 codes per address and 5 per chat each hour. Codes are stored hashed and work once.
+- Migration `0037_link_attempts.sql`: `link_attempts` (one open attempt per chat account) and `link_sends` (for the hourly limits). This moves the T9 migration to `0038`.
 
-**`/stop`:** stops all nudges (`notify = 0`). **`/unlink`:** removes the link after a confirmation.
+**In the chat:**
+- `/stop` pauses nudges for that chat, `/resume` turns them back on.
+- `/unlink` asks for confirmation with buttons. Disconnecting removes the link, and the conversation too when no other app is linked.
+- `/cancel` ends a linking attempt.
+- When a person links a different Telegram account, the old chat is told.
 
-**One account each way:** one Telegram account links to one Fitwell user and vice versa. Linking again moves the link and tells the old chat.
+**One account each way:** one Telegram account links to one Fitwell user and vice versa. Linking again moves the link.
 
-*Done when:* both paths are tested end to end with fake Telegram calls, and an expired or reused token is refused.
+*Done when:* both paths are tested end to end with fake Telegram calls, and an expired or reused token and a wrong or reused code are refused. (Done: `tests/telegram.test.ts`.)
 
 ### PR T5. Photos, voice and barcodes
 
@@ -296,7 +303,7 @@ Most of the work after T9a is evals, not code. Each new model must pass them bef
 - Results are written to `tests/coach-evals/results/<model>.md`.
 - **When a provider changes the model:** re-run the evals. A model that fails is hidden from the page; people already using it get a message asking them to pick another.
 
-**Storage (migration `0037_coach_keys.sql`):**
+**Storage (migration `0038_coach_keys.sql`):**
 - Table `coach_keys`: `user_id` (primary key, deleted with the user; one active key per person), `provider` (`anthropic | openrouter | openai | gemini`), `ciphertext`, `iv`, `last4`, `model` (must be on the tested list), `created_at`, `last_ok_at`, `last_error`.
 - **Encryption:** AES-GCM with WebCrypto, using a new secret `KEY_ENCRYPTION_KEY` (32 random bytes, base64).
 - The key is decrypted only inside the turn that uses it. It is never logged, never in history and never in an error message.

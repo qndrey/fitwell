@@ -4,7 +4,8 @@ import type { ChannelSender } from '../types';
 import { TelegramApi, TelegramError } from './api';
 import { renderReply } from './render';
 
-export type TelegramEnv = Env & { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_WEBHOOK_SECRET?: string };
+/** The three are secrets (wrangler secret put): the bot's token, the webhook's secret, and the bot's @name (for the link Claude gives out). */
+export type TelegramEnv = Env & { TELEGRAM_BOT_TOKEN?: string; TELEGRAM_WEBHOOK_SECRET?: string; TELEGRAM_BOT_USERNAME?: string };
 
 export function telegramSender(api: TelegramApi): ChannelSender {
   return {

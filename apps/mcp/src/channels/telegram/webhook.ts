@@ -1,10 +1,16 @@
 // POST /channels/telegram: Telegram delivers every message and button tap here. Answered with 200 at once; the work is handed to the person's
 // conversation (a Durable Object), so a slow model never makes Telegram deliver the same update again.
+//
+// Who may do what:
+//   anyone          /start <code> (a link made in Claude), /start (link by email code), the answers to that, /cancel
+//   a linked person everything else: the coach, /today, /help, /stop, /resume, /unlink
+// A stranger never reaches the model.
+import type { Mailer } from '../../auth/mailer';
 import { sameDigest, sha256 } from '../../auth/secrets';
 import type { Inbound } from '../../coach/conversation';
-import { claimInbound, findIdentity, touchInbound } from '../../data/channels';
+import { claimInbound, consumeLinkToken, findIdentity, identitiesOf, linkIdentity, setNotify, touchInbound, unlinkIdentity } from '../../data/channels';
+import { ASK_EMAIL, beginLinking, cancelLinking, CANCELLED, handleLinkingText } from '../linking';
 import type { TelegramApi } from './api';
-import { CONFIRM_NO, CONFIRM_YES } from './render';
 
 interface TgUser {
   id: number;
@@ -28,16 +34,32 @@ export interface TelegramDeps {
   /** TELEGRAM_WEBHOOK_SECRET: the value given to setWebhook, which Telegram sends back in a header with every update. */
   secret: string;
   api: TelegramApi;
+  mailer: Mailer;
   enqueue(userId: string, item: Inbound): Promise<void>;
+  /** Erases a person's conversation (history and anything waiting): when they have no chat app linked any more. */
+  forget(userId: string): Promise<void>;
   waitUntil(p: Promise<unknown>): void;
   now?: () => number;
 }
 
-export const HELP = 'I am the Fitwell coach. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. Send /today for today\'s plan.';
-export const NOT_A_MEMBER = 'Hi, I am the Fitwell coach. I only talk to people with a Fitwell account. If you have one, link this chat from Claude. If not, you can ask for an invitation at https://fitwell.fyi.';
+export const HELP = "I am the Fitwell coach. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today's plan, /stop to pause reminders, /unlink to disconnect this chat.";
+export const NOT_A_MEMBER = 'Hi, I am the Fitwell coach. I only talk to people with a Fitwell account. If you have one, send /start to connect this chat (or ask Claude for a link). If not, you can ask for an invitation at https://fitwell.fyi.';
 export const TEXT_ONLY = 'I can only read text for now. Photos and voice notes are coming soon.';
 export const TODAY = 'What is on my plan for today?';
+export const JUST_CONNECTED = 'I just connected this chat to my Fitwell account. Say hello in a line. If my account is new, start the setup.';
+export const BAD_LINK = 'That link has expired or was already used. Ask Claude for a new one, or send /start here to connect with a code.';
+export const STOPPED = 'Okay, no more reminders from me here. You can still write to me any time. /resume turns them back on.';
+export const RESUMED = 'Reminders are back on.';
+export const ASK_UNLINK = 'Disconnect this chat from your Fitwell account? I will forget our conversation here.';
+export const UNLINKED = 'Disconnected. Send /start any time to connect again.';
+export const KEPT = 'Okay, still connected.';
+export const MOVED = 'This chat is no longer connected to your Fitwell account: you connected another Telegram account. Send /start if that was not you.';
 const HOUR = 3_600_000;
+
+const command = (text: string | undefined) => {
+  const m = /^\/([a-z_]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text ?? '');
+  return m ? { name: m[1]!.toLowerCase(), arg: m[2] } : undefined;
+};
 
 export async function handleTelegram(request: Request, deps: TelegramDeps): Promise<Response> {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
@@ -55,46 +77,118 @@ export async function handleTelegram(request: Request, deps: TelegramDeps): Prom
   const now = deps.now?.() ?? Date.now();
   // A repeated delivery is already being handled.
   if (!(await claimInbound(deps.db, 'telegram', String(update.update_id), now))) return new Response('ok');
+  const ctx = new Ctx(deps, now);
 
-  const reply = (chatId: number | string, text: string) => deps.waitUntil(deps.api.sendMessage(String(chatId), text, undefined, false).catch(() => {}));
-
-  if (update.callback_query) {
-    const q = update.callback_query;
-    const identity = await findIdentity(deps.db, 'telegram', String(q.from.id));
-    deps.waitUntil(deps.api.answerCallback(q.id).catch(() => {}));
-    const m = /^c:([yn]):(.+)$/.exec(q.data ?? '');
-    if (!identity || !m || !q.message) return new Response('ok');
-    // The buttons are used up whatever the answer turns out to be (the conversation says when it was an old question).
-    deps.waitUntil(deps.api.clearButtons(String(q.message.chat.id), q.message.message_id).catch(() => {}));
-    await touchInbound(deps.db, 'telegram', identity.externalId, now);
-    await deps.enqueue(identity.userId, { kind: 'answer', channel: 'telegram', externalId: identity.externalId, yes: m[1] === 'y', id: m[2]!, receivedAt: now });
-    return new Response('ok');
-  }
-
-  const msg = update.message;
-  // Only private chats with a person: the coach is not in groups, and other bots are not people.
-  if (!msg || !msg.from || msg.from.is_bot || msg.chat.type !== 'private') return new Response('ok');
-  const identity = await findIdentity(deps.db, 'telegram', String(msg.from.id));
-  if (!identity) {
-    // A stranger gets a fixed text, no model call, and at most once an hour (nobody can run up the bill or make the bot talk back for ever).
-    if (await claimInbound(deps.db, 'telegram', `unknown:${msg.from.id}:${Math.floor(now / HOUR)}`, now)) reply(msg.chat.id, NOT_A_MEMBER);
-    return new Response('ok');
-  }
-  await touchInbound(deps.db, 'telegram', identity.externalId, now);
-
-  const text = msg.text?.trim();
-  if (!text) {
-    reply(msg.chat.id, TEXT_ONLY);
-    return new Response('ok');
-  }
-  const command = /^\/([a-z_]+)(?:@\w+)?(?:\s|$)/i.exec(text)?.[1]?.toLowerCase();
-  if (command === 'start' || command === 'help') {
-    reply(msg.chat.id, HELP);
-    return new Response('ok');
-  }
-  const content = command === 'today' ? TODAY : text;
-  await deps.enqueue(identity.userId, { kind: 'message', channel: 'telegram', externalId: identity.externalId, blocks: [{ type: 'text', text: content }], receivedAt: now });
+  if (update.callback_query) await ctx.callback(update.callback_query);
+  else if (update.message) await ctx.message(update.message);
   return new Response('ok');
 }
 
-export { CONFIRM_NO, CONFIRM_YES };
+class Ctx {
+  constructor(
+    private readonly deps: TelegramDeps,
+    private readonly now: number,
+  ) {}
+
+  /** A plain message in the background (the answer to Telegram goes first). */
+  private say(chatId: number | string, text: string, markup?: Parameters<TelegramApi['sendMessage']>[2]) {
+    this.deps.waitUntil(this.deps.api.sendMessage(String(chatId), text, markup, false).catch(() => {}));
+  }
+
+  async callback(q: NonNullable<TgUpdate['callback_query']>): Promise<void> {
+    const { db, api } = this.deps;
+    this.deps.waitUntil(api.answerCallback(q.id).catch(() => {}));
+    const identity = await findIdentity(db, 'telegram', String(q.from.id));
+    if (!identity || !q.message) return;
+    const chatId = q.message.chat.id;
+    // Used up whatever the answer turns out to be (the conversation says when it was an old question).
+    const clear = () => this.deps.waitUntil(api.clearButtons(String(chatId), q.message!.message_id).catch(() => {}));
+
+    const u = /^u:([yn])$/.exec(q.data ?? '');
+    if (u) {
+      clear();
+      if (u[1] === 'n') return this.say(chatId, KEPT);
+      await unlinkIdentity(db, identity.userId, 'telegram');
+      if ((await identitiesOf(db, identity.userId)).length === 0) await this.deps.forget(identity.userId);
+      return this.say(chatId, UNLINKED);
+    }
+    const c = /^c:([yn]):(.+)$/.exec(q.data ?? '');
+    if (!c) return;
+    clear();
+    await touchInbound(db, 'telegram', identity.externalId, this.now);
+    await this.deps.enqueue(identity.userId, { kind: 'answer', channel: 'telegram', externalId: identity.externalId, yes: c[1] === 'y', id: c[2]!, receivedAt: this.now });
+  }
+
+  async message(msg: TgMessage): Promise<void> {
+    const { db } = this.deps;
+    // Only private chats with a person: the coach is not in groups, and other bots are not people.
+    if (!msg.from || msg.from.is_bot || msg.chat.type !== 'private') return;
+    const externalId = String(msg.from.id);
+    const name = msg.from.first_name ?? null;
+    const text = msg.text?.trim();
+    const cmd = command(text);
+
+    // A link made in Claude (t.me/<bot>?start=<code>): works for a stranger and for someone moving to this account.
+    if (cmd?.name === 'start' && cmd.arg) return this.linkWithCode(msg.chat.id, externalId, name, cmd.arg);
+
+    const identity = await findIdentity(db, 'telegram', externalId);
+    if (!identity) return this.stranger(msg.chat.id, externalId, name, text, cmd?.name);
+
+    await touchInbound(db, 'telegram', externalId, this.now);
+    if (!text) return this.say(msg.chat.id, TEXT_ONLY);
+    switch (cmd?.name) {
+      case 'start':
+      case 'help':
+        return this.say(msg.chat.id, HELP);
+      case 'stop':
+        await db.prepare("UPDATE channel_identities SET notify = 0 WHERE channel = 'telegram' AND external_id = ?").bind(externalId).run();
+        return this.say(msg.chat.id, STOPPED);
+      case 'resume':
+        await setNotify(db, identity.userId, 'telegram', true);
+        return this.say(msg.chat.id, RESUMED);
+      case 'unlink':
+        return this.say(msg.chat.id, ASK_UNLINK, { inline_keyboard: [[{ text: 'Disconnect', callback_data: 'u:y' }, { text: 'Keep', callback_data: 'u:n' }]] });
+    }
+    const content = cmd?.name === 'today' ? TODAY : text;
+    await this.deps.enqueue(identity.userId, { kind: 'message', channel: 'telegram', externalId, blocks: [{ type: 'text', text: content }], receivedAt: this.now });
+  }
+
+  private async stranger(chatId: number, externalId: string, name: string | null, text: string | undefined, cmd: string | undefined): Promise<void> {
+    const { db } = this.deps;
+    if (cmd === 'cancel') {
+      await cancelLinking(db, 'telegram', externalId);
+      return this.say(chatId, CANCELLED);
+    }
+    if (cmd === 'start') {
+      await beginLinking(db, 'telegram', externalId, name, this.now);
+      return this.say(chatId, ASK_EMAIL);
+    }
+    // The email and the code are typed as ordinary messages.
+    if (text && !cmd) {
+      const r = await handleLinkingText({ db, mailer: this.deps.mailer, now: () => this.now, log: (e, d) => console.log('link', e, JSON.stringify(d)) }, 'telegram', externalId, text);
+      if (r) {
+        this.say(chatId, r.text);
+        if (r.linked) await this.complete(chatId, externalId, r.linked.userId, r.linked.displayName);
+        return;
+      }
+    }
+    // Anyone else gets a fixed text, no model call, and at most once an hour (nobody can run up the bill or make the bot talk back for ever).
+    if (await claimInbound(db, 'telegram', `unknown:${externalId}:${Math.floor(this.now / HOUR)}`, this.now)) this.say(chatId, NOT_A_MEMBER);
+  }
+
+  private async linkWithCode(chatId: number, externalId: string, name: string | null, code: string): Promise<void> {
+    const userId = await consumeLinkToken(this.deps.db, 'telegram', code, this.now);
+    if (!userId) return this.say(chatId, BAD_LINK);
+    this.say(chatId, 'You are connected to Fitwell.');
+    await this.complete(chatId, externalId, userId, name);
+  }
+
+  /** The account is linked: the old chat of this person is told, and the coach says hello (and starts the setup for a new account). */
+  private async complete(_chatId: number, externalId: string, userId: string, name: string | null): Promise<void> {
+    const { db } = this.deps;
+    const { replaced } = await linkIdentity(db, userId, 'telegram', externalId, name, this.now);
+    if (replaced) this.say(replaced.externalId, MOVED);
+    await cancelLinking(db, 'telegram', externalId);
+    await this.deps.enqueue(userId, { kind: 'message', channel: 'telegram', externalId, blocks: [{ type: 'text', text: JUST_CONNECTED }], receivedAt: this.now });
+  }
+}

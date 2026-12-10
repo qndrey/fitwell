@@ -46,17 +46,21 @@ export async function identitiesOf(db: D1Database, userId: string): Promise<Chan
 
 /**
  * Links a chat account to a person. One account belongs to one person and a person has one account per app, so an earlier link on
- * either side is replaced. Returns the person who lost the account (so their other apps can be told), if there was one.
+ * either side is replaced. Returns the person who lost the account, if there was one, and the chat this person had before in the same app
+ * (`replaced`, so it can be told it is no longer linked).
  */
-export async function linkIdentity(db: D1Database, userId: string, channel: Channel, externalId: string, displayName: string | null, now = Date.now()): Promise<{ identity: ChannelIdentity; previousOwner: string | null }> {
+export async function linkIdentity(db: D1Database, userId: string, channel: Channel, externalId: string, displayName: string | null, now = Date.now()): Promise<{ identity: ChannelIdentity; previousOwner: string | null; replaced: ChannelIdentity | null }> {
   const before = await findIdentity(db, channel, externalId);
   const previousOwner = before && before.userId !== userId ? before.userId : null;
+  // The chat this person had in the same app before: it is no longer theirs, and its owner can be told.
+  const own = (await identitiesOf(db, userId)).find((i) => i.channel === channel);
+  const replaced = own && own.externalId !== externalId ? own : null;
   const id = crypto.randomUUID();
   await db.batch([
     db.prepare('DELETE FROM channel_identities WHERE (channel = ?1 AND external_id = ?2) OR (channel = ?1 AND user_id = ?3)').bind(channel, externalId, userId),
     db.prepare('INSERT INTO channel_identities (id, user_id, channel, external_id, display_name, linked_at, last_inbound_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, userId, channel, externalId, displayName, now, now),
   ]);
-  return { identity: (await findIdentity(db, channel, externalId))!, previousOwner };
+  return { identity: (await findIdentity(db, channel, externalId))!, previousOwner, replaced };
 }
 
 export async function unlinkIdentity(db: D1Database, userId: string, channel: Channel): Promise<boolean> {

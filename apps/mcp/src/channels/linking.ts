@@ -1,0 +1,119 @@
+// Linking a chat account to a person from inside the chat (T4), for someone who starts in the app instead of in Claude:
+//   /start            -> "Which email do you use for Fitwell?"
+//   ana@example.com   -> a 6-digit code is emailed (only when it is a Fitwell account that has signed in before)
+//   123456            -> linked
+// The answer to the email step is the same whether or not the address is a Fitwell account, so the chat cannot be used to find out who is.
+// The same limits as the web sign-in: five tries per code, ten minutes, and a few codes per address and chat per hour.
+import { linkCodeMail, type Mailer } from '../auth/mailer';
+import { randomCode, sameDigest, sha256 } from '../auth/secrets';
+import { findUserByEmail, normalizeEmail } from '../data/users';
+import type { Channel } from '../data/channels';
+
+export const EMAIL_STEP_TTL_MS = 15 * 60_000;
+export const CODE_TTL_MS = 10 * 60_000;
+export const MAX_ATTEMPTS = 5;
+export const PER_EMAIL_PER_HOUR = 3;
+export const PER_CHAT_PER_HOUR = 5;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const APP_NAME: Record<Channel, string> = { telegram: 'Telegram', whatsapp: 'WhatsApp', imessage: 'iMessage' };
+
+export const ASK_EMAIL = 'Which email address do you use for Fitwell? Send it here, or /cancel.';
+export const BAD_EMAIL = 'That does not look like an email address. Send the one you use for Fitwell, or /cancel.';
+export const SENT_CODE = 'If that address is a Fitwell account that has signed in before, I have emailed it a 6-digit code. Send the code here. It works for 10 minutes.';
+export const TOO_MANY = 'That is too many codes for now. Try again in an hour.';
+export const EXPIRED = 'That took too long. Send /start to begin again.';
+export const CANCELLED = 'Cancelled.';
+export const LINKED = 'You are connected to Fitwell.';
+export const wrongCode = (left: number) => (left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes. Send /start to begin again.');
+
+export interface LinkingDeps {
+  db: D1Database;
+  mailer: Mailer;
+  now?: () => number;
+  log?: (event: string, detail: Record<string, unknown>) => void;
+}
+
+interface Attempt {
+  display_name: string | null;
+  step: 'email' | 'code';
+  email: string | null;
+  user_id: string | null;
+  code_hash: string | null;
+  attempts: number;
+  expires_at: number;
+}
+
+export async function beginLinking(db: D1Database, channel: Channel, externalId: string, displayName: string | null, now = Date.now()): Promise<void> {
+  await db
+    .prepare("INSERT OR REPLACE INTO link_attempts (channel, external_id, display_name, step, created_at, expires_at) VALUES (?, ?, ?, 'email', ?, ?)")
+    .bind(channel, externalId, displayName, now, now + EMAIL_STEP_TTL_MS)
+    .run();
+}
+
+export async function cancelLinking(db: D1Database, channel: Channel, externalId: string): Promise<boolean> {
+  const r = await db.prepare('DELETE FROM link_attempts WHERE channel = ? AND external_id = ?').bind(channel, externalId).run();
+  return (r.meta.changes ?? 0) > 0;
+}
+
+export type LinkingResult = { text: string; linked?: { userId: string; displayName: string | null } };
+
+/** What a message from a chat account that is not linked means for an attempt in progress; null when there is none (the message is just a stranger's). */
+export async function handleLinkingText(deps: LinkingDeps, channel: Channel, externalId: string, text: string): Promise<LinkingResult | null> {
+  const now = deps.now?.() ?? Date.now();
+  // Old attempts and sends are removed as a side effect, so nothing needs its own cleanup job.
+  await deps.db.batch([deps.db.prepare('DELETE FROM link_attempts WHERE expires_at < ?').bind(now), deps.db.prepare('DELETE FROM link_sends WHERE sent_at < ?').bind(now - 3_600_000)]);
+  const a = await deps.db.prepare('SELECT * FROM link_attempts WHERE channel = ? AND external_id = ?').bind(channel, externalId).first<Attempt>();
+  if (!a) return null;
+  return a.step === 'email' ? askedEmail(deps, channel, externalId, a, text.trim(), now) : askedCode(deps, channel, externalId, a, text.trim(), now);
+}
+
+async function askedEmail(deps: LinkingDeps, channel: Channel, externalId: string, a: Attempt, text: string, now: number): Promise<LinkingResult> {
+  const email = normalizeEmail(text);
+  if (!EMAIL_RE.test(email)) return { text: BAD_EMAIL };
+  // Counted after recording this one, so parallel messages cannot slip past the limit.
+  const hourAgo = now - 3_600_000;
+  const keys = [`email:${email}`, `chat:${channel}:${externalId}`];
+  await deps.db.batch(keys.map((k) => deps.db.prepare('INSERT INTO link_sends (key, sent_at) VALUES (?, ?)').bind(k, now)));
+  const count = async (k: string) => (await deps.db.prepare('SELECT COUNT(*) AS n FROM link_sends WHERE key = ? AND sent_at > ?').bind(k, hourAgo).first<number>('n'))!;
+  if ((await count(keys[0]!)) > PER_EMAIL_PER_HOUR || (await count(keys[1]!)) > PER_CHAT_PER_HOUR) return { text: TOO_MANY };
+
+  // Only someone who has signed in (and so accepted the terms and the privacy notice) can be linked; anyone else gets the same answer and no email.
+  const user = await findUserByEmail(deps.db, email);
+  const eligible = user && user.status === 'active' && user.consented_at !== null ? user : null;
+  const code = randomCode();
+  await deps.db
+    .prepare("UPDATE link_attempts SET step = 'code', email = ?, user_id = ?, code_hash = ?, attempts = 0, expires_at = ? WHERE channel = ? AND external_id = ?")
+    .bind(email, eligible?.id ?? null, await sha256(`${channel}:${externalId}:${code}`), now + CODE_TTL_MS, channel, externalId)
+    .run();
+  if (eligible) {
+    try {
+      await deps.mailer.send(linkCodeMail(email, code, APP_NAME[channel]));
+    } catch (e) {
+      deps.log?.('link_mail_failed', { error: e instanceof Error ? e.message : 'unknown' });
+    }
+  }
+  return { text: SENT_CODE };
+}
+
+async function askedCode(deps: LinkingDeps, channel: Channel, externalId: string, a: Attempt, text: string, now: number): Promise<LinkingResult> {
+  // The try is counted before the code is compared, in one statement, so parallel guesses cannot get past the limit.
+  const counted = await deps.db
+    .prepare('UPDATE link_attempts SET attempts = attempts + 1 WHERE channel = ? AND external_id = ? AND attempts < ? AND expires_at > ? RETURNING attempts')
+    .bind(channel, externalId, MAX_ATTEMPTS, now)
+    .first<{ attempts: number }>();
+  if (!counted) {
+    await cancelLinking(deps.db, channel, externalId);
+    return { text: EXPIRED };
+  }
+  const code = text.replace(/\s/g, '');
+  const ok = a.user_id !== null && a.code_hash !== null && /^\d{6}$/.test(code) && sameDigest(await sha256(`${channel}:${externalId}:${code}`), a.code_hash);
+  if (!ok) {
+    const left = MAX_ATTEMPTS - counted.attempts;
+    if (left <= 0) await cancelLinking(deps.db, channel, externalId);
+    return { text: wrongCode(left) };
+  }
+  // Used once: deleted before anything else, so the same code cannot be sent twice at the same moment.
+  const claimed = await deps.db.prepare('DELETE FROM link_attempts WHERE channel = ? AND external_id = ?').bind(channel, externalId).run();
+  if ((claimed.meta.changes ?? 0) === 0) return { text: EXPIRED };
+  return { text: LINKED, linked: { userId: a.user_id!, displayName: a.display_name } };
+}

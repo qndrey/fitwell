@@ -719,6 +719,8 @@ export const CATEGORIES: Category[] = [
 
 /** Tools that exist but are not listed above, on purpose: the player and the pages call them with buttons, and the owner's tools are only for the owner. */
 export const UNLISTED_TOOLS: string[] = [
+  // The Telegram beta (docs/plan-messaging-channels.md): listed on the Tools page when it opens (T8).
+  "connect_chat_app",
   // Called by the pages (not by your assistant), so they are not things to ask for.
   "get_exercise_guide",
   "get_workout",

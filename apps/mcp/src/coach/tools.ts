@@ -5,8 +5,8 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createServer, type ServerDeps } from '../server';
 import type { CoachTool } from './types';
 
-/** Left out of chat: removing an account is for Claude or the support email (decision 4 in the plan). */
-export const CHAT_EXCLUDED = new Set(['delete_my_account']);
+/** Left out of chat: removing an account is for Claude or the support email (decision 4 in the plan), and the chat is already connected. */
+export const CHAT_EXCLUDED = new Set(['delete_my_account', 'connect_chat_app']);
 
 /**
  * Tools that act on, share with or answer for another person. destructiveHint alone does not cover them (accepting a friend or

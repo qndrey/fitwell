@@ -5,7 +5,9 @@ import { telegramSender } from '../src/channels/telegram';
 import { escapeHtml, MAX_TEXT, renderReply, splitHtml, toHtml } from '../src/channels/telegram/render';
 import { handleTelegram, HELP, NOT_A_MEMBER, TEXT_ONLY, TODAY, type TelegramDeps } from '../src/channels/telegram/webhook';
 import type { Inbound } from '../src/coach/conversation';
-import { linkIdentity } from '../src/data/channels';
+import type { Mail } from '../src/auth/mailer';
+import { consumeLinkToken, createLinkToken, findIdentity, identitiesOf, linkIdentity } from '../src/data/channels';
+import { inviteUser } from '../src/data/users';
 import { createTestEnv } from './support/env';
 import { signedInUser } from './support/mcp';
 
@@ -120,16 +122,18 @@ async function harness() {
   await linkIdentity(env.DB, ana.id, 'telegram', '1001', 'Ana');
   const tg = fakeTelegram();
   const queued: { userId: string; item: Inbound }[] = [];
+  const mails: Mail[] = [];
+  const forgotten: string[] = [];
   const background: Promise<unknown>[] = [];
   let n = 100;
-  const deps: TelegramDeps = { db: env.DB, secret: SECRET, api: tg.api, enqueue: async (userId, item) => void queued.push({ userId, item }), waitUntil: (p) => void background.push(p), now: () => 1_700_000_000_000 };
+  const deps: TelegramDeps = { db: env.DB, secret: SECRET, api: tg.api, mailer: { send: async (m) => void mails.push(m) }, forget: async (id) => void forgotten.push(id), enqueue: async (userId, item) => void queued.push({ userId, item }), waitUntil: (p) => void background.push(p), now: () => 1_700_000_000_000 };
   const post = async (update: object, headers: Record<string, string> = { 'X-Telegram-Bot-Api-Secret-Token': SECRET }) => {
     const res = await handleTelegram(new Request('https://mcp.fitwell.test/channels/telegram', { method: 'POST', headers, body: JSON.stringify({ update_id: ++n, ...update }) }), deps);
     await Promise.all(background.splice(0));
     return res;
   };
   const msg = (text: string | undefined, from = 1001, extra: object = {}) => ({ message: { message_id: 5, from: { id: from, first_name: 'X' }, chat: { id: from, type: 'private' }, ...(text !== undefined ? { text } : {}), ...extra } });
-  return { env, ana, tg, queued, post, msg, deps };
+  return { env, ana, tg, queued, mails, forgotten, post, msg, deps };
 }
 
 describe('the webhook', () => {
@@ -220,5 +224,171 @@ describe('the route in the Worker', () => {
     const { env } = createTestEnv({ TELEGRAM_BOT_TOKEN: '1:T', TELEGRAM_WEBHOOK_SECRET: SECRET } as Partial<Env>);
     expect((await run(env)).status).toBe(401);
     expect((await run(env, { method: 'POST', body: '{}', headers: { 'X-Telegram-Bot-Api-Secret-Token': SECRET } })).status).toBe(400);
+  });
+});
+
+const texts = (h: Awaited<ReturnType<typeof harness>>) => h.tg.calls.filter((c) => c.method === 'sendMessage').map((c) => [c.body.chat_id, c.body.text]);
+const codeIn = (m: Mail) => /code for Telegram is (\d{6})/.exec(m.text)![1]!;
+
+describe('linking from a link made in Claude', () => {
+  it('links a stranger who presses Start on the link, and has the coach say hello', async () => {
+    const h = await harness();
+    const bo = await signedInUser(h.env, 'bo@example.com');
+    const token = await createLinkToken(h.env.DB, bo.id, 'telegram');
+    await h.post(h.msg(`/start ${token}`, 4242));
+    expect((await findIdentity(h.env.DB, 'telegram', '4242'))?.userId).toBe(bo.id);
+    expect(texts(h)).toEqual([['4242', 'You are connected to Fitwell.']]);
+    expect(h.queued).toHaveLength(1);
+    expect(h.queued[0]!.userId).toBe(bo.id);
+    expect(JSON.stringify(h.queued[0]!.item)).toContain('I just connected this chat');
+  });
+
+  it('works once, and an unknown or used code says so', async () => {
+    const h = await harness();
+    const bo = await signedInUser(h.env, 'bo@example.com');
+    const token = await createLinkToken(h.env.DB, bo.id, 'telegram');
+    await h.post(h.msg(`/start ${token}`, 4242));
+    await h.post(h.msg(`/start ${token}`, 5555));
+    await h.post(h.msg('/start nonsense', 6666));
+    expect(await findIdentity(h.env.DB, 'telegram', '5555')).toBeNull();
+    expect(texts(h).slice(1).map((t) => t[1])).toEqual([expect.stringContaining('expired or was already used'), expect.stringContaining('expired or was already used')]);
+  });
+
+  it('moves a person to a new Telegram account and tells the old chat', async () => {
+    const h = await harness();
+    const token = await createLinkToken(h.env.DB, h.ana.id, 'telegram');
+    await h.post(h.msg(`/start ${token}`, 7777));
+    expect((await identitiesOf(h.env.DB, h.ana.id)).map((i) => i.externalId)).toEqual(['7777']);
+    expect(texts(h)).toContainEqual(['1001', expect.stringContaining('no longer connected')]);
+  });
+});
+
+describe('linking from Telegram with an emailed code', () => {
+  it('asks for the email, mails a code, and links when it is typed back', async () => {
+    const h = await harness();
+    const bo = await signedInUser(h.env, 'bo@example.com');
+    await h.post(h.msg('/start', 4242));
+    await h.post(h.msg('Bo@Example.com', 4242));
+    expect(h.mails).toHaveLength(1);
+    expect(h.mails[0]!.to).toBe('bo@example.com');
+    await h.post(h.msg(codeIn(h.mails[0]!), 4242));
+    expect(texts(h).map((t) => t[1])).toEqual([expect.stringContaining('Which email'), expect.stringContaining('emailed it a 6-digit code'), 'You are connected to Fitwell.']);
+    expect((await findIdentity(h.env.DB, 'telegram', '4242'))?.userId).toBe(bo.id);
+    expect(h.queued.map((q) => q.userId)).toEqual([bo.id]);
+    // The attempt is gone: the next plain message is the coach's, not a code.
+    await h.post(h.msg('123456', 4242));
+    expect(h.queued).toHaveLength(2);
+  });
+
+  it('gives the same answer, and sends nothing, for an address that is not a Fitwell account or has never signed in', async () => {
+    const h = await harness();
+    await inviteUser(h.env.DB, 'invited@example.com');
+    for (const email of ['nobody@example.com', 'invited@example.com']) {
+      await h.post(h.msg('/start', 4242));
+      await h.post(h.msg(email, 4242));
+    }
+    expect(h.mails).toEqual([]);
+    expect(texts(h).filter((t) => String(t[1]).includes('emailed it a 6-digit code'))).toHaveLength(2);
+    expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
+  });
+
+  it('refuses a wrong code, five times at most, and then starts over', async () => {
+    const h = await harness();
+    await signedInUser(h.env, 'bo@example.com');
+    await h.post(h.msg('/start', 4242));
+    await h.post(h.msg('bo@example.com', 4242));
+    const right = codeIn(h.mails[0]!);
+    const wrong = right === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i++) await h.post(h.msg(wrong, 4242));
+    expect(texts(h).slice(2).map((t) => t[1])).toEqual(['That code is not right. 4 tries left.', 'That code is not right. 3 tries left.', 'That code is not right. 2 tries left.', 'That code is not right. 1 try left.', expect.stringContaining('Too many wrong codes')]);
+    // Even the right code is useless now.
+    await h.post(h.msg(right, 4242));
+    expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
+  });
+
+  it('does not take a malformed email as an attempt, and /cancel ends it', async () => {
+    const h = await harness();
+    await h.post(h.msg('/start', 4242));
+    await h.post(h.msg('not an email', 4242));
+    await h.post(h.msg('/cancel', 4242));
+    await h.post(h.msg('bo@example.com', 4242));
+    expect(texts(h).map((t) => t[1])).toEqual([expect.stringContaining('Which email'), expect.stringContaining('does not look like an email'), 'Cancelled.', expect.stringContaining('only talk to people with a Fitwell account')]);
+    expect(h.mails).toEqual([]);
+  });
+
+  it('limits the codes sent to one address, so nobody can fill an inbox', async () => {
+    const h = await harness();
+    await signedInUser(h.env, 'bo@example.com');
+    for (const id of [4001, 4002, 4003, 4004]) {
+      await h.post(h.msg('/start', id));
+      await h.post(h.msg('bo@example.com', id));
+    }
+    expect(h.mails).toHaveLength(3);
+    expect(texts(h).at(-1)![1]).toContain('too many codes');
+  });
+});
+
+describe('commands of a linked person', () => {
+  it('/stop turns reminders off for this chat and /resume back on', async () => {
+    const h = await harness();
+    await h.post(h.msg('/stop'));
+    expect((await findIdentity(h.env.DB, 'telegram', '1001'))?.notify).toBe(false);
+    await h.post(h.msg('/resume'));
+    expect((await findIdentity(h.env.DB, 'telegram', '1001'))?.notify).toBe(true);
+    expect(h.queued).toEqual([]);
+  });
+
+  it('/unlink asks first; Disconnect removes the link and the conversation, Keep leaves it', async () => {
+    const h = await harness();
+    await h.post(h.msg('/unlink'));
+    const ask = h.tg.calls.find((c) => c.method === 'sendMessage')!;
+    expect(ask.body.reply_markup).toEqual({ inline_keyboard: [[{ text: 'Disconnect', callback_data: 'u:y' }, { text: 'Keep', callback_data: 'u:n' }]] });
+    expect(await findIdentity(h.env.DB, 'telegram', '1001')).not.toBeNull();
+    const tap = (data: string) => h.post({ callback_query: { id: 'x', from: { id: 1001 }, data, message: { message_id: 9, chat: { id: 1001, type: 'private' } } } });
+    await tap('u:n');
+    expect(await findIdentity(h.env.DB, 'telegram', '1001')).not.toBeNull();
+    expect(h.forgotten).toEqual([]);
+    await tap('u:y');
+    expect(await findIdentity(h.env.DB, 'telegram', '1001')).toBeNull();
+    expect(h.forgotten).toEqual([h.ana.id]);
+  });
+
+  it('keeps the conversation when another chat app is still linked', async () => {
+    const h = await harness();
+    await linkIdentity(h.env.DB, h.ana.id, 'whatsapp', '+4512345678', null);
+    await h.post({ callback_query: { id: 'x', from: { id: 1001 }, data: 'u:y', message: { message_id: 9, chat: { id: 1001, type: 'private' } } } });
+    expect(h.forgotten).toEqual([]);
+  });
+
+  it('a stranger cannot use the buttons of /unlink', async () => {
+    const h = await harness();
+    await h.post({ callback_query: { id: 'x', from: { id: 9999 }, data: 'u:y', message: { message_id: 9, chat: { id: 9999, type: 'private' } } } });
+    expect(await findIdentity(h.env.DB, 'telegram', '1001')).not.toBeNull();
+  });
+});
+
+describe('connect_chat_app', () => {
+  it('gives a one-time Telegram link, and says when a chat is already connected', async () => {
+    const { env } = createTestEnv();
+    const ana = await signedInUser(env, 'ana@example.com');
+    const { connectAs, call } = await import('./support/mcp');
+    const client = await connectAs(env, ana, undefined, { telegramBot: 'fitwell_coach_bot' });
+    const first = await call(client, 'connect_chat_app', { channel: 'telegram' });
+    expect(first.isError).toBe(false);
+    const url = first.data.url as string;
+    expect(url).toMatch(/^https:\/\/t\.me\/fitwell_coach_bot\?start=[A-Za-z0-9_-]{43}$/);
+    expect(first.data).toMatchObject({ channel: 'telegram', expiresInMinutes: 15, alreadyConnected: false });
+    expect(await consumeLinkToken(env.DB, 'telegram', url.split('start=')[1]!)).toBe(ana.id);
+    await linkIdentity(env.DB, ana.id, 'telegram', '1001', null);
+    expect((await call(client, 'connect_chat_app', { channel: 'telegram' })).data.alreadyConnected).toBe(true);
+  });
+
+  it('says Telegram is not set up when the server has no bot', async () => {
+    const { env } = createTestEnv();
+    const { connectAs, call, signedInUser: signIn } = await import('./support/mcp');
+    const client = await connectAs(env, await signIn(env, 'ana@example.com'));
+    const r = await call(client, 'connect_chat_app', { channel: 'telegram' });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain('not set up');
   });
 });

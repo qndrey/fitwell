@@ -49,6 +49,7 @@ import { registerFoodTools } from './tools/foods';
 import { registerImportTools } from './tools/import';
 import { registerPlanningTools } from './tools/planning';
 import { registerRecipeTools } from './tools/recipes';
+import { registerChatTools } from './tools/chat';
 import { registerProfileTools } from './tools/profile';
 import { registerWorkoutTools } from './tools/workout';
 
@@ -70,6 +71,8 @@ export interface ServerDeps {
   mailer?: Mailer;
   /** Where people can reach the owner; named in the approval email. */
   contact?: string;
+  /** The Telegram bot's @name, for the link connect_chat_app gives out; the tool says Telegram is not set up when it is absent. */
+  telegramBot?: string;
 }
 
 /** A fresh server per request (stateless serving); module-level caches keep the datasets warm between requests. */
@@ -126,6 +129,7 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerTransferTools(server, transfers);
   registerCoachingTools(server, coaching, data);
   registerCrewTools(server, { data, crew });
+  registerChatTools(server, { db: deps.db, userId: deps.user.id, telegramBot: deps.telegramBot });
   registerMemberInviteTools(server, { db: deps.db, userId: deps.user.id, isAdmin: deps.isAdmin === true, isReviewer: deps.isReviewer, publicUrl: deps.publicUrl, mailer: deps.mailer, contact: deps.contact });
   if (deps.isAdmin) registerInviteTools(server, { db: deps.db, ownEmail: deps.user.email, publicUrl: deps.publicUrl, mailer: deps.mailer, contact: deps.contact });
   return mcp;

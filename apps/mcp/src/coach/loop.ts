@@ -8,13 +8,24 @@ import type { Toolbox } from './tools';
 export const MAX_ROUNDS = 8;
 export const MAX_TOKENS = 4096;
 
+/** The real action in one line: the tool and its arguments. */
+export function describeAction(tool: string, args: Record<string, unknown>): string {
+  const shown = Object.entries(args)
+    .map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)
+    .join(', ');
+  const line = `${tool.replace(/_/g, ' ')}${shown ? ` (${shown})` : ''}`;
+  return line.length > 400 ? `${line.slice(0, 400)}…` : line;
+}
+
 /** A change waiting for the person's yes. Plain data, so a Durable Object can keep it between turns. */
 export interface PendingConfirm {
   toolUseId: string;
   tool: string;
   args: Record<string, unknown>;
-  /** The coach's own sentence about what will change (the confirmation text). */
+  /** The coach's own sentence about what will change. It is the model's words: show it, but never instead of `action`. */
   summary: string;
+  /** What will really run, built from the tool and its arguments and not from anything the model wrote. Always shown with the confirmation. */
+  action: string;
   /** Results of the other tools in the same assistant message, which already ran. */
   results: Extract<Block, { type: 'tool_result' }>[];
 }
@@ -32,7 +43,7 @@ export interface TurnDeps {
 
 export type TurnResult = { history: Msg[]; usage: Usage; model: string; rounds: number } & (
   | { type: 'reply'; text: string }
-  | { type: 'confirm'; text: string; pending: PendingConfirm }
+  | { type: 'confirm'; text: string; action: string; pending: PendingConfirm }
 );
 
 const textOf = (blocks: Block[]) =>
@@ -105,14 +116,15 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
 
     messages.push({ role: 'assistant', content: res.content });
     const uses = res.content.filter((b): b is ToolUse => b.type === 'tool_use');
-    const needsYes = (u: ToolUse) => (byName.get(u.name) as CoachTool | undefined)?.destructive === true;
+    // A name the toolbox does not offer is not held: running it only returns an error (Toolbox.run refuses it).
+    const needsYes = (u: ToolUse) => (byName.get(u.name) as CoachTool | undefined)?.needsConfirmation === true;
     const confirmUse = uses.find(needsYes);
     // The others run now, together; the one change that needs a yes waits.
     const ran = await Promise.all(uses.filter((u) => u !== confirmUse && !needsYes(u)).map(runOne));
     if (confirmUse) {
-      const said = textOf(res.content);
-      const summary = said || `Do this: ${confirmUse.name} ${JSON.stringify(confirmUse.input)}`;
-      return { type: 'confirm', text: summary, pending: { toolUseId: confirmUse.id, tool: confirmUse.name, args: confirmUse.input, summary, results: ran }, history: messages, usage, model, rounds: round };
+      const summary = textOf(res.content);
+      const action = describeAction(confirmUse.name, confirmUse.input);
+      return { type: 'confirm', text: summary, action, pending: { toolUseId: confirmUse.id, tool: confirmUse.name, args: confirmUse.input, summary, action, results: ran }, history: messages, usage, model, rounds: round };
     }
     messages.push({ role: 'user', content: uses.map((u) => ran.find((r) => r.toolUseId === u.id)!) });
   }

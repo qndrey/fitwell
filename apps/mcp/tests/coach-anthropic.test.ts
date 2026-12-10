@@ -10,8 +10,8 @@ const request: ModelRequest = {
   model: 'claude-sonnet-5-5',
   maxTokens: 1000,
   tools: [
-    { name: 'a_tool', description: 'First.', inputSchema: { type: 'object', properties: {} }, destructive: false },
-    { name: 'b_tool', description: 'Second.', inputSchema: { type: 'object', properties: {} }, destructive: true },
+    { name: 'a_tool', description: 'First.', inputSchema: { type: 'object', properties: {} }, destructive: false, openWorld: false, crossesUsers: false, needsConfirmation: false },
+    { name: 'b_tool', description: 'Second.', inputSchema: { type: 'object', properties: {} }, destructive: true, openWorld: false, crossesUsers: false, needsConfirmation: true },
   ],
   messages: [
     { role: 'user', content: [{ type: 'text', text: 'hi' }, { type: 'image', mediaType: 'image/jpeg', data: 'AAAA' }] },

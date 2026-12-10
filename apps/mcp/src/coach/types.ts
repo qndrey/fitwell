@@ -17,8 +17,14 @@ export interface CoachTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  /** The tool can overwrite or remove data: it only runs after the person says yes (see runTurn). */
+  /** The tool can overwrite or remove data. */
   destructive: boolean;
+  /** The tool reaches outside Fitwell (an email to someone else, a web page). */
+  openWorld: boolean;
+  /** The tool acts on, shares with or answers for another person (friends, household, challenges, coaching, transfers). */
+  crossesUsers: boolean;
+  /** Any of the three above: the tool only runs after the person says yes (see runTurn). */
+  needsConfirmation: boolean;
 }
 
 export interface ModelRequest {

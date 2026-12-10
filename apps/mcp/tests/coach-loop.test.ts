@@ -59,6 +59,68 @@ describe('the coach toolbox', () => {
     expect(names.length).toBeLessThan(116);
   });
 
+  it('asks for a yes on tools that act on another person, not only on the destructive ones', async () => {
+    const { toolbox } = await setup();
+    const need = (n: string) => toolbox.tools.find((t) => t.name === n)?.needsConfirmation;
+    for (const name of ['send_to_friend', 'accept_friend', 'invite_to_household', 'offer_coaching', 'assign_workout', 'set_sharing', 'create_challenge', 'send_friend_invite']) {
+      expect(toolbox.tools.some((t) => t.name === name), `${name} is a real tool`).toBe(true);
+      expect(need(name), name).toBe(true);
+    }
+    // The everyday tools stay a single step: confirming every log would make the chat unusable.
+    for (const name of ['log_food', 'get_profile', 'search_foods', 'log_cardio', 'get_streaks']) expect(need(name), name).toBe(false);
+  });
+
+  it('asks on exactly these tools: a tool added or re-marked shows up here in review', async () => {
+    const { toolbox } = await setup();
+    expect(toolbox.tools.filter((t) => t.needsConfirmation).map((t) => t.name)).toEqual([
+      'accept_assigned_program',
+      'accept_challenge',
+      'accept_coaching',
+      'accept_friend',
+      'accept_household_invite',
+      'accept_received_item',
+      'answer_coach_targets',
+      'assign_program',
+      'assign_workout',
+      'cancel_challenge',
+      'cancel_friend_invite',
+      'create_challenge',
+      'create_program',
+      'decline_challenge',
+      'decline_friend',
+      'decline_household_invite',
+      'decline_received_item',
+      'delete_item',
+      'dismiss_assignment',
+      'edit_food_entry',
+      'edit_workout_set',
+      'end_coaching',
+      'end_injury',
+      'end_program',
+      'invite_to_challenge',
+      'invite_to_household',
+      'leave_challenge',
+      'leave_household',
+      'log_body',
+      'offer_coaching',
+      'propose_targets',
+      'remove_friend',
+      'request_friend',
+      'save_meal_plan',
+      'save_recipe',
+      'save_workout_template',
+      'send_friend_invite',
+      'send_to_friend',
+      'set_coaching_sharing',
+      'set_goals',
+      'set_household_portion',
+      'set_nickname',
+      'set_sharing',
+      'update_profile',
+      'use_household_plan',
+    ]);
+  });
+
   it('marks the tools that can overwrite or remove', async () => {
     const { toolbox } = await setup();
     expect(toolbox.tools.find((t) => t.name === 'log_body')?.destructive).toBe(true);
@@ -155,6 +217,9 @@ describe('changes that need a yes', () => {
     expect(r.type).toBe('confirm');
     if (r.type !== 'confirm') return;
     expect(r.text).toBe("I'll set your weight for 1 Dec to 80 kg. OK?");
+    // The real action comes from the tool and its arguments, whatever the model wrote.
+    expect(r.action).toBe('log body (weight_kg: 80, day: 2026-12-01)');
+    expect(r.pending.action).toBe(r.action);
     expect(r.pending).toMatchObject({ toolUseId: 'w1', tool: 'log_body', args: { weight_kg: 80, day: '2026-12-01' } });
     expect(requests.length).toBe(1);
     expect(await toWeights(env, user.id)).toBe(0);

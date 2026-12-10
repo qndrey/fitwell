@@ -8,6 +8,12 @@ import type { CoachTool } from './types';
 /** Left out of chat: removing an account is for Claude or the support email (decision 4 in the plan). */
 export const CHAT_EXCLUDED = new Set(['delete_my_account']);
 
+/**
+ * Tools that act on, share with or answer for another person. destructiveHint alone does not cover them (accepting a friend or
+ * sending an item is not an overwrite), and a prompt-injected message must not be able to do them without a yes.
+ */
+export const CROSSES_USERS = /^(accept_|decline_|assign_|invite_|offer_|send_|request_|cancel_|leave_|remove_friend$|end_coaching$|propose_targets$|answer_coach_targets$|create_challenge$|set_sharing$|set_coaching_sharing$|set_household_portion$|use_household_plan$)/;
+
 /** A tool result is cut here: a view's JSON can be large, and everything the coach reads is paid for again on every later round. */
 export const MAX_RESULT_CHARS = 40_000;
 
@@ -21,7 +27,7 @@ interface ListedTool {
   name: string;
   description?: string;
   inputSchema: unknown;
-  annotations?: { destructiveHint?: boolean };
+  annotations?: { destructiveHint?: boolean; openWorldHint?: boolean; readOnlyHint?: boolean };
   _meta?: Record<string, unknown>;
 }
 
@@ -40,7 +46,13 @@ export async function toolboxFor(deps: ServerDeps): Promise<Toolbox> {
   const tools: CoachTool[] = listed
     .filter((t) => !CHAT_EXCLUDED.has(t.name) && !appOnly(t))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    .map((t) => ({ name: t.name, description: t.description ?? '', inputSchema: t.inputSchema as Record<string, unknown>, destructive: t.annotations?.destructiveHint === true }));
+    .map((t) => {
+      const destructive = t.annotations?.destructiveHint === true;
+      // Reading from outside (Open Food Facts for a search or a barcode) is harmless; acting outside Fitwell (an email to someone else) is not.
+      const openWorld = t.annotations?.openWorldHint === true && t.annotations?.readOnlyHint !== true;
+      const crossesUsers = CROSSES_USERS.test(t.name);
+      return { name: t.name, description: t.description ?? '', inputSchema: t.inputSchema as Record<string, unknown>, destructive, openWorld, crossesUsers, needsConfirmation: destructive || openWorld || crossesUsers };
+    });
   const allowed = new Set(tools.map((t) => t.name));
   return {
     tools,

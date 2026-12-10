@@ -1,0 +1,69 @@
+// The Telegram Bot API (https://core.telegram.org/bots/api), only what the coach uses. The fetch is injected so tests need no network.
+
+export class TelegramError extends Error {
+  constructor(
+    readonly method: string,
+    readonly code: number,
+    description: string,
+    /** Seconds Telegram asks us to wait (code 429). */
+    readonly retryAfter?: number,
+  ) {
+    super(`Telegram ${method} failed (${code}): ${description}`);
+  }
+  /** The person blocked the bot or deleted the chat: nothing more can be sent to them. */
+  get blocked(): boolean {
+    return this.code === 403;
+  }
+}
+
+export interface InlineButton {
+  text: string;
+  callback_data?: string;
+  web_app?: { url: string };
+}
+export interface InlineKeyboard {
+  inline_keyboard: InlineButton[][];
+}
+
+export class TelegramApi {
+  constructor(
+    private readonly token: string,
+    private readonly doFetch: typeof fetch = fetch,
+  ) {}
+
+  async call<T = true>(method: string, body: Record<string, unknown> = {}): Promise<T> {
+    const res = await this.doFetch(`https://api.telegram.org/bot${this.token}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const json = (await res.json().catch(() => null)) as { ok: boolean; result?: T; error_code?: number; description?: string; parameters?: { retry_after?: number } } | null;
+    if (!json?.ok) throw new TelegramError(method, json?.error_code ?? res.status, json?.description ?? 'no answer', json?.parameters?.retry_after);
+    return json.result as T;
+  }
+
+  sendMessage(chatId: string, text: string, markup?: InlineKeyboard, html = true) {
+    return this.call<{ message_id: number }>('sendMessage', { chat_id: chatId, text, ...(html ? { parse_mode: 'HTML' } : {}), link_preview_options: { is_disabled: true }, ...(markup ? { reply_markup: markup } : {}) });
+  }
+  sendTyping(chatId: string) {
+    return this.call('sendChatAction', { chat_id: chatId, action: 'typing' });
+  }
+  answerCallback(callbackQueryId: string, text?: string) {
+    return this.call('answerCallbackQuery', { callback_query_id: callbackQueryId, ...(text ? { text } : {}) });
+  }
+  /** Takes the buttons off a message (after they were used, so they cannot be tapped twice). */
+  clearButtons(chatId: string, messageId: number) {
+    return this.call('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
+  }
+  setWebhook(url: string, secretToken: string) {
+    return this.call('setWebhook', { url, secret_token: secretToken, allowed_updates: ['message', 'callback_query'], max_connections: 20 });
+  }
+  setCommands(commands: { command: string; description: string }[]) {
+    return this.call('setMyCommands', { commands });
+  }
+  setDescription(description: string) {
+    return this.call('setMyDescription', { description });
+  }
+  setShortDescription(shortDescription: string) {
+    return this.call('setMyShortDescription', { short_description: shortDescription });
+  }
+  getMe() {
+    return this.call<{ id: number; username: string }>('getMe');
+  }
+}

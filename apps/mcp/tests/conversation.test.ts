@@ -45,7 +45,7 @@ class MemoryStore implements ConversationStore {
 
 const tg: Recipient = { channel: 'telegram', externalId: '1001' };
 const text = (t: string, at = 0, to: Recipient = tg): Inbound => ({ kind: 'message', ...to, blocks: [{ type: 'text', text: t }], receivedAt: at });
-const answer = (yes: boolean): Inbound => ({ kind: 'answer', ...tg, yes, receivedAt: 0 });
+const answer = (yes: boolean, id?: string): Inbound => ({ kind: 'answer', ...tg, yes, ...(id ? { id } : {}), receivedAt: 0 });
 
 async function setup(script: (ModelResponse | Error)[], opts: { now?: () => number; classify?: (e: unknown) => ModelErrorKind } = {}) {
   const { env } = createTestEnv();
@@ -141,7 +141,7 @@ describe('changes that wait for an answer', () => {
     const t = await setup([weigh, say('Done, 80 kg.')]);
     await t.conv.enqueue(text('80 kg on the first'));
     await t.conv.process();
-    expect(t.sent[0]!.reply).toEqual({ type: 'confirm', text: "I'll set 1 Dec to 80 kg. OK?", action: 'log body (weight_kg: 80, day: 2026-12-01)' });
+    expect(t.sent[0]!.reply).toEqual({ type: 'confirm', text: "I'll set 1 Dec to 80 kg. OK?", action: 'log body (weight_kg: 80, day: 2026-12-01)', id: 'w' });
     expect(t.store.state.pending?.toolUseId).toBe('w');
     expect(await weights(t)).toBe(0);
     await t.conv.enqueue(answer(true));
@@ -180,6 +180,18 @@ describe('changes that wait for an answer', () => {
     await t.conv.process();
     expect(t.sent[0]!.reply).toEqual({ type: 'text', text: 'There is nothing waiting for an answer.' });
     expect(t.requests.length).toBe(0);
+  });
+
+  it('ignores a button that belongs to an older question', async () => {
+    const t = await setup([weigh]);
+    await t.conv.enqueue(text('80 kg on the first'));
+    await t.conv.process();
+    await t.conv.enqueue(answer(true, 'an-older-question'));
+    await t.conv.process();
+    expect(await weights(t)).toBe(0);
+    expect(t.sent[1]!.reply).toEqual({ type: 'text', text: 'There is nothing waiting for an answer.' });
+    // The question is still open for its own button.
+    expect(t.store.state.pending?.toolUseId).toBe('w');
   });
 
   it('forgets a change that waited more than two days', async () => {

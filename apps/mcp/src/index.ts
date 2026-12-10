@@ -12,6 +12,7 @@ import { handleImport } from './import/routes';
 import { cachedOff } from './data/offCache';
 import { deleteUser, findUser, inviteUser, recordLogin, type User } from './data/users';
 import { offClient } from './off';
+import { handleTelegram, TelegramApi, type TelegramEnv } from './channels/telegram';
 import { conversationFor } from './coach/conversationObject';
 import { createServer } from './server';
 
@@ -134,6 +135,12 @@ export default {
       const user = await inviteUser(env.DB, DEV_EMAIL, 'Dev');
       if (!user.last_login_at) await recordLogin(env.DB, user.id);
       return serveMcp(request, env, user);
+    }
+    // Telegram delivers messages here, authenticated by the secret it was given with the webhook (not by OAuth). Absent until the bot is set up.
+    if (url.pathname === '/channels/telegram') {
+      const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_WEBHOOK_SECRET: secret } = env as TelegramEnv;
+      if (!token || !secret) return new Response('Not found', { status: 404 });
+      return handleTelegram(request, { db: env.DB, secret, api: new TelegramApi(token), enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item), waitUntil: (p) => ctx.waitUntil(p) });
     }
     return oauthProvider(env).fetch(request, env, ctx);
   },

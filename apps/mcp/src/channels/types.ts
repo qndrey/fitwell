@@ -7,7 +7,7 @@ export type { Channel };
 export type CoachReply =
   | { type: 'text'; text: string }
   /** A change waiting for a yes. `action` is built from the real tool call and must always be shown; `text` is the model's own sentence. */
-  | { type: 'confirm'; text: string; action: string };
+  | { type: 'confirm'; text: string; action: string; /** The change this belongs to: the Yes/No buttons carry it back, so an old button cannot answer a newer question. */ id: string };
 
 export interface Recipient {
   channel: Channel;

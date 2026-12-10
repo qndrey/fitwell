@@ -10,10 +10,10 @@ export const CAPABILITIES: Record<Channel, Capabilities> = {
   imessage: { views: 'none', buttons: false, format: 'plain' },
 };
 
-const connectors = new Map<Channel, (env: Env) => ChannelSender>();
+const connectors = new Map<Channel, (env: Env) => ChannelSender | undefined>();
 
-/** A connector says how to build its sender from the Worker's env (its token, its API address). */
-export function registerConnector(channel: Channel, make: (env: Env) => ChannelSender): void {
+/** A connector says how to build its sender from the Worker's env (its token, its API address); undefined when it is not configured there. */
+export function registerConnector(channel: Channel, make: (env: Env) => ChannelSender | undefined): void {
   connectors.set(channel, make);
 }
 

@@ -21,7 +21,7 @@ export const STORED_RESULT_CHARS = 6_000;
 /** "typing…" lasts a few seconds in the apps, so it is repeated this often while a turn runs. */
 export const TYPING_EVERY_MS = 4_000;
 
-export type Inbound = { channel: Channel; externalId: string; receivedAt: number } & ({ kind: 'message'; blocks: Block[] } | { kind: 'answer'; yes: boolean });
+export type Inbound = { channel: Channel; externalId: string; receivedAt: number } & ({ kind: 'message'; blocks: Block[] } | { kind: 'answer'; yes: boolean; /** The confirmation it answers (from the button); absent when the app has no buttons. */ id?: string });
 
 export interface ConversationState {
   history: Msg[];
@@ -87,7 +87,7 @@ export function compact(history: Msg[]): Msg[] {
   return out;
 }
 
-type Group = { kind: 'message'; blocks: Block[]; to: Recipient } | { kind: 'answer'; yes: boolean; to: Recipient };
+type Group = { kind: 'message'; blocks: Block[]; to: Recipient } | { kind: 'answer'; yes: boolean; id?: string; to: Recipient };
 
 /** Consecutive messages are one; an answer to a confirmation stands alone. Each group is answered where its last item came from. */
 function group(items: Inbound[]): Group[] {
@@ -100,7 +100,7 @@ function group(items: Inbound[]): Group[] {
         last.blocks.push(...i.blocks);
         last.to = to;
       } else out.push({ kind: 'message', blocks: [...i.blocks], to });
-    } else out.push({ kind: 'answer', yes: i.yes, to });
+    } else out.push({ kind: 'answer', yes: i.yes, ...(i.id ? { id: i.id } : {}), to });
   }
   return out;
 }
@@ -152,7 +152,8 @@ export class Conversation {
     let history = state.history;
     let input: TurnInput;
     if (g.kind === 'answer') {
-      if (!state.pending) {
+      // No change waiting, or this button belongs to an older question: nothing is run.
+      if (!state.pending || (g.id !== undefined && g.id !== state.pending.toolUseId)) {
         await this.reply(g.to, { type: 'text', text: 'There is nothing waiting for an answer.' });
         return;
       }
@@ -171,7 +172,7 @@ export class Conversation {
       await store.save({ history: compact(result.history), pending: result.type === 'confirm' ? result.pending : null, updatedAt: this.now() });
       await this.parts.recordUsage(runtime.day, result.usage, costMicros(result.model, result.usage));
       this.parts.log?.('turn', { channel: g.to.channel, rounds: result.rounds, model: result.model, input: result.usage.inputTokens, cached: result.usage.cachedInputTokens, output: result.usage.outputTokens });
-      await this.reply(g.to, result.type === 'confirm' ? { type: 'confirm', text: result.text, action: result.action } : { type: 'text', text: result.text });
+      await this.reply(g.to, result.type === 'confirm' ? { type: 'confirm', text: result.text, action: result.action, id: result.pending.toolUseId } : { type: 'text', text: result.text });
     } catch (e) {
       const kind = runtime ? runtime.classifyError(e) : 'other';
       this.parts.log?.('turn_failed', { channel: g.to.channel, kind, error: e instanceof Error ? e.message : 'unknown' });

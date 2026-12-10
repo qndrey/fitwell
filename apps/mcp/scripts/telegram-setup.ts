@@ -1,0 +1,30 @@
+// One-time (and after any change below): points the Telegram bot at the Worker and sets its commands and descriptions.
+//   1. Make the bot with @BotFather (/newbot), set its name "Fitwell Coach" and picture there.
+//   2. wrangler secret put TELEGRAM_BOT_TOKEN        (the token BotFather gave)
+//      wrangler secret put TELEGRAM_WEBHOOK_SECRET   (any long random string: openssl rand -hex 32)
+//   3. TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... npm run telegram:setup -w @fitwell/mcp
+// Needs a deployed Worker at PUBLIC_URL (default https://mcp.fitwell.fyi): Telegram only calls public https addresses.
+import { TelegramApi } from '../src/channels/telegram/api';
+
+const token = process.env.TELEGRAM_BOT_TOKEN;
+const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+const publicUrl = (process.env.PUBLIC_URL ?? 'https://mcp.fitwell.fyi').replace(/\/$/, '');
+if (!token || !secret) {
+  console.error('Set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET in the environment.');
+  process.exit(1);
+}
+if (secret.length < 24 || !/^[A-Za-z0-9_-]+$/.test(secret)) {
+  console.error('TELEGRAM_WEBHOOK_SECRET must be at least 24 characters of A-Z a-z 0-9 _ - (Telegram allows nothing else).');
+  process.exit(1);
+}
+
+const api = new TelegramApi(token);
+const me = await api.getMe();
+await api.setWebhook(`${publicUrl}/channels/telegram`, secret);
+await api.setCommands([
+  { command: 'today', description: "Today's plan" },
+  { command: 'help', description: 'What I can do' },
+]);
+await api.setDescription('Your Fitwell coach: log food and workouts by text, get today\'s plan and see how your week is going. You need a Fitwell account; link this chat from Claude.');
+await api.setShortDescription('Your Fitwell coach: food, training and progress.');
+console.log(`Done: @${me.username} now sends its updates to ${publicUrl}/channels/telegram`);

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { costMicros } from '../src/coach/pricing';
 import { COACH_SYSTEM, turnContext } from '../src/coach/prompt';
-import { runTurn, type TurnDeps } from '../src/coach/loop';
+import { describeAction, MAX_ACTION_CHARS, MAX_SHOWN_TEXT, runTurn, type TurnDeps } from '../src/coach/loop';
 import { toolboxFor } from '../src/coach/tools';
 import type { Block, ModelProvider, ModelRequest, ModelResponse, Msg } from '../src/coach/types';
 import { cachedOff } from '../src/data/offCache';
@@ -67,7 +67,9 @@ describe('the coach toolbox', () => {
       expect(need(name), name).toBe(true);
     }
     // The everyday tools stay a single step: confirming every log would make the chat unusable.
-    for (const name of ['log_food', 'get_profile', 'search_foods', 'log_cardio', 'get_streaks']) expect(need(name), name).toBe(false);
+    // Reading Open Food Facts is a fixed address, harmless; opening any address a recipe link names is not (it could carry data out).
+    for (const name of ['log_food', 'get_profile', 'search_foods', 'lookup_barcode', 'log_cardio', 'get_streaks']) expect(need(name), name).toBe(false);
+    expect(need('import_recipe')).toBe(true);
   });
 
   it('asks on exactly these tools: a tool added or re-marked shows up here in review', async () => {
@@ -97,6 +99,7 @@ describe('the coach toolbox', () => {
       'end_coaching',
       'end_injury',
       'end_program',
+      'import_recipe',
       'invite_to_challenge',
       'invite_to_household',
       'leave_challenge',
@@ -282,6 +285,34 @@ describe('changes that need a yes', () => {
 async function toWeights(env: Env, userId: string): Promise<number> {
   return (await env.DB.prepare('SELECT COUNT(*) AS n FROM weights WHERE user_id = ?').bind(userId).first<{ n: number }>())!.n;
 }
+
+describe('the description of an action', () => {
+  it('shows every argument in full, in order', () => {
+    expect(describeAction('send_to_friend', { friend: 'ana@example.com', item_id: 'abc-123', note: 'good luck' })).toBe('send to friend (friend: ana@example.com, item_id: abc-123, note: good luck)');
+  });
+
+  it('cuts only long free text, visibly, and keeps the arguments that say who or what', () => {
+    const long = 'x'.repeat(MAX_SHOWN_TEXT + 50);
+    const out = describeAction('send_to_friend', { note: long, friend: 'ana@example.com' })!;
+    expect(out).toContain(`${'x'.repeat(MAX_SHOWN_TEXT)}… (${long.length} characters)`);
+    expect(out.endsWith('friend: ana@example.com)')).toBe(true);
+  });
+
+  it('gives nothing, rather than a cut description, when it is too long to read', () => {
+    expect(describeAction('save_meal_plan', { items: Array.from({ length: 300 }, (_, i) => ({ id: `food-${i}`, grams: 100 })) })).toBeNull();
+    expect(MAX_ACTION_CHARS).toBeGreaterThan(500);
+  });
+
+  it('is not offered for a yes when too large: the model is told, and nothing runs', async () => {
+    const { deps } = await setup();
+    const huge = call('b', 'log_body', { weight_kg: 80, day: '2026-12-01', measurements: Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`m${i}`, i])) });
+    const { provider } = scripted(huge, say('That was too much at once, so I will do it in parts.'));
+    const r = await runTurn(deps(provider), [], said('log everything'));
+    expect(r.type).toBe('reply');
+    expect(r.history[2]!.content[0]).toMatchObject({ type: 'tool_result', toolUseId: 'b', isError: true });
+    expect(JSON.stringify(r.history[2])).toContain('too large');
+  });
+});
 
 describe('the prompt and the price', () => {
   it('puts the clock and the app in the turn note, never in the cached system prompt', () => {

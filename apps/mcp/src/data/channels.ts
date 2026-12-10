@@ -86,6 +86,12 @@ export async function createLinkToken(db: D1Database, userId: string, channel: C
   return token;
 }
 
+/** Whose code this is, without using it (so the person can be asked before the chat is linked); null when unknown, for another app, expired or used. */
+export async function peekLinkToken(db: D1Database, channel: Channel, token: string, now = Date.now()): Promise<string | null> {
+  const r = await db.prepare('SELECT user_id FROM link_tokens WHERE token_hash = ? AND channel = ? AND used_at IS NULL AND expires_at > ?').bind(await sha256(token), channel, now).first<{ user_id: string }>();
+  return r?.user_id ?? null;
+}
+
 /** Uses a code: the person it was made for, or null when it is unknown, for another app, expired or already used. A code works once. */
 export async function consumeLinkToken(db: D1Database, channel: Channel, token: string, now = Date.now()): Promise<string | null> {
   const hash = await sha256(token);

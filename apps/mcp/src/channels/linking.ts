@@ -26,6 +26,13 @@ export const CANCELLED = 'Cancelled.';
 export const LINKED = 'You are connected to Fitwell.';
 export const wrongCode = (left: number) => (left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes. Send /start to begin again.');
 
+/** "andrey@example.com" as "a*****@example.com": enough for the person to know it is theirs, not enough to hand the address to someone else. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at < 1) return '***';
+  return `${email[0]}${'*'.repeat(Math.min(Math.max(at - 1, 3), 8))}${email.slice(at)}`;
+}
+
 export interface LinkingDeps {
   db: D1Database;
   mailer: Mailer;

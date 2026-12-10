@@ -8,9 +8,10 @@
 import type { Mailer } from '../../auth/mailer';
 import { sameDigest, sha256 } from '../../auth/secrets';
 import type { Inbound } from '../../coach/conversation';
-import { claimInbound, consumeLinkToken, findIdentity, identitiesOf, linkIdentity, setNotify, touchInbound, unlinkIdentity } from '../../data/channels';
+import { claimInbound, consumeLinkToken, findIdentity, identitiesOf, linkIdentity, peekLinkToken, setNotify, touchInbound, unlinkIdentity } from '../../data/channels';
 import type { MediaRef } from '../types';
-import { ASK_EMAIL, beginLinking, cancelLinking, CANCELLED, handleLinkingText } from '../linking';
+import { findUser } from '../../data/users';
+import { ASK_EMAIL, beginLinking, cancelLinking, CANCELLED, handleLinkingText, maskEmail } from '../linking';
 import type { TelegramApi } from './api';
 import { MAX_PHOTO_BYTES, MAX_VOICE_SECONDS, PHOTO_TOO_BIG, VOICE_TOO_LONG } from './media';
 
@@ -58,6 +59,9 @@ export const STOPPED = 'Okay, no more reminders from me here. You can still writ
 export const RESUMED = 'Reminders are back on.';
 export const ASK_UNLINK = 'Disconnect this chat from your Fitwell account? I will forget our conversation here.';
 export const UNLINKED = 'Disconnected. Send /start any time to connect again.';
+export const LINK_DECLINED = 'Okay, not connected. If you did not ask for this, you can ignore the link.';
+export const confirmLink = (masked: string, movesFrom?: string) =>
+  `Connect this chat to the Fitwell account ${masked}? Say Yes only if that is your own account: whoever owns it will see what you write here.${movesFrom ? ` This chat is connected to ${movesFrom} now, and Yes moves it.` : ''}`;
 export const KEPT = 'Okay, still connected.';
 export const MOVED = 'This chat is no longer connected to your Fitwell account: you connected another Telegram account. Send /start if that was not you.';
 const HOUR = 3_600_000;
@@ -104,6 +108,14 @@ class Ctx {
   async callback(q: NonNullable<TgUpdate['callback_query']>): Promise<void> {
     const { db, api } = this.deps;
     this.deps.waitUntil(api.answerCallback(q.id).catch(() => {}));
+    if (q.message?.chat.type === 'private') {
+      const l = /^l:(?:(y):(.+)|n)$/.exec(q.data ?? '');
+      if (l) {
+        this.deps.waitUntil(api.clearButtons(String(q.message.chat.id), q.message.message_id).catch(() => {}));
+        if (!l[1]) return this.say(q.message.chat.id, LINK_DECLINED);
+        return this.linkWithCode(q.message.chat.id, String(q.from.id), q.from.first_name ?? null, l[2]!, true);
+      }
+    }
     const identity = await findIdentity(db, 'telegram', String(q.from.id));
     if (!identity || !q.message) return;
     const chatId = q.message.chat.id;
@@ -135,7 +147,7 @@ class Ctx {
     const cmd = command(text);
 
     // A link made in Claude (t.me/<bot>?start=<code>): works for a stranger and for someone moving to this account.
-    if (cmd?.name === 'start' && cmd.arg) return this.linkWithCode(msg.chat.id, externalId, name, cmd.arg);
+    if (cmd?.name === 'start' && cmd.arg) return this.linkWithCode(msg.chat.id, externalId, name, cmd.arg, false);
 
     const identity = await findIdentity(db, 'telegram', externalId);
     if (!identity) return this.stranger(msg.chat.id, externalId, name, text, cmd?.name);
@@ -197,8 +209,21 @@ class Ctx {
     if (await claimInbound(db, 'telegram', `unknown:${externalId}:${Math.floor(this.now / HOUR)}`, this.now)) this.say(chatId, NOT_A_MEMBER);
   }
 
-  private async linkWithCode(chatId: number, externalId: string, name: string | null, code: string): Promise<void> {
-    const userId = await consumeLinkToken(this.deps.db, 'telegram', code, this.now);
+  /**
+   * A link made in Claude. Opening it only asks which account it would connect (and Yes uses the code): otherwise anyone could send someone
+   * their own link, and the chat of whoever pressed Start would end up on the sender's account.
+   */
+  private async linkWithCode(chatId: number, externalId: string, name: string | null, code: string, confirmed: boolean): Promise<void> {
+    const { db } = this.deps;
+    if (!confirmed) {
+      const userId = await peekLinkToken(db, 'telegram', code, this.now);
+      const user = userId ? await findUser(db, userId) : null;
+      if (!user) return this.say(chatId, BAD_LINK);
+      const current = await findIdentity(db, 'telegram', externalId);
+      const from = current && current.userId !== user.id ? await findUser(db, current.userId) : null;
+      return this.say(chatId, confirmLink(maskEmail(user.email), from ? maskEmail(from.email) : undefined), { inline_keyboard: [[{ text: 'Yes, connect', callback_data: `l:y:${code}` }, { text: 'No', callback_data: 'l:n' }]] });
+    }
+    const userId = await consumeLinkToken(db, 'telegram', code, this.now);
     if (!userId) return this.say(chatId, BAD_LINK);
     this.say(chatId, 'You are connected to Fitwell.');
     await this.complete(chatId, externalId, userId, name);

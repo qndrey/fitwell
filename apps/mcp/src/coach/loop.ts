@@ -8,13 +8,21 @@ import type { Toolbox } from './tools';
 export const MAX_ROUNDS = 8;
 export const MAX_TOKENS = 4096;
 
-/** The real action in one line: the tool and its arguments. */
-export function describeAction(tool: string, args: Record<string, unknown>): string {
+/** Longest text value shown in full before it is cut with a visible "…" (free text such as a note; ids and names are never this long). */
+export const MAX_SHOWN_TEXT = 200;
+/** A description longer than this is not shown at all: a person cannot judge what they cannot read, so such a change is not offered for a yes. */
+export const MAX_ACTION_CHARS = 1500;
+
+/**
+ * The real action in one line: the tool and all its arguments, in the order given. Only long pieces of free text are cut (visibly); every
+ * other argument (who it goes to, which item) is shown in full. Null when even so it is too long to read, so nothing is confirmed that was not seen.
+ */
+export function describeAction(tool: string, args: Record<string, unknown>): string | null {
   const shown = Object.entries(args)
-    .map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)
+    .map(([k, v]) => `${k}: ${typeof v === 'string' ? (v.length > MAX_SHOWN_TEXT ? `${v.slice(0, MAX_SHOWN_TEXT)}… (${v.length} characters)` : v) : JSON.stringify(v)}`)
     .join(', ');
   const line = `${tool.replace(/_/g, ' ')}${shown ? ` (${shown})` : ''}`;
-  return line.length > 400 ? `${line.slice(0, 400)}…` : line;
+  return line.length > MAX_ACTION_CHARS ? null : line;
 }
 
 /** A change waiting for the person's yes. Plain data, so a Durable Object can keep it between turns. */
@@ -134,9 +142,17 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
     const confirmUse = uses.find(needsYes);
     // The others run now, together; the one change that needs a yes waits.
     const ran = await Promise.all(uses.filter((u) => u !== confirmUse && !needsYes(u)).map(runOne));
-    if (confirmUse) {
+    const action = confirmUse ? describeAction(confirmUse.name, confirmUse.input) : null;
+    if (confirmUse && action === null) {
+      // Too large to read: not offered for a yes, and the model is told to do it in parts.
+      const refused: ToolResult = { type: 'tool_result', toolUseId: confirmUse.id, text: 'Not run: this change is too large for the person to read and confirm. Make it in smaller steps.', isError: true };
+      const left = uses.filter((u) => u !== confirmUse && needsYes(u)).map((u): ToolResult => ({ type: 'tool_result', toolUseId: u.id, text: 'Not run: only one change is made at a time.', isError: true }));
+      const all = [...ran, refused, ...left];
+      messages.push({ role: 'user', content: uses.map((u) => all.find((r) => r.toolUseId === u.id)!) });
+      continue;
+    }
+    if (confirmUse && action !== null) {
       const summary = textOf(res.content);
-      const action = describeAction(confirmUse.name, confirmUse.input);
       return { type: 'confirm', text: summary, action, pending: { toolUseId: confirmUse.id, tool: confirmUse.name, args: confirmUse.input, summary, action, results: ran }, history: messages, usage, model, rounds: round };
     }
     messages.push({ role: 'user', content: uses.map((u) => ran.find((r) => r.toolUseId === u.id)!) });

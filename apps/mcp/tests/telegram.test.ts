@@ -257,33 +257,81 @@ const texts = (h: Awaited<ReturnType<typeof harness>>) => h.tg.calls.filter((c) 
 const codeIn = (m: Mail) => /code for Telegram is (\d{6})/.exec(m.text)![1]!;
 
 describe('linking from a link made in Claude', () => {
-  it('links a stranger who presses Start on the link, and has the coach say hello', async () => {
+  const tapLink = (h: Awaited<ReturnType<typeof harness>>, from: number, data: string) => h.post({ callback_query: { id: 'x', from: { id: from, first_name: 'X' }, data, message: { message_id: 9, chat: { id: from, type: 'private' } } } });
+
+  it('asks which account it would connect, and links only on Yes, then has the coach say hello', async () => {
     const h = await harness();
-    const bo = await signedInUser(h.env, 'bo@example.com');
+    const bo = await signedInUser(h.env, 'bo.smith@example.com');
     const token = await createLinkToken(h.env.DB, bo.id, 'telegram');
     await h.post(h.msg(`/start ${token}`, 4242));
+    // Opening the link changes nothing: it shows the account, masked, with the choice.
+    expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
+    const ask = h.tg.calls.find((c) => c.method === 'sendMessage')!;
+    expect(ask.body.text).toContain('b*******@example.com');
+    expect(String(ask.body.text)).not.toContain('bo.smith');
+    expect(ask.body.reply_markup).toEqual({ inline_keyboard: [[{ text: 'Yes, connect', callback_data: `l:y:${token}` }, { text: 'No', callback_data: 'l:n' }]] });
+    expect(Buffer.byteLength(`l:y:${token}`)).toBeLessThanOrEqual(64);
+    expect(h.queued).toEqual([]);
+    await tapLink(h, 4242, `l:y:${token}`);
     expect((await findIdentity(h.env.DB, 'telegram', '4242'))?.userId).toBe(bo.id);
-    expect(texts(h)).toEqual([['4242', 'You are connected to Fitwell.']]);
+    expect(texts(h).at(-1)).toEqual(['4242', 'You are connected to Fitwell.']);
     expect(h.queued).toHaveLength(1);
     expect(h.queued[0]!.userId).toBe(bo.id);
     expect(JSON.stringify(h.queued[0]!.item)).toContain('I just connected this chat');
   });
 
-  it('works once, and an unknown or used code says so', async () => {
+  it('does not connect a chat to someone else\'s account just because its link was opened (the link is not proof of owning the account)', async () => {
+    const h = await harness();
+    const attacker = await signedInUser(h.env, 'attacker@example.com');
+    const token = await createLinkToken(h.env.DB, attacker.id, 'telegram');
+    // A victim opens the attacker's link and presses Start: nothing is linked, and they are shown whose account it is.
+    await h.post(h.msg(`/start ${token}`, 6666));
+    expect(await findIdentity(h.env.DB, 'telegram', '6666')).toBeNull();
+    expect(JSON.stringify(h.tg.calls)).toContain('a*******@example.com');
+    // A No leaves it unlinked, and the same link still works for whoever really owns it.
+    await tapLink(h, 6666, 'l:n');
+    expect(await findIdentity(h.env.DB, 'telegram', '6666')).toBeNull();
+    expect(texts(h).at(-1)![1]).toContain('not connected');
+    await tapLink(h, 7777, `l:y:${token}`);
+    expect((await findIdentity(h.env.DB, 'telegram', '7777'))?.userId).toBe(attacker.id);
+  });
+
+  it('works once: a used, unknown or expired code says so, at the question and at the Yes', async () => {
     const h = await harness();
     const bo = await signedInUser(h.env, 'bo@example.com');
     const token = await createLinkToken(h.env.DB, bo.id, 'telegram');
     await h.post(h.msg(`/start ${token}`, 4242));
+    await tapLink(h, 4242, `l:y:${token}`);
     await h.post(h.msg(`/start ${token}`, 5555));
+    await tapLink(h, 5555, `l:y:${token}`);
     await h.post(h.msg('/start nonsense', 6666));
     expect(await findIdentity(h.env.DB, 'telegram', '5555')).toBeNull();
-    expect(texts(h).slice(1).map((t) => t[1])).toEqual([expect.stringContaining('expired or was already used'), expect.stringContaining('expired or was already used')]);
+    const expired = texts(h).filter((t) => String(t[1]).includes('expired or was already used'));
+    expect(expired.map((t) => t[0])).toEqual(['5555', '5555', '6666']);
   });
 
-  it('moves a person to a new Telegram account and tells the old chat', async () => {
+  it('says when a chat that is connected to someone else would be moved', async () => {
+    const h = await harness();
+    const bo = await signedInUser(h.env, 'bo@example.com');
+    const token = await createLinkToken(h.env.DB, bo.id, 'telegram');
+    await h.post(h.msg(`/start ${token}`, 1001));
+    expect(h.tg.calls.find((c) => c.method === 'sendMessage')!.body.text).toContain('connected to a***@example.com now, and Yes moves it');
+    expect((await findIdentity(h.env.DB, 'telegram', '1001'))?.userId).toBe(h.ana.id);
+  });
+
+  it('ignores a Yes from a group chat or with no matching code', async () => {
+    const h = await harness();
+    const bo = await signedInUser(h.env, 'bo@example.com');
+    const token = await createLinkToken(h.env.DB, bo.id, 'telegram');
+    await h.post({ callback_query: { id: 'x', from: { id: 4242 }, data: `l:y:${token}`, message: { message_id: 9, chat: { id: -9, type: 'group' } } } });
+    expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
+  });
+
+  it('moves a person to a new Telegram account after Yes, and tells the old chat', async () => {
     const h = await harness();
     const token = await createLinkToken(h.env.DB, h.ana.id, 'telegram');
     await h.post(h.msg(`/start ${token}`, 7777));
+    await tapLink(h, 7777, `l:y:${token}`);
     expect((await identitiesOf(h.env.DB, h.ana.id)).map((i) => i.externalId)).toEqual(['7777']);
     expect(texts(h)).toContainEqual(['1001', expect.stringContaining('no longer connected')]);
   });

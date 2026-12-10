@@ -14,6 +14,12 @@ export const CHAT_EXCLUDED = new Set(['delete_my_account', 'connect_chat_app']);
  */
 export const CROSSES_USERS = /^(accept_|decline_|assign_|invite_|offer_|send_|request_|cancel_|leave_|remove_friend$|end_coaching$|propose_targets$|answer_coach_targets$|create_challenge$|set_sharing$|set_coaching_sharing$|set_household_portion$|use_household_plan$)/;
 
+/**
+ * Open-world tools that only read from one fixed host (Open Food Facts) and so do not need a yes. Any other tool that reaches outside Fitwell
+ * asks, read-only or not: import_recipe opens whatever address it is given, and under a prompt injection that address could carry data out.
+ */
+export const FIXED_HOST_READS = new Set(['search_foods', 'lookup_barcode']);
+
 /** A tool result is cut here: a view's JSON can be large, and everything the coach reads is paid for again on every later round. */
 export const MAX_RESULT_CHARS = 40_000;
 
@@ -48,8 +54,7 @@ export async function toolboxFor(deps: ServerDeps): Promise<Toolbox> {
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .map((t) => {
       const destructive = t.annotations?.destructiveHint === true;
-      // Reading from outside (Open Food Facts for a search or a barcode) is harmless; acting outside Fitwell (an email to someone else) is not.
-      const openWorld = t.annotations?.openWorldHint === true && t.annotations?.readOnlyHint !== true;
+      const openWorld = t.annotations?.openWorldHint === true && !FIXED_HOST_READS.has(t.name);
       const crossesUsers = CROSSES_USERS.test(t.name);
       return { name: t.name, description: t.description ?? '', inputSchema: t.inputSchema as Record<string, unknown>, destructive, openWorld, crossesUsers, needsConfirmation: destructive || openWorld || crossesUsers };
     });

@@ -171,7 +171,7 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 **Starting from Claude** (most current users):
 - New MCP tool `connect_chat_app` (`src/tools/chat.ts`) with a `channel` argument (only `telegram` for now). It returns `https://t.me/<bot>?start=<token>`, one-time and valid 15 minutes, and says whether a chat is already connected. The bot's @name is the secret `TELEGRAM_BOT_USERNAME`.
-- Telegram then sends `/start <token>`. The webhook consumes the token and links the account. The coach then says hello and, for a new account, starts the setup from `get_profile`.
+- Telegram then sends `/start <token>`. The bot does not link yet: it shows which account the link belongs to (the email, masked) and asks Yes or No, and only Yes uses the code. Without this, anyone could send someone their own link and take over the chat of whoever pressed Start. It also says when the chat is connected to another account now and Yes would move it. The coach then says hello and, for a new account, starts the setup from `get_profile`.
 - The tool is left out of the coach's own tool list, and listed as unlisted on the landing Tools page until the beta opens (T8).
 
 **Starting from Telegram** (changed from the first draft, which had a web page):

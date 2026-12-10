@@ -208,19 +208,19 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 ### PR T6. The coach texts first
 
-**`runDigests` gets a delivery step:**
-- When a person has a linked app with `notify = 1`, the weekly summary, the 3-day nudge and the assigned-workout reminder go there instead of email (decision 5).
-- `digest_log` still prevents duplicates.
+**Delivery in `runDigests` (`src/digests/chat.ts`, `chatText.ts`):**
+- When a person has a connected chat that can be texted now (linked, not paused with `/stop`, and allowed by the app: WhatsApp only within 24 hours of their last message), the weekly summary, the 3-day nudge, the assigned-workout reminder and the coach summary go there instead of email (decision 5). `digest_log` still prevents duplicates.
+- **Their choice:** `chat_reminders.deliver_via` in `update_profile` is `auto` (chat when connected, else email: the default), `email`, or `both`.
+- **Fallback:** if the chat cannot be reached (the app is down), `auto` sends the email instead, so a reminder is not lost. A blocked bot counts as sent.
+- Every chat reminder ends with how to pause it (`/stop` on Telegram).
 
-**Message content:**
-- Version 1 reuses `compose.ts`, shortened into chat messages. No model call, so it's free and predictable.
-- Version 2 (later) lets the coach write the nudge from `get_progress`, capped at one model call per person per day.
+**Message content:** version 1 has no model call, so it is free and predictable. The chat texts share their facts with the emails (the weekly facts and the trainee lines are one function each) and are spoken to the coach in the chat ("tell me what you ate") instead of to Claude. Version 2 (later) lets the coach write the nudge from `get_progress`, capped at one model call per person per day.
 
-**New morning check-in (opt-in):** today's plan from `show_today`'s data, at the person's local 07:00–10:59 like the reminders.
+**New morning check-in (opt-in, chat only):** goals, planned meals and the training waiting (an assigned workout first, else the saved workout that has waited longest), from the same data as the Today view, in the local morning (07:00 to 10:59). Nothing is sent or recorded for someone without a chat, so connecting later still gets it. Off until asked for (`chat_reminders.morning_checkin`); the coach is told it may offer it, once, after a few uses.
 
-**Settings:** `update_profile` (or a new small tool) lets people say "text me" or "email me" from any app. `/stop` always wins.
+**Migration `0038_chat_digests.sql`:** `profiles.digest_morning`, `profiles.digest_via`, and `digest_log` accepts the `morning` kind. This moves the own-keys migration (T9) to `0039`.
 
-*Done when:* the existing digest tests pass unchanged, and new tests cover chat delivery, `/stop` and quiet hours.
+*Done when:* the existing digest tests pass unchanged, and new tests cover chat delivery, `/stop`, the fallback, quiet hours and the morning check-in. (Done: `tests/digests-chat.test.ts`.)
 
 ### PR T7. Views in a Telegram Mini App
 
@@ -308,7 +308,7 @@ Most of the work after T9a is evals, not code. Each new model must pass them bef
 - Results are written to `tests/coach-evals/results/<model>.md`.
 - **When a provider changes the model:** re-run the evals. A model that fails is hidden from the page; people already using it get a message asking them to pick another.
 
-**Storage (migration `0038_coach_keys.sql`):**
+**Storage (migration `0039_coach_keys.sql`):**
 - Table `coach_keys`: `user_id` (primary key, deleted with the user; one active key per person), `provider` (`anthropic | openrouter | openai | gemini`), `ciphertext`, `iv`, `last4`, `model` (must be on the tested list), `created_at`, `last_ok_at`, `last_error`.
 - **Encryption:** AES-GCM with WebCrypto, using a new secret `KEY_ENCRYPTION_KEY` (32 random bytes, base64).
 - The key is decrypted only inside the turn that uses it. It is never logged, never in history and never in an error message.

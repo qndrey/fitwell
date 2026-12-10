@@ -5,6 +5,7 @@ import { mailerFor } from './auth/mailer';
 import { page, privacyBody, supportBody, termsBody } from './auth/pages';
 import { handleRequestAccess } from './auth/requestAccess';
 import { runChallenges } from './digests/challenges';
+import { chatDelivery } from './digests/chat';
 import { runDigests } from './digests/run';
 import { handleUnsubscribe } from './digests/unsubscribe';
 import { ICONS } from './icons';
@@ -163,8 +164,8 @@ export default {
       }),
     );
     ctx.waitUntil(
-      runDigests({ db: env.DB, mailer: mailerFor(env as EnvWithOAuth), publicUrl: env.PUBLIC_URL, skip: (email) => email === DEV_EMAIL || email.toLowerCase() === reviewEmail }).then((r) => {
-        if (r.weekly || r.nudge || r.assigned || r.coach || r.failed) console.log('digests', JSON.stringify(r));
+      runDigests({ db: env.DB, mailer: mailerFor(env as EnvWithOAuth), publicUrl: env.PUBLIC_URL, chat: chatDelivery(env.DB, env), skip: (email) => email === DEV_EMAIL || email.toLowerCase() === reviewEmail }).then((r) => {
+        if (r.weekly || r.nudge || r.assigned || r.coach || r.morning || r.failed) console.log('digests', JSON.stringify(r));
       }),
     );
   },

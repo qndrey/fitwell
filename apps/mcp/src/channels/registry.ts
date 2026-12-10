@@ -1,6 +1,7 @@
 // Which connector sends for which app. Connectors register here as they are built (Telegram in T3, WhatsApp in W2, iMessage in I2);
 // until one exists the coach has nowhere to answer and says so in the log.
 import type { Capabilities } from '../coach/prompt';
+import type { ChannelIdentity } from '../data/channels';
 import type { Channel, ChannelSender } from './types';
 
 /** What each app can show. Views stay 'none' until the Mini App (T7) and the view links exist. */
@@ -19,4 +20,13 @@ export function registerConnector(channel: Channel, make: (env: Env) => ChannelS
 
 export function senderFor(env: Env, channel: Channel): ChannelSender | undefined {
   return connectors.get(channel)?.(env);
+}
+
+/**
+ * Whether the app lets us write first to this person now. Telegram and iMessage always do; WhatsApp only within 24 hours of their last message
+ * (after that only approved templates, which come with W3: until then those reminders fall back to email).
+ */
+export function canTextFirst(identity: Pick<ChannelIdentity, 'channel' | 'lastInboundAt'>, now: number): boolean {
+  if (identity.channel !== 'whatsapp') return true;
+  return identity.lastInboundAt !== null && now - identity.lastInboundAt < 24 * 3_600_000;
 }

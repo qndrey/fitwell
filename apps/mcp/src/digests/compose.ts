@@ -7,11 +7,11 @@ import type { DigestKind } from '../data/digests';
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const short = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
-const weekdayOf = (d: string) => WEEKDAYS[new Date(`${d}T12:00:00Z`).getUTCDay()]!;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const n0 = (n: number) => Math.round(n).toLocaleString('en-US');
-const signed = (n: number) => `${n < 0 ? '−' : n > 0 ? '+' : '±'}${Math.abs(n).toFixed(1)}`;
+export const short = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+export const weekdayOf = (d: string) => WEEKDAYS[new Date(`${d}T12:00:00Z`).getUTCDay()]!;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const n0 = (n: number) => Math.round(n).toLocaleString('en-US');
+export const signed = (n: number) => `${n < 0 ? '−' : n > 0 ? '+' : '±'}${Math.abs(n).toFixed(1)}`;
 
 export interface Links {
   /** Opens a page that switches this kind off (and a one-click POST target for the List-Unsubscribe header). */
@@ -47,8 +47,8 @@ export interface WeeklyInput {
 /** True when there is nothing of this week to tell. */
 export const quietWeek = (p: Progress): boolean => p.training.sessions.strength + p.training.sessions.cardio + p.training.sessions.session === 0 && p.nutrition.daysLogged === 0 && p.weight.daily.length === 0;
 
-export function weeklyMail(i: WeeklyInput): Mail {
-  const p = i.progress;
+/** The facts of a week, in the same words for the email and for the chat message: the header, then training, food, weight and the runs in progress. */
+export function weeklyFacts(p: Progress, streaks: { trainingWeeks: number; loggingDays: number }): string[] {
   const t = p.training.sessions;
   const total = t.strength + t.cardio + t.session;
   const parts = [t.strength ? `${t.strength} strength` : '', t.cardio ? `${t.cardio} cardio` : '', t.session ? plural(t.session, 'session') : ''].filter(Boolean);
@@ -60,8 +60,14 @@ export function weeklyMail(i: WeeklyInput): Mail {
     lines.push(`Food: logged on ${n.daysLogged} of 7 days, averaging ${n0(n.averagePerLoggedDay.kcal)} kcal and ${n0(n.averagePerLoggedDay.protein)} g protein on those days${goal ? ` (your goals: ${goal})` : ''}.`);
   } else lines.push('Food: nothing logged this week.');
   if (p.weight.trendKg !== null) lines.push(`Weight: the 7-day average is ${p.weight.trendKg.toFixed(1)} kg${p.weight.trendChangeKg !== null ? ` (${signed(p.weight.trendChangeKg)} kg over the period)` : ''}. One weigh-in is noise; the average is what counts.`);
-  const runs = [i.streaks.trainingWeeks > 0 ? `${plural(i.streaks.trainingWeeks, 'week')} of training` : '', i.streaks.loggingDays > 0 ? `${plural(i.streaks.loggingDays, 'day')} of logging` : ''].filter(Boolean);
+  const runs = [streaks.trainingWeeks > 0 ? `${plural(streaks.trainingWeeks, 'week')} of training` : '', streaks.loggingDays > 0 ? `${plural(streaks.loggingDays, 'day')} of logging` : ''].filter(Boolean);
   if (runs.length) lines.push(`Running now: ${runs.join(', ')}.`);
+  return lines;
+}
+
+export function weeklyMail(i: WeeklyInput): Mail {
+  const p = i.progress;
+  const lines = weeklyFacts(p, i.streaks);
   lines.push('', 'For the full picture with charts, ask Claude to show your weekly review.');
   const { text, html } = wrap(lines, ['You get this because you turned on the weekly summary in Fitwell. To change that, ask Claude, or use the link below.'], i.url);
   return { to: i.to, subject: `Your week in Fitwell, ${short(p.from)} to ${short(p.to)}`, text, html, headers: headers(i.url) };
@@ -114,10 +120,10 @@ export interface CoachInput {
   url: string;
 }
 
-const traineeName = (t: RosterTrainee) => t.who.nickname ?? t.who.email ?? 'a trainee';
+export const traineeName = (t: RosterTrainee) => t.who.nickname ?? t.who.email ?? 'a trainee';
 
 /** One line of facts per trainee, only what the roster already shows the coach (so only what each trainee shares): no praise, no blame. */
-function traineeLines(t: RosterTrainee): string[] {
+export function traineeLines(t: RosterTrainee): string[] {
   const w = t.workouts;
   const parts = [w.assigned === 0 ? 'no workout assigned in the last 4 weeks' : `${w.done} of ${w.assigned} assigned workouts done${w.adherencePct === null ? '' : ` (${w.adherencePct} % of what came due)`}`];
   if (w.skipped) parts.push(`${w.skipped} skipped`);

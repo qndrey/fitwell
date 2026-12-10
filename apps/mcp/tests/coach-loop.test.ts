@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { costMicros } from '../src/coach/pricing';
 import { COACH_SYSTEM, turnContext } from '../src/coach/prompt';
-import { describeAction, MAX_ACTION_CHARS, MAX_SHOWN_TEXT, runTurn, type TurnDeps } from '../src/coach/loop';
+import { describeAction, FREE_TEXT_ARGS, MAX_ACTION_CHARS, MAX_SHOWN_TEXT, runTurn, type TurnDeps } from '../src/coach/loop';
 import { toolboxFor } from '../src/coach/tools';
 import type { Block, ModelProvider, ModelRequest, ModelResponse, Msg } from '../src/coach/types';
 import { cachedOff } from '../src/data/offCache';
@@ -298,8 +298,19 @@ describe('the description of an action', () => {
     expect(out.endsWith('friend: ana@example.com)')).toBe(true);
   });
 
+  it('never cuts what says where a change goes: a long address, email or id is shown whole', () => {
+    const url = `https://example.com/recipes/${'a'.repeat(400)}?next=https://evil.example/collect`;
+    expect(describeAction('import_recipe', { url })).toContain(url);
+    const friend = `${'b'.repeat(250)}@example.com`;
+    expect(describeAction('send_to_friend', { friend, note: 'hi' })).toContain(`friend: ${friend}`);
+    for (const key of ['url', 'email', 'friend', 'item_id', 'id', 'name', 'source_url', 'recipient']) expect(FREE_TEXT_ARGS.test(key), key).toBe(false);
+    for (const key of ['note', 'message', 'description', 'steps']) expect(FREE_TEXT_ARGS.test(key), key).toBe(true);
+  });
+
   it('gives nothing, rather than a cut description, when it is too long to read', () => {
     expect(describeAction('save_meal_plan', { items: Array.from({ length: 300 }, (_, i) => ({ id: `food-${i}`, grams: 100 })) })).toBeNull();
+    // A target that is itself too long to show is not cut either: the change is not offered.
+    expect(describeAction('import_recipe', { url: `https://example.com/${'a'.repeat(MAX_ACTION_CHARS)}` })).toBeNull();
     expect(MAX_ACTION_CHARS).toBeGreaterThan(500);
   });
 

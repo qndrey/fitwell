@@ -8,18 +8,26 @@ import type { Toolbox } from './tools';
 export const MAX_ROUNDS = 8;
 export const MAX_TOKENS = 4096;
 
-/** Longest text value shown in full before it is cut with a visible "…" (free text such as a note; ids and names are never this long). */
+/** Longest free-text value shown before it is cut with a visible "…". */
 export const MAX_SHOWN_TEXT = 200;
 /** A description longer than this is not shown at all: a person cannot judge what they cannot read, so such a change is not offered for a yes. */
 export const MAX_ACTION_CHARS = 1500;
+/**
+ * The arguments that are only words for people to read. Only these are ever cut. Everything else (an address, an email, a friend, an id, a
+ * name) says where the change goes or what it touches, so it is shown whole: a cut would let the start of it look harmless.
+ */
+export const FREE_TEXT_ARGS = /^(note|notes|message|text|description|comment|comments|steps|instructions|body|caption|summary|reason)$/i;
 
 /**
- * The real action in one line: the tool and all its arguments, in the order given. Only long pieces of free text are cut (visibly); every
- * other argument (who it goes to, which item) is shown in full. Null when even so it is too long to read, so nothing is confirmed that was not seen.
+ * The real action in one line: the tool and all its arguments, in the order given. Only long free text is cut (visibly); every other argument is
+ * shown in full. Null when even so it is too long to read, so nothing is confirmed that was not seen.
  */
 export function describeAction(tool: string, args: Record<string, unknown>): string | null {
   const shown = Object.entries(args)
-    .map(([k, v]) => `${k}: ${typeof v === 'string' ? (v.length > MAX_SHOWN_TEXT ? `${v.slice(0, MAX_SHOWN_TEXT)}… (${v.length} characters)` : v) : JSON.stringify(v)}`)
+    .map(([k, v]) => {
+      if (typeof v !== 'string') return `${k}: ${JSON.stringify(v)}`;
+      return `${k}: ${FREE_TEXT_ARGS.test(k) && v.length > MAX_SHOWN_TEXT ? `${v.slice(0, MAX_SHOWN_TEXT)}… (${v.length} characters)` : v}`;
+    })
     .join(', ');
   const line = `${tool.replace(/_/g, ' ')}${shown ? ` (${shown})` : ''}`;
   return line.length > MAX_ACTION_CHARS ? null : line;

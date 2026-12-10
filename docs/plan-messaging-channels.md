@@ -1,0 +1,503 @@
+# Plan: the Fitwell coach in Telegram, WhatsApp and iMessage
+
+10 Dec 2026. The goal is to talk to the Fitwell coach in a messaging app instead of a native app. Telegram comes first, then WhatsApp, then iMessage.
+
+Paths are relative to `apps/mcp/`.
+
+**Why do this:**
+- The coach can **text first**: morning plans, "you haven't logged lunch", a streak at risk. Claude chat can't do that.
+- Logging gets faster: snap a meal photo, send a voice note.
+- No app-store work.
+
+**What it changes:**
+- **Who pays for the model.** In Claude, the person's subscription runs the model. In a messaging app, the Worker calls the Claude API and we pay for every message.
+  - Estimate per active user per month: about $12–15 on Opus 5.5, $5–8 on Sonnet 5.5, under $1 on Haiku 5.5.
+  - So usage caps and cost logging are part of Phase 1, not an afterthought.
+- **The web surface.** The views (dashboard, workout and the rest) don't render in messages. Telegram can show them in a Mini App, a web page that opens inside Telegram, and iMessage can show them as links. Both mean serving the views as web pages again (decision 1).
+
+**Not in scope:**
+- A native app.
+- Accounts without an email address. The coach stays invite-only, and every chat account is linked to an existing Fitwell account.
+- Group chats.
+
+---
+
+## How it fits together
+
+```
+Telegram / WhatsApp / iMessage gateway
+        │  webhook (checked: secret header / signature)
+        ▼
+src/channels/<channel>/webhook.ts ── reply 200 at once; skip repeats (channel_inbox)
+        │  hand over to the person's conversation
+        ▼
+Conversation Durable Object (one per linked person, EU jurisdiction)
+        │  waits ~1.5 s to batch a burst of messages, handles one turn at a time, keeps recent history
+        ▼
+src/coach/loop.ts ── Claude API (Messages, manual tool loop)
+        │  tool calls
+        ▼
+src/coach/tools.ts ── MCP client connected in-process to createServer(user)
+        │                (the same 116 tools Claude uses, filtered for chat)
+        ▼
+D1 (unchanged data model)                    src/coach/render.ts ── one reply → each app's own format
+```
+
+**Principles:**
+1. **One coach, many connectors.** Everything above the webhook line is shared. A connector does four things:
+   - parses incoming messages into a `ChannelMessage`: person, text, photos, voice, button tap;
+   - sends a `CoachReply`: text, image, buttons, link, view;
+   - says what its app can do (`Capabilities`);
+   - checks webhook authenticity.
+
+   Adding WhatsApp or iMessage means adding a connector folder and nothing else.
+2. **Reuse the MCP server as it is.** The coach doesn't call tool code directly. It connects an MCP client in-process to `createServer(...)`, the way `tests/support/mcp.ts` `connectAs` already does. Tool rules, roles (`withRoles`), allergy checks and the setup guide all come along unchanged.
+3. **Text-first, never-a-dead-end replies.** When an app can't show a view, the coach summarises it in text and adds a link if one is available.
+
+**Why Messages API and not Managed Agents:**
+- The tools must run inside the Worker with the person's own D1 access.
+- No sandbox is needed.
+- Managed Agents would add per-session runtime billing and a token per person for a remote MCP server.
+
+---
+
+## Decisions to make before starting
+
+| # | Decision | Default in this plan |
+|---|---|---|
+| 1 | Serve the views as web pages again (Telegram Mini App, iMessage links)? This walks back part of "web app retired 2026-10-16". | Yes, but only the existing view bundles, behind short-lived signed links. No logins and no new pages. |
+| 2 | Coach model | `COACH_MODEL` env var, default `claude-opus-5-5` at effort `low`. Switching to `claude-sonnet-5-5` or `claude-haiku-5-5` is a one-line change. Decide after a week of beta cost data. |
+| 3 | Per-person daily limit | 60 messages and $1 of model spend a day. When reached, a friendly "back tomorrow" reply that costs nothing. |
+| 4 | `delete_my_account` in chat | Left out. The coach points to Claude or the support email. |
+| 5 | Nudges by text or by email | Each person picks. Chat replaces email once linked, unless they ask for both. |
+| 6 | Privacy notice | Add the new processors: Anthropic (model), Telegram, and later Meta and the iMessage gateway. Model calls leave the EU even though D1 and the Durable Objects stay in it. Must ship before the beta. |
+| 7 | Own API key (T9) | First Anthropic keys (T9a), then OpenRouter (T9b), and direct OpenAI and Gemini keys only if people ask (T9c). People choose from a list of models that passed the evals, never a free-typed model name. With a key there's no daily limit. When their key fails, the coach says so; it doesn't quietly switch to our key beyond the normal free allowance. |
+
+---
+
+## Phase 1: Telegram
+
+Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with a fake Telegram API and a fake Anthropic client: recorded responses, no network.
+
+### PR T1. The shared coach (`src/coach/`)
+
+**What's added:**
+- Dependency `@anthropic-ai/sdk`. Secret `ANTHROPIC_API_KEY`. Vars `COACH_MODEL` and `COACH_EFFORT`.
+
+**`src/coach/tools.ts`:**
+- `coachToolsFor(env, user)` builds `createServer(...)` for the person and connects an MCP `Client` in-process, like `connectAs`.
+- Runs `listTools` once per turn and keeps tools whose `_meta.ui.visibility` isn't `['app']`. Those view-internal tools exist only for widgets.
+- Also leaves out the admin and invitation tools and the ones in decision 4.
+- Turns each tool into an Anthropic tool definition (`name`, `description`, `input_schema`). The order is fixed so the cache prefix stays stable.
+- `run(name, args)` returns the tool result's text (the JSON plus the role instructions `withRoles` adds) and whether it was an error.
+
+**`src/coach/prompt.ts`:**
+- The system prompt is `SERVER_INSTRUCTIONS` plus a new `src/instructions/chat.md`. That file covers:
+  - short messages, no tables, at most one question at a time;
+  - no widgets: summarise a view's JSON in two or three lines and offer the view if the app can open it;
+  - stay on fitness, food and training, and politely turn down anything else (WhatsApp policy needs this, see Phase 2);
+  - the person's local date and time, and the app's capabilities.
+- The changing parts (time, app, capabilities) go in a mid-conversation system message after the cache breakpoint, never in the cached prefix.
+
+**`src/coach/loop.ts`:**
+- `runTurn(history, newMessages, tools)` runs a manual tool loop with:
+  - `cache_control` on the tools and system prompt;
+  - `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`), so a refusal is retried on a fallback model;
+  - at most 8 tool rounds, then a short "let me stop here" reply;
+  - parallel tool calls run together, with all results returned in one message;
+  - the whole `response.content` appended to history, not only the text.
+- `stop_reason` handling:
+  - `refusal` sends a plain apology.
+  - `max_tokens` sends what we have.
+
+**Confirmations:**
+- A tool with `destructiveHint: true` never runs straight away. The loop returns it as `{ type: 'confirm', tool, args, summary }` and the connector shows Yes/No buttons.
+- Yes runs it in the next turn; No tells the coach it was cancelled.
+- This replaces Claude's own "ask before destructive" behaviour, which we no longer get for free.
+
+**Usage logging:** each turn writes model, input, cached-input and output tokens, and the computed cost to `coach_usage` (see T2).
+
+*Done when:* a test runs "had 200 g of chicken and rice for lunch". The fake model calls `search_foods`, then `log_food`, then replies; the food log has the entry; and the turn's cost is recorded.
+
+### PR T2. Storage and the conversation object
+
+**Migration `0036_channels.sql`:**
+- `channel_identities`
+  - Columns: `user_id`, `channel` (`telegram | whatsapp | imessage`), `external_id`, `display_name`, `linked_at`, `last_inbound_at`, `notify` (0/1), `status`.
+  - Unique on `(channel, external_id)`.
+  - Deleted with the user.
+- `link_tokens`: `token_hash`, `user_id`, `channel`, `created_at`, `expires_at` (15 min), `used_at`. One-time use; only the hash is stored, as in `login_requests`.
+- `channel_inbox`: `(channel, update_id)` primary key plus `received_at`. Skips messages the app retries; rows are pruned after 7 days.
+- `coach_usage`: `user_id`, `day`, `messages`, `input_tokens`, `cached_tokens`, `output_tokens`, `cost_micros`. One row per person per day; drives decision 3.
+
+**`src/coach/conversation.ts`: the `Conversation` Durable Object (SQLite storage):**
+- Wrangler binding created with `jurisdiction: 'eu'` (`env.CONVERSATIONS.jurisdiction('eu')`), so chat history stays in the EU like D1.
+- Named by `user_id`, so all of a person's apps share one conversation and history.
+- `enqueue(message)` stores the message and sets an alarm 1.5 s ahead, so three quick texts become one turn.
+- The alarm runs `runTurn` and sends the reply through the right connector.
+- One turn at a time.
+- History: the last 40 messages or 48 hours, whichever is shorter. Longer memory is Fitwell's own data, which the tools already read.
+- Typing indicator: refreshed every ~4 s while a turn runs.
+
+**Account deletion:** `deleteUser` also deletes the person's `channel_identities` and clears their Durable Object.
+
+*Done when:* three messages sent 200 ms apart produce one model call, and a retried message produces none.
+
+### PR T3. Telegram connector (`src/channels/telegram/`)
+
+**Setup (`scripts/telegram-setup.ts`):**
+- BotFather creates the bot. The token is secret `TELEGRAM_BOT_TOKEN`, plus a random `TELEGRAM_WEBHOOK_SECRET`.
+- The script calls `setWebhook` (with `secret_token` and `allowed_updates: [message, callback_query]`), `setMyCommands` (`/start`, `/today`, `/stop`, `/help`), `setMyDescription` and `setMyShortDescription`.
+
+**Webhook route `POST /channels/telegram`** in `src/index.ts`, before the OAuth provider:
+- Rejects a request without the matching `X-Telegram-Bot-Api-Secret-Token`.
+- Skips repeats by `update_id`.
+- Answers 200 at once. The work happens in the Durable Object.
+
+**Who is messaging:**
+- A known `from.id` goes to their conversation.
+- An unknown one gets a fixed reply with no model call: what Fitwell is, how to connect, and the request-access link.
+
+**Sending:**
+- `parse_mode: HTML`, with escaping in `render.ts`.
+- Text over 4,096 characters is split at paragraph breaks.
+- Buttons are an `inline_keyboard`. A tap (`callback_query`) is answered with `answerCallbackQuery` and becomes a `ChannelMessage` of type `button`.
+
+**Capabilities:** buttons yes, Mini App yes (after T7), texting first always allowed, no markdown tables.
+
+*Done when:* in a test, an update with a bad secret gets 401, an unknown sender gets the fixed reply, and a linked sender's text reaches the conversation.
+
+### PR T4. Linking accounts
+
+**Starting from Claude** (most current users):
+- New MCP tool `connect_chat_app` with a `channel` argument. It returns `https://t.me/<bot>?start=<token>`.
+- Telegram then sends `/start <token>`. We check the token and link the account.
+- The first reply greets the person by name and sends the setup questions only if `get_profile` says the account is new.
+
+**Starting from Telegram:**
+- `/start` without a token replies with a link to `https://mcp.fitwell.fyi/connect?c=<nonce>`.
+- That page reuses the email-code sign-in from `src/auth/login.ts` (same limits, same pages), without the OAuth parts.
+- On success the Telegram account linked to the nonce is bound.
+
+**`/stop`:** stops all nudges (`notify = 0`). **`/unlink`:** removes the link after a confirmation.
+
+**One account each way:** one Telegram account links to one Fitwell user and vice versa. Linking again moves the link and tells the old chat.
+
+*Done when:* both paths are tested end to end with fake Telegram calls, and an expired or reused token is refused.
+
+### PR T5. Photos, voice and barcodes
+
+- **Photos** come in through `getFile`, are downloaded on the Worker and sent to Claude as base64 images. Meal photos follow the server instructions as written: name each item, `search_foods`, estimate grams, log with `amount_estimated`.
+- **Barcodes:** the prompt asks the coach to read the digits off a barcode photo and call `lookup_barcode`.
+- **Voice notes** are transcribed with Workers AI's Whisper model (an `AI` binding; the audio stays on Cloudflare). The transcript goes to the coach as text, marked as a voice note.
+- **Limits:** photos up to 5 MB and voice up to 2 minutes. Anything larger gets a fixed reply.
+
+*Done when:* a test with a recorded photo update produces an image block in the model request.
+
+### PR T6. The coach texts first
+
+**`runDigests` gets a delivery step:**
+- When a person has a linked app with `notify = 1`, the weekly summary, the 3-day nudge and the assigned-workout reminder go there instead of email (decision 5).
+- `digest_log` still prevents duplicates.
+
+**Message content:**
+- Version 1 reuses `compose.ts`, shortened into chat messages. No model call, so it's free and predictable.
+- Version 2 (later) lets the coach write the nudge from `get_progress`, capped at one model call per person per day.
+
+**New morning check-in (opt-in):** today's plan from `show_today`'s data, at the person's local 07:00–10:59 like the reminders.
+
+**Settings:** `update_profile` (or a new small tool) lets people say "text me" or "email me" from any app. `/stop` always wins.
+
+*Done when:* the existing digest tests pass unchanged, and new tests cover chat delivery, `/stop` and quiet hours.
+
+### PR T7. Views in a Telegram Mini App
+
+**Page `GET /app/view?t=<signed>`:**
+- A small host page built from what `dev-host/host.ts` already does: an `AppBridge` with a `PostMessageTransport` around the generated view HTML (`src/ui/generated/*.ts`).
+- Read-only views only: today, dashboard, food, review, meal plan, lift, muscles.
+
+**Inside Telegram:**
+- The page checks Telegram's `initData` signature (HMAC with the bot token).
+- It connects to `POST /app/mcp`, an MCP endpoint for the person `initData` names, limited to the tools that view needs (`_meta.ui` visibility `app`, plus the view's own data tool).
+
+**New coach tool `open_view`** with a `view` argument. It returns a `view` reply. The Telegram connector turns it into a `web_app` inline button labelled, for example, "📊 Open dashboard".
+
+**Theme:** the view's colours come from Telegram's light or dark theme.
+
+*Done when:* the dashboard opens from a button in Telegram on iOS and Android and shows the same data as in Claude, and a forged `initData` is refused.
+
+### PR T8. Guardrails and the friends beta
+
+**Limits (decision 3):** enforced before the model call, using `coach_usage`. The owner's admin email gets a daily cost line in the logs.
+
+**Bot profile:** name "Fitwell Coach", the logo as avatar, description and short description, and a privacy-policy link in BotFather.
+
+**Privacy notice and terms (decision 6):** `src/auth/pages.ts`.
+
+**Landing site:**
+- A "Talk to the coach in Telegram" button (`t.me/<bot>`) on the Claude page, as a secondary option.
+- The Lovable sync rules apply (`apps/landing/site`).
+
+**Evals (`tests/coach-evals/`):** about 30 scripted conversations run against the real model by hand, not in CI. They cover:
+- logging a meal from text and from a photo;
+- a restaurant estimate;
+- an allergy warning;
+- planning a workout;
+- an off-topic question being turned down;
+- a destructive action asking first.
+
+Each run records the cost per conversation.
+
+**Beta:** 5–10 friends for two weeks. Afterwards, decide the model (decision 2) and the limits from real `coach_usage` numbers.
+
+*Done when:* the beta has run a week, cost per active user is known, and no conversation has broken a guardrail.
+
+### PR T9. Bring your own API key (decision 7)
+
+People with their own API key pay for their own model use, and the daily limit doesn't apply to them.
+
+A Claude Pro or Max subscription doesn't include API access. The API is a separate account at console.anthropic.com with prepaid credits. The same is true of ChatGPT and Gemini subscriptions. So this is an option for power users, not the main way to cover costs. People who already pay for Claude can use Fitwell in Claude for free.
+
+T9 comes in three steps that share one design:
+
+| Step | Providers | Connector | When |
+|---|---|---|---|
+| **T9a** | Anthropic | `src/coach/providers/anthropic.ts`, on the official `@anthropic-ai/sdk` | With Phase 1 |
+| **T9b** | OpenRouter (one key, many models) | `src/coach/providers/openaiFormat.ts`, for the Chat Completions request format | After the Telegram beta |
+| **T9c** | OpenAI and Google Gemini, with their own keys | The same `openaiFormat.ts` (Gemini through Google's OpenAI-compatible endpoint), only a new key check and evals | Only if people ask |
+
+Most of the work after T9a is evals, not code. Each new model must pass them before people can pick it (see "Tested models only").
+
+**The provider interface (`src/coach/providers/index.ts`), built in T9a:**
+- `ModelProvider` has three methods:
+  - `send({ system, messages, tools, model, cache })` returns text and tool calls in one internal shape;
+  - `classifyError(e)` returns `bad_key | no_credit | rate_limited | overloaded | refused | other`;
+  - `checkKey(key, model)` validates a key when it's saved.
+- `loop.ts` talks only to this interface. History is stored in one internal format, and each provider converts it to its own messages, tool calls and tool results.
+- **Our own key** is also an `anthropic` provider, so the coach loop has one path.
+- **Switching provider mid-conversation** (someone changes their key) keeps the text history and drops provider-specific blocks: thinking blocks, cache markers and IDs.
+
+**Tool definitions per provider (`src/coach/providers/schema.ts`):**
+- The MCP tools' JSON schemas (from zod) are cleaned up for each provider. Steps:
+  - inline `$ref`s;
+  - drop keywords the provider rejects (Gemini is the strictest);
+  - turn `anyOf` unions with a constant into enums where needed.
+- **Test:** for every provider, all chat tools (`coachToolsFor`) convert without error, and the result is under the provider's tool cap (OpenAI allows 128 per request).
+- **Test:** the cleaned-up schema still accepts every argument set recorded in the existing tool tests, so nothing valid is lost.
+
+**Tested models only (`src/coach/providers/models.ts`):**
+- A fixed list of `{ provider, model, label, tested_at, approx_cost_per_month }`. The settings page shows only these. There is no free-text model field.
+- **Getting on the list:** a model must pass the T8 eval suite with no failures in:
+  - allergy warnings;
+  - calorie ranges for restaurant meals;
+  - asking before destructive tools;
+  - turning down off-topic questions;
+  - meal photos.
+- Results are written to `tests/coach-evals/results/<model>.md`.
+- **When a provider changes the model:** re-run the evals. A model that fails is hidden from the page; people already using it get a message asking them to pick another.
+
+**Storage (migration `0037_coach_keys.sql`):**
+- Table `coach_keys`: `user_id` (primary key, deleted with the user; one active key per person), `provider` (`anthropic | openrouter | openai | gemini`), `ciphertext`, `iv`, `last4`, `model` (must be on the tested list), `created_at`, `last_ok_at`, `last_error`.
+- **Encryption:** AES-GCM with WebCrypto, using a new secret `KEY_ENCRYPTION_KEY` (32 random bytes, base64).
+- The key is decrypted only inside the turn that uses it. It is never logged, never in history and never in an error message.
+
+**Adding a key (never in a chat message):**
+- `/key` in any app, or a new coach tool `manage_api_key`, replies with a link to `/settings/key?t=<signed>`. The link is single-use, expires after 15 minutes and is tied to the person (signed like the T7 links).
+- The page is a single form, made with `src/auth/pages.ts` styling:
+  - a provider choice (only the providers live so far);
+  - a key field;
+  - a model choice from the tested list for that provider, with the rough monthly cost next to each;
+  - a line saying where their data goes ("Your messages and Fitwell data for each reply are sent to <provider> under your own account");
+  - a tip to create a separate key with a spending limit in that provider's console.
+- **Check before saving:** `checkKey` makes one cheap call:
+  - Anthropic: `GET /v1/models`, or `count_tokens` if that doesn't confirm messages access;
+  - OpenRouter: its key-info endpoint;
+  - OpenAI and Gemini: their models list.
+
+  A key that fails isn't saved, and the page says why: invalid, no credit, or no access to the chosen model.
+- **After saving:** the chat gets "Your own key (…abcd) is on. No daily limit now." Only the last 4 characters are shown anywhere.
+
+**Removing a key:** `/key remove`, the same page, or account deletion. Removing it just switches the person back to the free allowance.
+
+**Pasted-key guard (in every connector, before the Durable Object):**
+- Any text that looks like an API key is stopped. It doesn't reach the model, the history or the logs. The patterns cover every provider, including ones we don't support yet, since a pasted key is a leak either way:
+  - Anthropic `sk-ant-…`
+  - OpenAI `sk-proj-…` and `sk-…`
+  - OpenRouter `sk-or-v1-…`
+  - Google `AIza…`
+
+  These live in `src/coach/providers/keyPatterns.ts`, with tests that ordinary messages such as "I ate 2 eggs" or a URL are never caught.
+- In Telegram, the bot deletes the message.
+- In WhatsApp and iMessage, which have no delete, the reply asks the person to delete it.
+- The reply always says "Revoke that key in your provider's console, then add a new one here:" with a fresh `/settings/key` link. The reply names the provider when the pattern shows it.
+
+**Using the key (`src/coach/loop.ts`):**
+- `runTurn` gets its `ModelProvider`, key and model from `coachModelFor(user)`: the person's key, provider and chosen model if they have one, otherwise ours with `COACH_MODEL`.
+- **Caching:** caching works per API account, so own keys can't share the warm cache our traffic keeps up. With a 30K-token tool list, caching decides most of their cost:
+  - **Anthropic:** `cache_control` with `ttl: "1h"`, which keeps re-caching to a few writes a day;
+  - **OpenAI:** caches long repeated prefixes automatically, so nothing to set, but keep the tools and system prompt first and unchanged;
+  - **Gemini:** explicit caching is worth it only for frequent users, so start without it;
+  - **OpenRouter:** depends on the model, recorded per model in `models.ts`.
+
+  The settings page's monthly cost figure accounts for this.
+- `coach_usage` gets a `key_source` column (`ours | own`) and a `provider` column. Usage on own keys is counted in tokens but never charged against the limit. No cost is computed for other providers' models, and the weekly admin line reports only our own cost.
+
+**When their key fails** (through `classifyError`, the same for every provider):
+- `bad_key` (revoked or invalid) and `no_credit`: save `last_error`, reply "Your <provider> key stopped working (…abcd): <reason>. Fix it here: <link>", and don't retry.
+- Until it's fixed, the person is back on the free allowance. If that is used up, they get the same "back tomorrow" reply as everyone else.
+- `rate_limited` and `overloaded`: one retry after the provider's `retry-after` delay, then "Your API key is rate-limited right now, try again in a minute". We never fall back to our key in the middle of a turn.
+- `refused` (a model's safety system declined): a plain apology. Server-side fallbacks apply only to our own Anthropic key.
+
+**Privacy notice and terms:**
+- name each provider that can be chosen, and say that with an own key the person's data for each reply goes to that provider under their own account and terms;
+- say how keys are stored and that they are used only for that person's coach;
+- say that their usage is billed by the provider to them;
+- give how to remove a key.
+
+*T9a done when:* tests cover these cases:
+- a key is saved encrypted and only `last4` can be read back;
+- a pasted key of any provider's shape never reaches the fake model client or the logs, and ordinary messages are never caught;
+- a turn with an own key uses that key and the chosen model, and skips the daily limit;
+- a revoked key produces the fix-it reply and a fall back to the allowance;
+- our own key runs through the same `ModelProvider` path.
+
+*T9b done when:*
+- the `openaiFormat` provider passes the same tests against a fake OpenRouter API;
+- every chat tool converts within the tool cap;
+- at least two non-Claude models have passed the evals and appear on the page.
+
+*T9c done when:* direct OpenAI and Gemini keys pass the key check and fix-it tests, and their models have passed the evals.
+
+---
+
+## Phase 2: WhatsApp
+
+Before starting: Meta business verification and display-name approval can take days to weeks, so start W1 during the Telegram beta.
+
+### PR W1. Meta setup (mostly outside the code)
+
+- A Meta Business account, verified.
+- A WhatsApp Business Account with its own phone number, not one already used in the WhatsApp app.
+- Display name "Fitwell Coach" approved.
+- Cloud API direct, with no business messaging provider in between. Secrets: `WHATSAPP_TOKEN` (system user), `WHATSAPP_APP_SECRET`, `WHATSAPP_PHONE_ID`, `WHATSAPP_VERIFY_TOKEN`.
+- **Policy check:** Meta bans general-purpose AI assistants from the Business API (since 15 Jan 2026), while businesses using AI for their own service remain allowed. Fitwell must come across as a fitness coaching service:
+  - the business description says so;
+  - `chat.md` turns down off-topic questions;
+  - the welcome message says it's an AI coach and how to reach a human (the support email).
+- Write down the reasoning in case Meta asks.
+
+### PR W2. WhatsApp connector (`src/channels/whatsapp/`)
+
+**Route `/channels/whatsapp`:**
+- `GET` answers the `hub.challenge` verification.
+- `POST` checks `X-Hub-Signature-256` with the app secret, then skips repeats by message `id`.
+
+**Incoming:** text, image, audio, `interactive.button_reply` and `list_reply` become `ChannelMessage`. Media is downloaded through the Graph API media URL.
+
+**Sending:**
+- Text uses WhatsApp formatting (`*bold*`, `_italic_`, no HTML), handled by `render.ts`.
+- Up to 3 reply buttons.
+- More than 3 options become a list of at most 10 rows.
+- Views become a link button to the T7 page (no Mini Apps here).
+
+**Read receipts and typing:** mark messages read and show a typing indicator while a turn runs.
+
+**Capabilities:** buttons yes (max 3), list yes, Mini App no, texting first only inside the 24-hour window.
+
+### PR W3. The 24-hour window and templates
+
+**Tracking:** `channel_identities.last_inbound_at` tracks the window.
+
+**Inside 24 hours:** ordinary replies and nudges.
+
+**Outside 24 hours:** only approved templates. Submit:
+- `weekly_summary_ready` (utility): "Your week in Fitwell is ready. Reply to see it."
+- `log_reminder` (utility, may be classed as marketing): "It's been {{1}} days since your last log. Want to log something now?"
+- `workout_due` (utility): "{{1}} is planned for today."
+
+A reply re-opens the window, and the coach takes over from there.
+
+**Cost:** templates are paid per message by category and country, and replies are paid too since Meta's 1 Oct 2026 pricing change. Log both in `coach_usage` (a new `channel_cost_micros` column).
+
+**Opt-in:** asked during linking ("Can I message you reminders here?"), stored in `notify`, and required for any template.
+
+### PR W4. Linking on WhatsApp
+
+- `connect_chat_app` with `channel: whatsapp` returns `https://wa.me/<number>?text=CONNECT%20<token>`. The first message carries the token.
+- From WhatsApp: same `/connect` web page as T4.
+- WhatsApp identifies people by phone number, so the `external_id` is a phone number. Store it, mention it in the privacy notice, and delete it with the account.
+
+*Phase 2 done when:* the same 30 evals pass on WhatsApp, a template nudge reaches someone outside the window, and the cost per active user (model plus Meta) is logged.
+
+---
+
+## Phase 3: iMessage
+
+### PR I1. Choosing a provider
+
+- Try LoopMessage and Sendblue in their free sandboxes (5 and 10 contacts) with the same connector code.
+- **Pick on:**
+  - webhook reliability and signing;
+  - whether we can set the Name and Photo Sharing on a dedicated number (this is what makes it show as "Fitwell Coach");
+  - typing indicators;
+  - SMS fallback for Android;
+  - price per number.
+- Then one dedicated number for the beta (about $60–100/month).
+
+### PR I2. iMessage connector (`src/channels/imessage/`)
+
+- A provider-specific webhook check (shared secret or signature, whatever the provider offers), plus skipping repeats.
+- **Incoming:** text, images, voice memos (sent to Whisper as in T5), tapback reactions (a 👍 on a confirmation counts as Yes).
+- **Sending:** plain text only, with no formatting at all.
+- **Buttons:** become a numbered question ("Reply 1 to log it, 2 to change the amount").
+- **Views:** a link to the T7 page. iMessage shows it as a preview card, so each view type gets a static preview image (the existing `docs/images` shots).
+- **Capabilities:** buttons no, link previews yes, texting first allowed on a dedicated number.
+
+### PR I3. Branding and linking
+
+- **First reply:** a contact card (vCard) with "Fitwell Coach" and the logo, so saving it makes the chat look like a contact.
+- **Linking:** `connect_chat_app` with `channel: imessage` returns an `sms:<number>&body=CONNECT%20<token>` link, which opens Messages with the text ready. Same `/connect` page fallback.
+- **Landing site:** a "Text the coach" button that uses the same `sms:` link on iPhone.
+
+### PR I4. Watch for blocks
+
+- Health check: a daily test message from a second number to the coach's number. Alert the admin email if it doesn't arrive within 10 minutes.
+- If Apple blocks the number, nudges for iMessage users fall back to their other app or email.
+- Optional, later: apply to Apple Messages for Business. Poke was approved as an AI agent in June 2026. The connector interface stays the same; only the webhook and send calls change.
+
+*Phase 3 done when:* the 30 evals pass over iMessage, the contact card and branding show on a real iPhone, and the block health check has run for a week.
+
+---
+
+## Cross-cutting
+
+**Tests:**
+- Every connector has a fake for its app and recorded webhook payloads in `tests/fixtures/channels/`.
+- Coach logic is tested with a fake Anthropic client that returns scripted tool calls.
+- Real-model evals run by hand before each phase ships.
+
+**Observability:** one log line per turn with channel, tool names, rounds, tokens and cost, but no message text. Errors are logged without content.
+
+**Security:**
+- Every webhook is authenticated before any work.
+- Unknown senders never reach the model.
+- Link tokens are hashed, single-use and short-lived.
+- Mini App and view links are signed and expire after 15 minutes.
+- The coach only ever uses the linked person's tools. Nothing in a message can switch to another person.
+- Own API keys (T9) are only added through the signed page, stored encrypted, and stopped before the model or logs if pasted into a chat, whatever the provider.
+- Only models that passed the evals can be picked. An untested model skipping an allergy warning is a safety problem, not a cost one.
+
+**Cost tracking:** `coach_usage` is the single source. The weekly admin line shows cost per active user per app, which is what decision 2 needs.
+
+## Order and size
+
+| Phase | PRs | Rough effort | Can start |
+|---|---|---|---|
+| 1 Telegram | T1–T9a | 2–3 weeks, plus ~3 days for T9a | Now |
+| Own keys, more providers | T9b, then T9c | ~3 days each, mostly evals | T9b after the Telegram beta; T9c only on request |
+| 2 WhatsApp | W1–W4 | ~1 week of code, plus Meta's approval time | W1 paperwork during the Telegram beta |
+| 3 iMessage | I1–I4 | ~1 week | After the Telegram beta settles the model and limits |
+
+T1–T4 are the minimum for a usable Telegram beta. T5–T7 can follow in any order.
+
+T9a needs T1 (the coach loop it puts behind `ModelProvider`) and T8 (the limit and the evals it relies on). Build the `ModelProvider` interface into T1 from the start if T9 is certain, so the loop isn't rewritten later. All of T9 works for WhatsApp and iMessage too, because the pasted-key guard sits in the shared connector path.

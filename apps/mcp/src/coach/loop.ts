@@ -3,6 +3,7 @@
 // continues in the next turn with the answer.
 import { addUsage, noUsage } from './pricing';
 import type { Block, CoachTool, ModelProvider, Msg, Usage } from './types';
+import type { ViewRequest } from '../channels/types';
 import type { Toolbox } from './tools';
 
 export const MAX_ROUNDS = 8;
@@ -58,7 +59,7 @@ export interface TurnDeps {
 }
 
 export type TurnResult = { history: Msg[]; usage: Usage; model: string; rounds: number } & (
-  | { type: 'reply'; text: string }
+  | { type: 'reply'; text: string; views?: ViewRequest[] }
   | { type: 'confirm'; text: string; action: string; pending: PendingConfirm }
 );
 
@@ -90,6 +91,8 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
   let usage = noUsage();
   let model = deps.model;
   const byName = new Map(deps.toolbox.tools.map((t) => [t.name, t] as const));
+  // Views the coach asked to offer during this turn (open_view): they go with the reply as buttons.
+  const views: ViewRequest[] = [];
 
   const runOne = async (u: ToolUse): Promise<ToolResult> => {
     try {
@@ -138,9 +141,9 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
     if (res.stop !== 'tool_use') {
       // A reply cut off by the token limit may end in half a tool call: keep only the words.
       const words: Block[] = res.content.filter((b) => b.type === 'text');
-      const text = textOf(words) || (res.stop === 'max_tokens' ? 'That got long. Ask me for one part at a time.' : 'Done.');
+      const text = textOf(words) || (res.stop === 'max_tokens' ? 'That got long. Ask me for one part at a time.' : views.length ? 'Here you go.' : 'Done.');
       messages.push({ role: 'assistant', content: [{ type: 'text', text }] });
-      return { type: 'reply', text, history: messages, usage, model, rounds: round };
+      return { type: 'reply', text, ...(views.length ? { views } : {}), history: messages, usage, model, rounds: round };
     }
 
     messages.push({ role: 'assistant', content: res.content });
@@ -150,6 +153,7 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
     const confirmUse = uses.find(needsYes);
     // The others run now, together; the one change that needs a yes waits.
     const ran = await Promise.all(uses.filter((u) => u !== confirmUse && !needsYes(u)).map(runOne));
+    views.push(...deps.toolbox.takeViews());
     const action = confirmUse ? describeAction(confirmUse.name, confirmUse.input) : null;
     if (confirmUse && action === null) {
       // Too large to read: not offered for a yes, and the model is told to do it in parts.

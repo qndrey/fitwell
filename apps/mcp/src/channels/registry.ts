@@ -4,9 +4,9 @@ import type { Capabilities } from '../coach/prompt';
 import type { ChannelIdentity } from '../data/channels';
 import type { Channel, ChannelSender } from './types';
 
-/** What each app can show. Views stay 'none' until the Mini App (T7) and the view links exist. */
+/** What each app can show. Telegram opens views in a Mini App (T7); the others get links when those exist. */
 export const CAPABILITIES: Record<Channel, Capabilities> = {
-  telegram: { views: 'none', buttons: true, format: 'html' },
+  telegram: { views: 'miniapp', buttons: true, format: 'html' },
   whatsapp: { views: 'none', buttons: true, format: 'whatsapp' },
   imessage: { views: 'none', buttons: false, format: 'plain' },
 };

@@ -183,7 +183,7 @@ export class Conversation {
       await store.save({ history: compact(result.history), pending: result.type === 'confirm' ? result.pending : null, updatedAt: this.now() });
       await this.parts.recordUsage(runtime.day, result.usage, costMicros(result.model, result.usage));
       this.parts.log?.('turn', { channel: g.to.channel, rounds: result.rounds, model: result.model, input: result.usage.inputTokens, cached: result.usage.cachedInputTokens, output: result.usage.outputTokens });
-      await this.reply(g.to, result.type === 'confirm' ? { type: 'confirm', text: result.text, action: result.action, id: result.pending.toolUseId } : { type: 'text', text: result.text });
+      await this.reply(g.to, result.type === 'confirm' ? { type: 'confirm', text: result.text, action: result.action, id: result.pending.toolUseId } : { type: 'text', text: result.text, ...(result.views?.length ? { views: result.views } : {}) });
     } catch (e) {
       const kind = runtime ? runtime.classifyError(e) : 'other';
       this.parts.log?.('turn_failed', { channel: g.to.channel, kind, error: e instanceof Error ? e.message : 'unknown' });

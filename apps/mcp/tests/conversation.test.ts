@@ -47,10 +47,10 @@ const tg: Recipient = { channel: 'telegram', externalId: '1001' };
 const text = (t: string, at = 0, to: Recipient = tg): Inbound => ({ kind: 'message', ...to, blocks: [{ type: 'text', text: t }], receivedAt: at });
 const answer = (yes: boolean, id?: string): Inbound => ({ kind: 'answer', ...tg, yes, ...(id ? { id } : {}), receivedAt: 0 });
 
-async function setup(script: (ModelResponse | Error)[], opts: { now?: () => number; classify?: (e: unknown) => ModelErrorKind; resolve?: (ref: MediaRef) => Promise<Block[]> } = {}) {
+async function setup(script: (ModelResponse | Error)[], opts: { now?: () => number; classify?: (e: unknown) => ModelErrorKind; resolve?: (ref: MediaRef) => Promise<Block[]>; views?: boolean } = {}) {
   const { env } = createTestEnv();
   const user = await signedInUser(env, 'coach@example.com');
-  const toolbox = await toolboxFor({ off: cachedOff(env.DB, offlineOff), db: env.DB, publicUrl: 'https://mcp.fitwell.test', user, deleteAccount: async () => {} });
+  const toolbox = await toolboxFor({ off: cachedOff(env.DB, offlineOff), db: env.DB, publicUrl: 'https://mcp.fitwell.test', user, deleteAccount: async () => {} }, { views: opts.views });
   const requests: ModelRequest[] = [];
   const provider: ModelProvider = {
     async send(req) {
@@ -108,6 +108,32 @@ describe('a burst of messages', () => {
     // 100 input at $2/M + 50 cached at $0.10/M + 20 output at $10/M, per turn.
     expect(t.used).toEqual([{ day: '2026-12-10', tokens: 100, cost: 405 }, { day: '2026-12-10', tokens: 100, cost: 405 }]);
     expect(t.closed()).toBe(2);
+  });
+});
+
+describe('views offered as buttons', () => {
+  it('go with the reply the coach writes after calling open_view', async () => {
+    const t = await setup([use('v', 'open_view', { view: 'dashboard' }), use('v2', 'open_view', { view: 'lift', exercise: 'squat' }), say('You are up 3 kg on squat this month. The buttons are below.')], { views: true });
+    await t.conv.enqueue(text('how is my squat going'));
+    await t.conv.process();
+    expect(t.sent).toEqual([{ to: tg, reply: { type: 'text', text: 'You are up 3 kg on squat this month. The buttons are below.', views: [{ view: 'dashboard' }, { view: 'lift', query: 'squat' }] } }]);
+    // The model was told, in the tool result, that the button is there.
+    expect(JSON.stringify(t.requests[1]!.messages)).toContain('will be shown under your reply');
+  });
+
+  it('are not offered at all where the app cannot open them', async () => {
+    const t = await setup([use('v', 'open_view', { view: 'dashboard' }), say('Sorry, I cannot open that here.')]);
+    await t.conv.enqueue(text('show my dashboard'));
+    await t.conv.process();
+    expect(t.requests[0]!.tools.map((x) => x.name)).not.toContain('open_view');
+    expect(t.sent[0]!.reply).toEqual({ type: 'text', text: 'Sorry, I cannot open that here.' });
+  });
+
+  it('give a button alone some words', async () => {
+    const t = await setup([use('v', 'open_view', { view: 'today' }), { content: [], stop: 'end', usage, model: 'claude-sonnet-5-5' }], { views: true });
+    await t.conv.enqueue(text('open today'));
+    await t.conv.process();
+    expect(t.sent[0]!.reply).toEqual({ type: 'text', text: 'Here you go.', views: [{ view: 'today' }] });
   });
 });
 

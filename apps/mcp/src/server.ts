@@ -53,6 +53,20 @@ import { registerChatTools } from './tools/chat';
 import { registerProfileTools } from './tools/profile';
 import { registerWorkoutTools } from './tools/workout';
 
+/**
+ * The server as the register* functions see it, with every tool outside `allowed` skipped: it is never registered, so it cannot be listed or called.
+ * (Resources, which are only the views' static pages, are all kept.)
+ */
+function restrictTools(target: McpServer, allowed: ReadonlySet<string>): McpServer {
+  return new Proxy(target, {
+    get(t, prop) {
+      if (prop === 'registerTool') return (name: string, ...rest: unknown[]) => (allowed.has(name) ? (t.registerTool as (...a: unknown[]) => unknown).call(t, name, ...rest) : undefined);
+      const v: unknown = Reflect.get(t, prop, t);
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+}
+
 export interface ServerDeps {
   off: OffClient;
   db: D1Database;
@@ -71,13 +85,16 @@ export interface ServerDeps {
   mailer?: Mailer;
   /** Where people can reach the owner; named in the approval email. */
   contact?: string;
+  /** Only these tools are registered (the Mini App endpoint, src/app): a page opened from a chat reaches nothing else. */
+  onlyTools?: ReadonlySet<string>;
   /** The Telegram bot's @name, for the link connect_chat_app gives out; the tool says Telegram is not set up when it is absent. */
   telegramBot?: string;
 }
 
 /** A fresh server per request (stateless serving); module-level caches keep the datasets warm between requests. */
 export async function createServer(deps: ServerDeps): Promise<McpServer> {
-  const mcp = new McpServer({ name: 'fitwell', title: 'Fitwell', version: '0.2.0' }, { instructions: SERVER_INSTRUCTIONS });
+  const full = new McpServer({ name: 'fitwell', title: 'Fitwell', version: '0.2.0' }, { instructions: SERVER_INSTRUCTIONS });
+  const mcp = deps.onlyTools ? restrictTools(full, deps.onlyTools) : full;
   const data = new UserData(deps.db, deps.user.id);
   const workouts = new WorkoutData(deps.db, deps.user.id);
   const body = new BodyData(deps.db, deps.user.id);

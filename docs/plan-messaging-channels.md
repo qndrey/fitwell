@@ -224,19 +224,24 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 ### PR T7. Views in a Telegram Mini App
 
-**Page `GET /app/view?t=<signed>`:**
-- A small host page built from what `dev-host/host.ts` already does: an `AppBridge` with a `PostMessageTransport` around the generated view HTML (`src/ui/generated/*.ts`).
-- Read-only views only: today, dashboard, food, review, meal plan, lift, muscles.
+**The page `GET /app/view?v=<view>`** (`ui/miniapp`, built with the other views into `src/ui/generated/miniapp.ts`): Claude's way of showing a view, for Telegram. It is `dev-host/host.ts` made real: it connects to the person's data, fetches the view's page, and gives the view its data and its tool calls through the same `AppBridge` Claude uses. The view is a sandboxed frame; the page's content policy lets it reach only its own origin.
 
-**Inside Telegram:**
-- The page checks Telegram's `initData` signature (HMAC with the bot token).
-- It connects to `POST /app/mcp`, an MCP endpoint for the person `initData` names, limited to the tools that view needs (`_meta.ui` visibility `app`, plus the view's own data tool).
+**Who is using it: what Telegram signs, not a link.** Telegram opens a Mini App with `initData`, signed with the bot token. The page sends it as `Authorization: tma <initData>` and the server (`src/app/telegramAuth.ts`):
+- recomputes the hash (secret = HMAC-SHA256("WebAppData", token)) and compares in constant time;
+- refuses data older than a day or from the future, bots, and anything without a plain numeric user id;
+- finds the Fitwell person that Telegram account is connected to (T4). A Telegram account that is not connected gets 403. (This replaces the first draft's signed links, which are still the plan for WhatsApp and iMessage.)
 
-**New coach tool `open_view`** with a `view` argument. It returns a `view` reply. The Telegram connector turns it into a `web_app` inline button labelled, for example, "📊 Open dashboard".
+**`POST /app/mcp`: the person's data for the page, with almost no reach.** It serves the ordinary server for that person with `onlyTools`: only the tools in `src/app/views.ts` are registered (what opens each view and the tools its own buttons call: 17 in all), so any other tool does not exist there, whatever the page, or someone holding a valid initData, asks for. Nothing that sends, shares, deletes, exports or changes the profile is reachable. The view table is one file imported by both the server and the page, so they cannot disagree.
 
-**Theme:** the view's colours come from Telegram's light or dark theme.
+**Views:** today, dashboard, review (weekly), meal_plan, muscles and lift (an exercise by name). "Read-only" in the first draft meant no new powers: the Today and meal-plan views keep their own buttons (log a planned meal, add water), which are the same calls as in Claude. The food view is the result of logging, so there is nothing to open.
 
-*Done when:* the dashboard opens from a button in Telegram on iOS and Android and shows the same data as in Claude, and a forged `initData` is refused.
+**`open_view` (coach tool, only where the app can open a view):** the coach calls it after saying the two or three things that matter. It makes the reply carry buttons, up to three, one per row, each a `web_app` button that opens the page on that view. The prompt tells the coach to say the button is there and not to describe what is inside.
+
+**Theme:** the page follows Telegram's light or dark scheme, and tells the view when it changes. Links a view opens go through Telegram.
+
+*Done when:* the dashboard and Today open from a button in Telegram on iOS and Android and show the same data as in Claude, and a forged initData is refused. (Done: a real Chromium opens the real Today view against the Worker with a faked `window.Telegram`, shows the right person's data, follows the theme and refuses forged data: `tests/miniapp-browser.test.ts`. Still to try: a real phone.)
+
+---
 
 ### PR T8. Guardrails and the friends beta
 

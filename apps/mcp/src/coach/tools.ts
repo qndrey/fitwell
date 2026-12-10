@@ -2,6 +2,8 @@
 // tests/support/mcp.ts does it. Tool rules, roles (withRoles), allergy checks and the setup guide all come along unchanged.
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createMcpHandler } from '@modelcontextprotocol/server';
+import { isMiniAppView, LIFT_QUERY_MAX, MINI_APP_VIEW_NAMES, MINI_APP_VIEWS } from '../app/views';
+import type { ViewRequest } from '../channels/types';
 import { createServer, type ServerDeps } from '../server';
 import type { CoachTool } from './types';
 
@@ -25,6 +27,8 @@ export const MAX_RESULT_CHARS = 40_000;
 
 export interface Toolbox {
   tools: CoachTool[];
+  /** The views the coach asked to offer since the last call (open_view), each once; the reply carries them as buttons. */
+  takeViews(): ViewRequest[];
   run(name: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }>;
   close(): Promise<void>;
 }
@@ -43,7 +47,23 @@ function appOnly(t: ListedTool): boolean {
   return Array.isArray(ui?.visibility) && ui.visibility.length > 0 && !ui.visibility.includes('model');
 }
 
-export async function toolboxFor(deps: ServerDeps): Promise<Toolbox> {
+/** At most this many buttons under one reply. */
+export const MAX_VIEW_BUTTONS = 3;
+
+const OPEN_VIEW: CoachTool = {
+  name: 'open_view',
+  description:
+    'Puts a button under your reply that opens one of the person\'s Fitwell views inside this chat: today (the day so far, the plan, the training), dashboard (progress charts), review (the weekly review), meal_plan (the week\'s meals), muscles (the muscle map) or lift (strength progress for one exercise: give exercise). ' +
+    'Use it when a view shows more than words can, after you have said the two or three things that matter. One or two buttons at most. Do not describe the view; say that the button is there.',
+  inputSchema: { type: 'object', properties: { view: { type: 'string', enum: [...MINI_APP_VIEW_NAMES] }, exercise: { type: 'string', maxLength: LIFT_QUERY_MAX, description: 'For lift: the exercise by name, e.g. "bench press"' } }, required: ['view'], additionalProperties: false },
+  destructive: false,
+  openWorld: false,
+  crossesUsers: false,
+  needsConfirmation: false,
+};
+
+/** `views`: the app can open a view (Telegram's Mini App), so the coach is given open_view. */
+export async function toolboxFor(deps: ServerDeps, options: { views?: boolean } = {}): Promise<Toolbox> {
   const handler = createMcpHandler(() => createServer(deps));
   const client = new Client({ name: 'fitwell-coach', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL('http://coach.internal/mcp'), { fetch: (input, init) => handler.fetch(new Request(input, init)) }));
@@ -58,10 +78,27 @@ export async function toolboxFor(deps: ServerDeps): Promise<Toolbox> {
       const crossesUsers = CROSSES_USERS.test(t.name);
       return { name: t.name, description: t.description ?? '', inputSchema: t.inputSchema as Record<string, unknown>, destructive, openWorld, crossesUsers, needsConfirmation: destructive || openWorld || crossesUsers };
     });
+  if (options.views) tools.push(OPEN_VIEW);
+  tools.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const allowed = new Set(tools.map((t) => t.name));
+  let views: ViewRequest[] = [];
   return {
     tools,
+    takeViews() {
+      const out = views;
+      views = [];
+      return out;
+    },
     async run(name, args) {
+      if (name === 'open_view' && options.views) {
+        const view = args.view;
+        if (!isMiniAppView(view)) return { text: `There is no view called ${String(view)}.`, isError: true };
+        const query = typeof args.exercise === 'string' ? args.exercise.trim().slice(0, LIFT_QUERY_MAX) : '';
+        if (view === 'lift' && !query) return { text: 'Say which exercise (the exercise argument) for the lift view.', isError: true };
+        if (views.length >= MAX_VIEW_BUTTONS) return { text: `Only ${MAX_VIEW_BUTTONS} buttons fit under one reply.`, isError: true };
+        if (!views.some((v) => v.view === view && v.query === (view === 'lift' ? query : undefined))) views.push({ view, ...(view === 'lift' ? { query } : {}) });
+        return { text: `The button for ${MINI_APP_VIEWS[view].label} will be shown under your reply. Say it is there; do not describe what is in it.`, isError: false };
+      }
       if (!allowed.has(name)) return { text: `There is no tool called ${name}.`, isError: true };
       const res = await client.callTool({ name, arguments: args });
       let text = ((res.content ?? []) as { type: string; text?: string }[]).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n');

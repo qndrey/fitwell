@@ -23,7 +23,9 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
   const user = await findUser(env.DB, userId);
   if (!user) throw new Error('This Fitwell account no longer exists.');
   const timeZone = (await new UserData(env.DB, userId).profile()).timeZone;
-  const toolbox = await toolboxFor({
+  const capabilities = CAPABILITIES[channel];
+  const toolbox = await toolboxFor(
+    {
     off: cachedOff(env.DB, offClient()),
     db: env.DB,
     publicUrl: env.PUBLIC_URL,
@@ -34,10 +36,13 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
     deleteAccount: async () => {
       throw new Error('Not available in chat.');
     },
-  });
+    },
+    // open_view only where the app can open a view.
+    { views: capabilities.views !== 'none' },
+  );
   const provider = anthropicProvider(new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), { refusalFallback: true });
   return {
-    deps: { provider, toolbox, model: env.COACH_MODEL || DEFAULT_COACH_MODEL, system: COACH_SYSTEM, context: turnContext({ channel, now, timeZone, capabilities: CAPABILITIES[channel], contact: env.CONTACT_EMAIL }) },
+    deps: { provider, toolbox, model: env.COACH_MODEL || DEFAULT_COACH_MODEL, system: COACH_SYSTEM, context: turnContext({ channel, now, timeZone, capabilities, contact: env.CONTACT_EMAIL }) },
     day: todayIn(timeZone, now),
     classifyError: (e) => provider.classifyError(e),
     close: () => toolbox.close(),

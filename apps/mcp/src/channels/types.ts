@@ -1,4 +1,5 @@
 // What every chat app connector (Telegram, WhatsApp, iMessage) looks like to the coach. The coach never knows which app it is in beyond this.
+import type { MiniAppViewName } from '../app/views';
 import type { Block } from '../coach/types';
 import type { Channel } from '../data/channels';
 
@@ -6,9 +7,16 @@ export type { Channel };
 
 /** What the coach sends back. A connector renders it in its app's own way (buttons, a list, plain text). */
 export type CoachReply =
-  | { type: 'text'; text: string }
+  /** `views`: buttons under the text that open one of the person's views in the app (where the app can: Telegram's Mini App). */
+  | { type: 'text'; text: string; views?: ViewRequest[] }
   /** A change waiting for a yes. `action` is built from the real tool call and must always be shown; `text` is the model's own sentence. */
   | { type: 'confirm'; text: string; action: string; /** The change this belongs to: the Yes/No buttons carry it back, so an old button cannot answer a newer question. */ id: string };
+
+/** A view the coach wants to offer: which one, and for the lift view the exercise. */
+export interface ViewRequest {
+  view: MiniAppViewName;
+  query?: string;
+}
 
 export interface Recipient {
   channel: Channel;

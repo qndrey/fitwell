@@ -13,6 +13,7 @@ import { handleImport } from './import/routes';
 import { cachedOff } from './data/offCache';
 import { deleteUser, findUser, inviteUser, recordLogin, type User } from './data/users';
 import { offClient } from './off';
+import { handleApp } from './app/routes';
 import { handleTelegram, TelegramApi, type TelegramEnv } from './channels/telegram';
 import { conversationFor } from './coach/conversationObject';
 import { createServer } from './server';
@@ -150,6 +151,24 @@ export default {
         enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),
         forget: (userId) => conversationFor(env, userId).erase(),
         waitUntil: (p) => ctx.waitUntil(p),
+      });
+    }
+    // The Telegram Mini App: its page and the person's data for it, authenticated by what Telegram signed (src/app). Absent until the bot is set up.
+    if (url.pathname === '/app/view' || url.pathname === '/app/mcp') {
+      const token = (env as TelegramEnv).TELEGRAM_BOT_TOKEN;
+      if (!token) return new Response('Not found', { status: 404 });
+      return handleApp(request, {
+        db: env.DB,
+        botToken: token,
+        serverDeps: (user) => ({
+          off: cachedOff(env.DB, offClient()),
+          db: env.DB,
+          publicUrl: env.PUBLIC_URL,
+          user,
+          deleteAccount: async () => {
+            throw new Error('Not available here.');
+          },
+        }),
       });
     }
     return oauthProvider(env).fetch(request, env, ctx);

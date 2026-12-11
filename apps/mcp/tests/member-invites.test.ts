@@ -1,9 +1,7 @@
 // Members inviting friends: who may invite, the limits, the email, expiry, and what the owner and the export show.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Mail } from '../src/auth/mailer';
-import { handleRequestAccess } from '../src/auth/requestAccess';
 import { countUnused, INVITE_TTL_MS, INVITE_WINDOW_MS, insertInvitee, pruneExpiredInvitations, reserveInvite } from '../src/data/memberInvites';
-import { addInviteRequest, listInviteRequests } from '../src/data/inviteRequests';
 import { deleteUser, findUserByEmail, inviteUser, recordLogin, type User } from '../src/data/users';
 import { privacyBody } from '../src/auth/pages';
 import worker from '../src/index';
@@ -221,12 +219,10 @@ describe('addresses that are already people', () => {
     expect(await status()).toEqual({ 'ben@example.com': 'joined' });
   });
 
-  it('invites an address waiting at the request form and removes the request', async () => {
+  it('invites a new address and lists it as waiting', async () => {
     const sam = await active();
-    await addInviteRequest(env.DB, { email: 'asked@example.com', platform: 'web', ip: 'x', now: Date.now() });
     const r = await send(sam, 'asked@example.com');
     expect(r.isError).toBe(false);
-    expect(await listInviteRequests(env.DB)).toEqual([]);
     expect((await findUserByEmail(env.DB, 'asked@example.com'))!.invited_by).toBe(sam.id);
     const list = await call(await as(sam), 'list_friend_invites', {});
     expect((list.data.invited as { email: string }[]).map((p) => p.email)).toEqual(['asked@example.com']);
@@ -348,7 +344,7 @@ describe('expiry', () => {
     expect(await findUserByEmail(env.DB, 'old-owner-invite@example.com')).not.toBeNull();
   });
 
-  it('refuses to sign an expired invitation in, and an unexpired one gets its code', async () => {
+  it('drops an expired invitation, so that address signs up like anyone new, and an unexpired one gets its code', async () => {
     const sam = await active();
     await send(sam, 'ana@example.com');
     await send(sam, 'ben@example.com');
@@ -361,9 +357,10 @@ describe('expiry', () => {
       await worker.fetch(new Request(`${ORIGIN}/authorize`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cf-connecting-ip': '203.0.113.7' }, body: new URLSearchParams({ step: 'email', handle, email, consent: 'yes' }) }), env, ctx);
     };
     await signIn('ana@example.com');
-    expect(signInMails).toHaveLength(0);
+    // The invitation is gone and nothing replaced it: the code still goes out, but the address is no account until it types it.
+    expect(await findUserByEmail(env.DB, 'ana@example.com')).toBeNull();
     await signIn('ben@example.com');
-    expect(signInMails.map((m) => m.to)).toEqual(['ben@example.com']);
+    expect(signInMails.map((m) => m.to)).toEqual(['ana@example.com', 'ben@example.com']);
   });
 });
 
@@ -388,17 +385,14 @@ describe('the owner', () => {
   });
 });
 
-describe('request form', () => {
-  it('deletes expired member invitations when a request is posted', async () => {
+describe('expiry', () => {
+  it('deletes member invitations nobody used in 30 days when they are pruned', async () => {
     const sam = await active();
     await send(sam, 'ana@example.com');
     const t = Date.now() - INVITE_TTL_MS - 1000;
     await env.DB.prepare('UPDATE users SET created_at = ? WHERE email = ?').bind(t, 'ana@example.com').run();
     await env.DB.prepare('UPDATE member_invites SET created_at = ?').bind(t).run();
-    await handleRequestAccess(
-      new Request(`${ORIGIN}/request-access`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN, 'cf-connecting-ip': '203.0.113.9' }, body: new URLSearchParams({ email: 'someone@example.com', consent: 'yes', website: '' }) }),
-      { db: env.DB },
-    );
+    await pruneExpiredInvitations(env.DB, Date.now());
     expect(await findUserByEmail(env.DB, 'ana@example.com')).toBeNull();
     expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM member_invites').first<number>('n')).toBe(0);
   });

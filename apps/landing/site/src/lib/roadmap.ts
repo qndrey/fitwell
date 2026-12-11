@@ -199,9 +199,9 @@ export const ITEMS: RoadmapItem[] = [
     stage: "shipped",
     theme: "start",
     status: "shipped",
-    title: "Ask for an invite",
-    summary: "Request access on this page and get step-by-step instructions by email.",
-    detail: "Fitwell is still invite-only. Requests are kept for 30 days at most and deleted once answered.",
+    title: "Open sign-up",
+    summary: "No waiting list: add the connector and sign in, and your account is made.",
+    detail: "You prove the email address is yours with a code we send, and only then is an account created. Members can still invite friends.",
   },
   {
     id: "friendinvite",
@@ -222,7 +222,7 @@ export const ITEMS: RoadmapItem[] = [
     status: "next",
     title: "Find Fitwell in Claude",
     summary: "A listing in Claude's connector directory, submitted and waiting for review.",
-    detail: "So adding Fitwell is a click instead of a pasted address. It stays invite-only.",
+    detail: "So adding Fitwell is a click instead of a pasted address.",
   },
   {
     id: "friends",

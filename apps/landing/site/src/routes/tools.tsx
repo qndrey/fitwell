@@ -121,7 +121,7 @@ function Tools() {
       </a>
       <SiteHeader page="/tools">
         <a href="/#join" className="whitespace-nowrap rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          Ask for an invite
+          How to join
         </a>
         <ThemeToggle />
       </SiteHeader>
@@ -213,7 +213,7 @@ function Tools() {
             </p>
             <p className="mt-6">
               <a href="/#join" className="inline-block rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90">
-                Ask for an invite
+                How to join
               </a>
             </p>
           </div>

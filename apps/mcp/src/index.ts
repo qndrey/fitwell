@@ -1,9 +1,9 @@
 import { OAuthProvider, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { createMcpHandler } from '@modelcontextprotocol/server';
+import { turnstileFor } from './auth/turnstile';
 import { handleAuthorize, parseReviewLogin, SCOPE } from './auth/login';
 import { mailerFor } from './auth/mailer';
 import { page, privacyBody, supportBody, termsBody } from './auth/pages';
-import { handleRequestAccess } from './auth/requestAccess';
 import { runChallenges } from './digests/challenges';
 import { runDigests } from './digests/run';
 import { handleUnsubscribe } from './digests/unsubscribe';
@@ -23,7 +23,7 @@ interface Props {
 // RESEND_API_KEY is an optional secret too: with it sign-in and invitation emails go through Resend (to any address), else through Cloudflare.
 // OPENAI_APPS_CHALLENGE is the domain-verification token from OpenAI's plugin portal (wrangler secret put OPENAI_APPS_CHALLENGE).
 type OptionalSecrets = { RESEND_API_KEY?: string; OPENAI_APPS_CHALLENGE?: string };
-type EnvWithOAuth = Env & { OAUTH_PROVIDER: OAuthHelpers; REVIEW_LOGIN?: string } & OptionalSecrets;
+type EnvWithOAuth = Env & { OAUTH_PROVIDER: OAuthHelpers; REVIEW_LOGIN?: string; SIGNUPS_CLOSED?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET?: string } & OptionalSecrets;
 
 const adminEmails = (env: Env) => (env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 
@@ -63,14 +63,10 @@ async function serveMcp(request: Request, env: Env & OptionalSecrets & { REVIEW_
 const LANDING_URL = 'https://fitwell.fyi/';
 
 const site = {
-  async fetch(request: Request, env: EnvWithOAuth & OptionalSecrets, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: EnvWithOAuth & OptionalSecrets): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/authorize' || url.pathname === '/authorize/link') {
-      return handleAuthorize(request, { db: env.DB, oauth: env.OAUTH_PROVIDER, mailer: mailerFor(env), publicUrl: env.PUBLIC_URL, review: reviewLogin(env) });
-    }
-    if (url.pathname === '/request-access') {
-      const notify = { mailer: mailerFor(env), to: env.CONTACT_EMAIL, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
-      return handleRequestAccess(request, { db: env.DB, contact: env.CONTACT_EMAIL, notify });
+      return handleAuthorize(request, { db: env.DB, oauth: env.OAUTH_PROVIDER, mailer: mailerFor(env), publicUrl: env.PUBLIC_URL, review: reviewLogin(env), signupsOpen: env.SIGNUPS_CLOSED !== '1', turnstile: turnstileFor(env) });
     }
     if (url.pathname === '/unsubscribe') return handleUnsubscribe(request, { db: env.DB });
     if (url.pathname === '/import' || url.pathname === '/import/chunk' || url.pathname === '/import/finish') return handleImport(request, { db: env.DB });

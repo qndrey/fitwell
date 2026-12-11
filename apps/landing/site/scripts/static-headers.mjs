@@ -36,7 +36,7 @@ const csp = [
   "media-src 'self'", // the demo videos, from this site only
   "style-src 'self'",
   "font-src 'self'",
-  "connect-src https://mcp.fitwell.fyi", // the invite form posts to mcp.fitwell.fyi/request-access
+  "connect-src 'none'", // the page makes no requests of its own
   `script-src 'self' ${hashes.join(" ")}`.trim(),
   "base-uri 'none'",
   "form-action 'none'",

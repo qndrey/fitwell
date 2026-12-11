@@ -1,4 +1,5 @@
 import type { ConsentDescription } from '@cloudflare/workers-oauth-provider';
+import { TURNSTILE_SCRIPT } from './turnstile';
 
 export const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -22,15 +23,17 @@ input[type=checkbox]{accent-color:var(--btn)}input:focus-visible,select:focus-vi
 `;
 
 /** A page with a nonce-based CSP: no external resources, no framing, inline style/script only with the nonce. */
-export function page(title: string, body: string, opts: { script?: string; status?: number; headers?: Headers } = {}): Response {
+export function page(title: string, body: string, opts: { script?: string; status?: number; headers?: Headers; turnstile?: boolean } = {}): Response {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><title>${escape(title)}</title><style nonce="${nonce}">${STYLE}</style></head>
-<body><main>${body}</main>${opts.script ? `<script nonce="${nonce}">${opts.script}</script>` : ''}</body></html>`;
+<body><main>${body}</main>${opts.turnstile ? `<script src="${TURNSTILE_SCRIPT}" async defer></script>` : ''}${opts.script ? `<script nonce="${nonce}">${opts.script}</script>` : ''}</body></html>`;
   const headers = new Headers(opts.headers);
   headers.set('Content-Type', 'text/html; charset=utf-8');
   // No form-action: the final redirect after a form post goes to the client's callback on another origin.
-  headers.set('Content-Security-Policy', `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'`);
+  // Only the page with the robot check also lets Cloudflare's challenge script and frame load.
+  const cf = opts.turnstile ? 'https://challenges.cloudflare.com' : '';
+  headers.set('Content-Security-Policy', `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'${cf ? ` ${cf}` : ''}; connect-src 'self'${cf ? ` ${cf}` : ''}; img-src 'self'; ${cf ? `frame-src ${cf}; ` : ''}base-uri 'none'; frame-ancestors 'none'`);
   headers.set('X-Frame-Options', 'DENY');
   headers.set('Referrer-Policy', 'no-referrer');
   headers.set('Cache-Control', 'no-store');
@@ -41,7 +44,7 @@ const PRIVACY_SUMMARY =
   'Fitwell stores the food, workout and body data you share with it, which is health data, to track it for you and show it back to you. ' +
   'It is kept in the EU, never sold or shared, and you can export or delete it at any time.';
 
-export function emailPage(d: ConsentDescription, handle: string, opts: { email?: string; error?: string } = {}): string {
+export function emailPage(d: ConsentDescription, handle: string, opts: { email?: string; error?: string; turnstileSiteKey?: string } = {}): string {
   const who = d.clientDomain ? `${escape(d.clientName)} (${escape(d.clientDomain)})` : `${escape(d.clientName)} <span class="muted small">(name not verified)</span>`;
   return `
 <h1>Sign in to Fitwell</h1>
@@ -57,20 +60,21 @@ export function emailPage(d: ConsentDescription, handle: string, opts: { email?:
     <label for="consent" class="small" id="consent-text">${PRIVACY_SUMMARY} I agree to this.</label>
   </div>
   <p class="small"><a href="/privacy" target="_blank" rel="noopener">Privacy notice</a></p>
+  ${opts.turnstileSiteKey ? `<div class="cf-turnstile" data-sitekey="${escape(opts.turnstileSiteKey)}"></div>` : ''}
   ${opts.error ? `<p class="error small" role="alert">${escape(opts.error)}</p>` : ''}
   <div class="actions">
     <button class="primary" name="step" value="email">Email me a sign-in code</button>
     <button name="step" value="deny" formnovalidate>Cancel</button>
   </div>
 </form>
-<p class="muted small">Fitwell is invite-only. No password: we email you a code. Not invited yet? <a href="/request-access">Ask for an invite</a>.</p>`;
+<p class="muted small">No password: we email you a code. New here? Your account is created when you enter the code.</p>`;
 }
 
 /** After the email step. Polls for the link being opened (in any browser) while the code can be typed here. */
 export function codePage(handle: string, loginId: string, email: string, error?: string): { body: string; script: string } {
   const body = `
 <h1>Check your email</h1>
-<p>If <strong>${escape(email)}</strong> is invited, a 6-digit code and a link are on their way. They expire in 10 minutes.</p>
+<p>A 6-digit code and a link are on their way to <strong>${escape(email)}</strong>. They expire in 10 minutes.</p>
 <form method="post" class="card" id="code-form">
   <input type="hidden" name="handle" value="${escape(handle)}">
   <input type="hidden" name="login" value="${escape(loginId)}">
@@ -80,7 +84,7 @@ export function codePage(handle: string, loginId: string, email: string, error?:
   <div class="actions"><button class="primary" name="step" value="code">Continue</button></div>
 </form>
 <p class="muted small" id="wait" aria-live="polite">Opened the link in this browser? This page continues by itself. On another device, type the code instead.</p>
-<p class="muted small">Wrong address or no email? Close this window and start signing in again from Claude. Not invited yet? <a href="/request-access">Ask for an invite</a>.</p>`;
+<p class="muted small">Wrong address or no email? Close this window and start signing in again from Claude.</p>`;
   const script = `
 const f=document.getElementById('code-form');
 const body=new URLSearchParams({step:'poll',handle:f.handle.value,login:f.login.value});
@@ -99,28 +103,6 @@ setTimeout(poll,3000);`;
   return { body, script };
 }
 
-/** The form for asking for an invitation (see requestAccess.ts). The hidden "website" field is for bots. */
-export function requestAccessPage(opts: { email?: string; platform?: string; error?: string; contact?: string } = {}): string {
-  const choice = (value: string, label: string) => `<option value="${value}"${opts.platform === value ? ' selected' : ''}>${label}</option>`;
-  return `
-<h1>Ask for an invite</h1>
-<p>Fitwell is invite-only. Leave your email and we will look at your request. If it is approved, we email you how to add Fitwell to Claude. We never email you before that.</p>
-<form method="post" class="card">
-  <label for="email">Your email</label>
-  <input id="email" type="email" name="email" autocomplete="email" required maxlength="254" value="${escape(opts.email ?? '')}" autofocus>
-  <label for="platform">I use Claude on <span class="muted small">(optional)</span></label>
-  <select id="platform" name="platform">${choice('', 'Not sure yet')}${choice('desktop', 'The desktop app')}${choice('web', 'The website (claude.ai)')}${choice('iphone', 'iPhone')}</select>
-  <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-  <div class="check"><input id="consent" type="checkbox" name="consent" value="yes" required>
-    <label for="consent" class="small">Keep my email address until you have answered (at most 30 days) so you can approve or decline it.</label>
-  </div>
-  <p class="small"><a href="/privacy" target="_blank" rel="noopener">Privacy notice</a></p>
-  ${opts.error ? `<p class="error small" role="alert">${escape(opts.error)}</p>` : ''}
-  <div class="actions"><button class="primary" type="submit">Ask for an invite</button></div>
-</form>
-${opts.contact ? `<p class="muted small">Prefer email? Write to <strong>${escape(opts.contact)}</strong>.</p>` : ''}`;
-}
-
 export function messageBody(title: string, text: string): string {
   return `<h1>${escape(title)}</h1><div class="card"><p>${escape(text)}</p></div>`;
 }
@@ -130,7 +112,7 @@ export function supportBody(contact: string): string {
 <h1>Fitwell support</h1>
 <div class="card">
   <p>Questions, something broken, a sign-in code that stopped working, or you want your data exported or erased? Write to <strong>${escape(contact)}</strong>. Andrii Balokha, who runs Fitwell, reads it, usually within a few days.</p>
-  <p><strong>Not invited yet?</strong> Fitwell is invite-only during early access. <a href="/request-access">Ask for an invite</a>.</p>
+  <p><strong>New here?</strong> Add the Fitwell connector in Claude and sign in with your email: your account is created when you type the code we send.</p>
   <p><strong>On your own:</strong> ask your assistant to export your data (export_my_data) or delete your account (delete_my_account) at any time.</p>
   <p class="small"><a href="/privacy">Privacy notice</a> · <a href="/terms">Terms of service</a> · <a href="https://fitwell.fyi">About Fitwell</a></p>
 </div>`;
@@ -158,10 +140,10 @@ export function privacyBody(contact: string): string {
 <h1>Privacy notice</h1>
 <div class="card">
   <p><strong>Who is responsible:</strong> Fitwell is operated by Andrii Balokha, an individual developer, who decides how your data is used. Contact: the address below.</p>
-  <p><strong>What:</strong> your email address, and what you choose to share through Claude: your profile (time zone, sex, birth year, height, weight, activity level, equipment, diet preferences and allergies) and goals; the foods you log and your own foods; recipes, meal plans and shopping-list ticks; workouts, workout templates and exercise notes; injuries or limitations you ask it to remember (a body area, your own words, what to avoid and the dates), used only to flag exercises for you and never shown to friends; weigh-ins, body measurements, sleep, steps and water; the short written reviews of a week or month that Claude saves for you. This includes health data. For sign-in we also record the email address, IP address and time of each request for a code. We also note when Fitwell first offered you its setup, so it is offered only once. If you ask for an invite through the form, we keep your email address, the optional device you chose and your IP address, and we email the address and device to our support mailbox so the request is seen. If a member invites a friend, we keep the friend's email address and who invited them (the inviter's email address) until the friend signs in or the invitation expires, and a record of each invitation the inviter sent (the time and the address they typed) for at most 30 days, to limit how many one person can send and to show them their list. This includes addresses that already had an account, so the list cannot reveal who already uses Fitwell; only the inviter and the owner can see it, and the address is cleared when the invitation is cancelled or that person deletes their account. The invitation email shows the inviter's email address. If you connect with friends, we keep who is connected to whom (a friend request is stored with the email address it was sent to for up to 30 days, or the nickname you gave, and the other person sees it when they next ask), the optional nickname you chose (unique, shown to friends instead of your email address), what you choose to share with each friend (workouts, consistency, templates, body: each a separate choice, none by default) and a record of when you granted or withdrew each choice, the workout templates and recipes you send to a friend until they answer or 30 days pass (a copy only they can accept), the kudos you give or get, and the challenges you join (your name or nickname and the number of days that counted, shown to the others in it, and one results email when it closes). Training programs you create are kept like your workout templates. If you join a household with friends, we keep who is in it, your portion, the meal plans and shopping ticks the household shares (names of meals are shown to the other members), and the invitations until they are answered; the other members never see your goals, allergies, dislikes, food log or what you ate. A friend sees only what you shared, as counts and names (never weights or notes, and weight only if you share body with them). If you turn on email digests we keep that choice and a secret for the unsubscribe link, and a note of which digest was sent so each goes out once; the emails go to the address you signed in with and contain your own numbers.</p>
-  <p><strong>Why:</strong> only to store it and show it back to you (tracking, plans, progress); the sign-in records, and the IP address of an invite request, are used only to limit repeated attempts; an invite request is used only to decide on it and to email you the next steps if it is approved; an invitation from a member is used only to email the friend the next steps and to show it to the member who sent it and to the owner. what you share with friends is shown only to the friend you chose, only for the kinds you chose, and stops when you withdraw it or remove the friend; a friend who coaches you sees whether each workout they assigned was done, and only if you chose so, its sets, effort and notes and your daily calorie and macro totals (never what you ate), and that stops when you change the choice or end the coaching; email digests are sent only if you ask for them and have an unsubscribe link. Legal basis: your explicit consent, given at sign-in and again each time you connect, share or turn a digest on.</p>
-  <p><strong>Where:</strong> Cloudflare (D1 database restricted to the EU). Sign-in and invitation emails are sent through Resend (email delivery), which sees the recipient address and the message; sign-in sessions use Cloudflare's global storage, holding no health data. Food lookups send only search words or barcodes to Open Food Facts.</p>
-  <p><strong>How long:</strong> your data is kept until you delete it: one item at a time (delete_item), or everything with your account. Sign-in records are deleted after 30 days. An invite request is deleted when it is approved or declined, and at the latest after 30 days. An invitation from a member that nobody used stops working after 30 days and its address is deleted when the next invitation, sign-in attempt or invite request is handled; the record of invitations sent, with the addresses, is deleted after 30 days. If you delete your account, the invitations you sent that nobody used are deleted too, and friends who joined keep theirs. Signing in to Claude stays valid while you use Fitwell and expires after 60 days without use. A link for importing a backup works for 30 minutes. Recent Open Food Facts results are cached for up to 7 days, without any link to you.</p>
+  <p><strong>What:</strong> your email address, and what you choose to share through Claude: your profile (time zone, sex, birth year, height, weight, activity level, equipment, diet preferences and allergies) and goals; the foods you log and your own foods; recipes, meal plans and shopping-list ticks; workouts, workout templates and exercise notes; injuries or limitations you ask it to remember (a body area, your own words, what to avoid and the dates), used only to flag exercises for you and never shown to friends; weigh-ins, body measurements, sleep, steps and water; the short written reviews of a week or month that Claude saves for you. This includes health data. For sign-in we also record the email address, IP address and time of each request for a code. We also note when Fitwell first offered you its setup, so it is offered only once. If a member invites a friend, we keep the friend's email address and who invited them (the inviter's email address) until the friend signs in or the invitation expires, and a record of each invitation the inviter sent (the time and the address they typed) for at most 30 days, to limit how many one person can send and to show them their list. This includes addresses that already had an account, so the list cannot reveal who already uses Fitwell; only the inviter and the owner can see it, and the address is cleared when the invitation is cancelled or that person deletes their account. The invitation email shows the inviter's email address. If you connect with friends, we keep who is connected to whom (a friend request is stored with the email address it was sent to for up to 30 days, or the nickname you gave, and the other person sees it when they next ask), the optional nickname you chose (unique, shown to friends instead of your email address), what you choose to share with each friend (workouts, consistency, templates, body: each a separate choice, none by default) and a record of when you granted or withdrew each choice, the workout templates and recipes you send to a friend until they answer or 30 days pass (a copy only they can accept), the kudos you give or get, and the challenges you join (your name or nickname and the number of days that counted, shown to the others in it, and one results email when it closes). Training programs you create are kept like your workout templates. If you join a household with friends, we keep who is in it, your portion, the meal plans and shopping ticks the household shares (names of meals are shown to the other members), and the invitations until they are answered; the other members never see your goals, allergies, dislikes, food log or what you ate. A friend sees only what you shared, as counts and names (never weights or notes, and weight only if you share body with them). If you turn on email digests we keep that choice and a secret for the unsubscribe link, and a note of which digest was sent so each goes out once; the emails go to the address you signed in with and contain your own numbers.</p>
+  <p><strong>Why:</strong> only to store it and show it back to you (tracking, plans, progress); the sign-in records are used only to limit repeated attempts; your account is created only after you type the code we emailed or open its link, so an address nobody confirms never becomes an account; an invitation from a member is used only to email the friend the next steps and to show it to the member who sent it and to the owner. what you share with friends is shown only to the friend you chose, only for the kinds you chose, and stops when you withdraw it or remove the friend; a friend who coaches you sees whether each workout they assigned was done, and only if you chose so, its sets, effort and notes and your daily calorie and macro totals (never what you ate), and that stops when you change the choice or end the coaching; email digests are sent only if you ask for them and have an unsubscribe link. Legal basis: your explicit consent, given at sign-in and again each time you connect, share or turn a digest on.</p>
+  <p><strong>Where:</strong> Cloudflare (D1 database restricted to the EU). Sign-in and invitation emails are sent through Resend (email delivery), which sees the recipient address and the message; sign-in sessions use Cloudflare's global storage, holding no health data. The sign-in form may run Cloudflare Turnstile, a robot check that sees your browser and IP address and sets no tracking cookies. Food lookups send only search words or barcodes to Open Food Facts.</p>
+  <p><strong>How long:</strong> your data is kept until you delete it: one item at a time (delete_item), or everything with your account. Sign-in records are deleted after 30 days. An invitation from a member that nobody used stops working after 30 days and its address is deleted when the next invitation or sign-in attempt is handled; the record of invitations sent, with the addresses, is deleted after 30 days. If you delete your account, the invitations you sent that nobody used are deleted too, and friends who joined keep theirs. Signing in to Claude stays valid while you use Fitwell and expires after 60 days without use. A link for importing a backup works for 30 minutes. Recent Open Food Facts results are cached for up to 7 days, without any link to you.</p>
   <p><strong>Not done:</strong> no ads, no analytics, no selling or sharing, no AI training by Fitwell.</p>
   <p><strong>Your rights:</strong> ask Claude to export your data (export_my_data) or delete your account (delete_my_account) at any time; deleting erases everything immediately and signs you out everywhere. You can also withdraw consent or ask questions by email.</p>
   <p><strong>Contact:</strong> ${escape(contact)}</p>

@@ -1,6 +1,7 @@
 // Email sign-in for the OAuth /authorize endpoint.
 //   GET  /authorize               validate the client's request, ask for an email (+ consent)
-//   POST /authorize step=email    create a sign-in request; email a code + link if the address is invited
+//   POST /authorize step=email    create a sign-in request; email a code + link to any address (an unknown one becomes an account only
+//                                 once the code or link proves it is theirs)
 //   POST /authorize step=code     check the code, finish
 //   POST /authorize step=poll     (from the code page) finish once the link was opened in this browser
 //   GET  /authorize/link          the emailed link: counts only in the browser that started the sign-in
@@ -9,16 +10,23 @@
 // that started it, so only that browser can complete the sign-in.
 import { AuthorizationError, CimdFetchError, type AuthRequest, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { pruneExpiredInvitations } from '../data/memberInvites';
-import { findUser, findUserByEmail, normalizeEmail, recordLogin } from '../data/users';
+import { countNewAccounts, EMAIL, findUser, findUserByEmail, normalizeEmail, recordLogin, signUpUser } from '../data/users';
 import { signInMail, type Mailer } from './mailer';
 import { codePage, emailPage, messageBody, page } from './pages';
 import { randomCode, randomToken, sameDigest, sha256 } from './secrets';
+import { TURNSTILE_FIELD, verifyTurnstile, type Turnstile } from './turnstile';
 
 export const SCOPE = 'fitwell';
 const TTL_MS = 10 * 60_000;
 const MAX_ATTEMPTS = 5;
 const PER_EMAIL_PER_HOUR = 5;
 const PER_IP_PER_HOUR = 20;
+// Anyone may now ask for a code for an address nobody has used, so each such code is an email we send to a stranger.
+// These limits keep that from being used to flood an inbox or to run up our mail bill: a few new addresses per IP
+// per hour, a ceiling for everyone together, and a ceiling on accounts created per day.
+const NEW_ADDRESSES_PER_IP_PER_HOUR = 3;
+const NEW_ADDRESS_CODES_PER_HOUR = 300;
+export const MAX_NEW_ACCOUNTS_PER_DAY = 500;
 // The reviewers' code is fixed, so guesses add up across sign-ins: in REVIEW_WINDOW_MS at most this many wrong codes
 // can ever be typed at it (open sign-ins count as if all their tries were used), after which that address gets a
 // random, emailed code like anyone else until the count ages out or the stored requests are cleared.
@@ -29,6 +37,8 @@ const REVIEW_WINDOW_MS = 30 * 86_400_000;
 // longest is the reviewers' guess count above. Older ones are deleted whenever someone asks for a code.
 const KEEP_LOGIN_REQUESTS_MS = REVIEW_WINDOW_MS;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The strict shape an account can be made for (the same one the invitation tools use), and the longest address there is. */
+const validEmail = (email: string): boolean => email.length <= 254 && EMAIL.test(email);
 const BROWSER_COOKIE = '__Host-fitwell-signin';
 
 function cookie(request: Request, name: string): string {
@@ -46,6 +56,10 @@ export interface LoginDeps {
   publicUrl: string;
   /** The directory reviewers' demo account, which signs in with a fixed code instead of an email (see parseReviewLogin). */
   review?: ReviewLogin;
+  /** False closes sign-up to new addresses (the SIGNUPS_CLOSED switch): only existing accounts and invited addresses can sign in. */
+  signupsOpen?: boolean;
+  /** The robot check on the email form; off when absent (see turnstile.ts). */
+  turnstile?: Turnstile;
   now?: () => number;
 }
 
@@ -56,8 +70,8 @@ export interface ReviewLogin {
 
 /**
  * The secret REVIEW_LOGIN, "email:code" with a 6-digit code: Anthropic's directory reviewers can't receive our
- * sign-in emails, so this one address signs in with a code they are given instead. It still has to be invited,
- * tick the consent box and stay within the same expiry, attempt and rate limits; only the email is skipped.
+ * sign-in emails, so this one address signs in with a code they are given instead. It still has to tick the
+ * consent box and stay within the same expiry, attempt and rate limits; only the email is skipped.
  * Wrong codes are also counted across sign-ins (REVIEW_MAX_WRONG). Anything malformed turns it off. Delete the
  * secret when no review is running.
  */
@@ -106,7 +120,7 @@ async function start(request: Request, deps: LoginDeps): Promise<Response> {
   const authRequest = await deps.oauth.parseAuthRequest(request);
   const details = await deps.oauth.describeConsent(authRequest);
   const consent = await deps.oauth.beginConsent(authRequest);
-  return html('Sign in to Fitwell', emailPage(details, consent.handle), 200, consent.headers);
+  return page('Sign in to Fitwell', emailPage(details, consent.handle, { turnstileSiteKey: deps.turnstile?.siteKey }), { headers: consent.headers, turnstile: !!deps.turnstile });
 }
 
 async function submit(request: Request, deps: LoginDeps): Promise<Response> {
@@ -118,23 +132,28 @@ async function submit(request: Request, deps: LoginDeps): Promise<Response> {
     const denied = await deps.oauth.denyConsent(request, handle);
     return new Response(null, { status: 302, headers: denied.headers });
   }
-  if (step === 'email') return sendCode(request, deps, handle, field('email'), field('consent') === 'yes');
+  if (step === 'email') return sendCode(request, deps, handle, field('email'), field('consent') === 'yes', field(TURNSTILE_FIELD));
   if (step === 'code') return checkCode(request, deps, handle, field('login'), field('code'));
   if (step === 'poll') return poll(request, deps, handle, field('login'));
   return problem('Unknown step.');
 }
 
-async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEmail: string, consented: boolean): Promise<Response> {
+async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEmail: string, consented: boolean, robotToken: string): Promise<Response> {
   const now = deps.now?.() ?? Date.now();
   const email = normalizeEmail(rawEmail);
-  if (!EMAIL_RE.test(email) || !consented) {
+  if (!validEmail(email) || !consented) {
     // The handle is still unused: re-render the same form. (Client details come from the stored request.)
     return problem(!consented ? 'Please tick the consent box to continue. Go back and try again.' : 'That email address does not look right. Go back and try again.');
   }
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  // The robot check comes before anything is stored or sent. A token works once, so a failed check means starting again.
+  if (deps.turnstile && !(await verifyTurnstile(deps.turnstile, robotToken, ip))) {
+    return problem('The robot check did not pass. Close this window and start signing in again from Claude.', 403);
+  }
   // A friend's invitation nobody used in 30 days is gone, so it behaves as an address that was never invited.
   await pruneExpiredInvitations(deps.db, now);
   const user = await findUserByEmail(deps.db, email);
+  const open = deps.signupsOpen !== false;
   const id = crypto.randomUUID();
   let reviewer = deps.review?.email === email; // settled below, once this request is recorded
   let code = reviewer ? deps.review!.code : randomCode();
@@ -155,6 +174,21 @@ async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEm
     await deps.db.prepare('UPDATE login_requests SET completed_at = ? WHERE id = ?').bind(now, id).run(); // void it
     return problem('Too many sign-in attempts. Wait an hour and try again.', 429);
   }
+  let throttled = false;
+  if (!user && open) {
+    // An address with no account yet: fewer codes per IP, a ceiling for all, and a ceiling on accounts per day.
+    const fresh = await deps.db
+      .prepare('SELECT (SELECT COUNT(*) FROM login_requests WHERE user_id IS NULL AND ip = ? AND created_at > ?) AS by_ip, (SELECT COUNT(*) FROM login_requests WHERE user_id IS NULL AND created_at > ?) AS everyone')
+      .bind(ip, hourAgo, hourAgo)
+      .first<{ by_ip: number; everyone: number }>();
+    // Past a new-address limit the answer is the same page as for any address (a 429 only for unknown addresses would
+    // tell a prober which ones have no account): the request is voided and no email goes out.
+    const full = !fresh || fresh.by_ip > NEW_ADDRESSES_PER_IP_PER_HOUR || fresh.everyone > NEW_ADDRESS_CODES_PER_HOUR;
+    if (full || (await countNewAccounts(deps.db, now - 86_400_000)) >= MAX_NEW_ACCOUNTS_PER_DAY) {
+      await deps.db.prepare('UPDATE login_requests SET completed_at = ? WHERE id = ?').bind(now, id).run();
+      throttled = true;
+    }
+  }
   // The fixed code only while the guesses it could still take fit the allowance; checked after recording this
   // request (which counts as open), so parallel sign-ins can't each see room for themselves.
   if (reviewer && (await reviewGuessesCommitted(deps.db, email, now)) > REVIEW_MAX_WRONG) {
@@ -162,9 +196,9 @@ async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEm
     code = randomCode();
     await deps.db.prepare('UPDATE login_requests SET code_hash = ? WHERE id = ?').bind(await sha256(`${id}:${code}`), id).run();
   }
-  // Only invited addresses get an email; the page is the same either way, so it reveals nothing.
-  // The reviewers' account gets none: they were given its code.
-  if (user && !reviewer) {
+  // Every address gets the same page and the same email, so neither reveals whether an account exists. With sign-up
+  // closed, an address with no account gets no email. The reviewers' account gets none: they were given its code.
+  if ((user || open) && !reviewer && !throttled) {
     const link = `${deps.publicUrl}/authorize/link?l=${encodeURIComponent(id)}&t=${encodeURIComponent(token)}`;
     try {
       await deps.mailer.send(signInMail(email, code, link, 'Claude'));
@@ -213,7 +247,7 @@ async function checkCode(request: Request, deps: LoginDeps, handle: string, logi
         .first<{ attempts: number }>()
     : null;
   if (!login || !counted) return problem('This code has expired or was used too many times. Close this window and start again from Claude.');
-  const ok = login.user_id !== null && /^\d{6}$/.test(code) && sameDigest(await sha256(`${login.id}:${code}`), login.code_hash);
+  const ok = (login.user_id !== null || deps.signupsOpen !== false) && /^\d{6}$/.test(code) && sameDigest(await sha256(`${login.id}:${code}`), login.code_hash);
   if (!ok) {
     const left = MAX_ATTEMPTS - counted.attempts;
     const { body, script } = codePage(handle, login.id, login.email, left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes. Start again from Claude.');
@@ -229,7 +263,7 @@ async function poll(request: Request, deps: LoginDeps, handle: string, loginId: 
   const now = deps.now?.() ?? Date.now();
   const login = await loadLogin(deps.db, loginId);
   if (!usable(login, now)) return Response.json({ expired: true });
-  if (!login.verified_at || !login.user_id) return Response.json({ waiting: true });
+  if (!login.verified_at) return Response.json({ waiting: true });
   const { redirectTo, headers } = await finish(request, deps, handle, login, now);
   headers.set('Content-Type', 'application/json');
   return new Response(JSON.stringify({ redirectTo }), { headers });
@@ -244,7 +278,7 @@ async function openLink(request: Request, url: URL, deps: LoginDeps): Promise<Re
   const now = deps.now?.() ?? Date.now();
   const login = await loadLogin(deps.db, url.searchParams.get('l') ?? '');
   const token = url.searchParams.get('t') ?? '';
-  if (!usable(login, now) || !login.user_id || !sameDigest(await sha256(token), login.link_hash)) {
+  if (!usable(login, now) || !sameDigest(await sha256(token), login.link_hash)) {
     return html('Link expired', messageBody('This link has expired', 'Sign-in links work once, for 10 minutes. Start again from Claude.'), 400);
   }
   const browser = cookie(request, BROWSER_COOKIE);
@@ -260,8 +294,8 @@ async function openLink(request: Request, url: URL, deps: LoginDeps): Promise<Re
 }
 
 async function finish(request: Request, deps: LoginDeps, handle: string, login: LoginRow, now: number): Promise<{ redirectTo: string; headers: Headers }> {
-  const user = await findUser(deps.db, login.user_id!);
-  if (!user) throw new AuthorizationError('access_denied', { description: 'This account no longer exists' });
+  // The code or link has proved the address is theirs. Only now is an unknown address turned into an account.
+  const user = (login.user_id ? await findUser(deps.db, login.user_id) : null) ?? (await signUp(deps, login.email, now));
   // Only the browser that started the sign-in can finish it (the handle is bound to its cookie)...
   const approved = await deps.oauth.approveConsent(request, handle, { scope: [SCOPE] });
   // ...and only once, so a code and the link can't both complete it.
@@ -278,3 +312,12 @@ async function finish(request: Request, deps: LoginDeps, handle: string, login: 
   return { redirectTo, headers: approved.headers };
 }
 
+
+/** The account for an address that has just proved it is theirs (an invitation that expired meanwhile is made again). Refuses when sign-up is closed or today's ceiling is reached. */
+async function signUp(deps: LoginDeps, email: string, now: number) {
+  const existing = await findUserByEmail(deps.db, email);
+  if (existing) return existing;
+  if (deps.signupsOpen === false) throw new AuthorizationError('access_denied', { description: 'Sign-up is closed right now' });
+  if ((await countNewAccounts(deps.db, now - 86_400_000)) >= MAX_NEW_ACCOUNTS_PER_DAY) throw new AuthorizationError('access_denied', { description: 'New sign-ups are paused for today' });
+  return signUpUser(deps.db, email, now);
+}

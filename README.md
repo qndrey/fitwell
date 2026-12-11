@@ -3,7 +3,7 @@
 # Fitwell for Claude
 
 Track food, training and weight by talking to Claude. A calm fitness and meal tracker that lives inside Claude, as a remote [MCP](https://modelcontextprotocol.io) server.<br>
-[fitwell.fyi](https://fitwell.fyi) · invite-only · health data stored in the EU
+[fitwell.fyi](https://fitwell.fyi) · open sign-up · health data stored in the EU
 
 <br clear="left">
 
@@ -32,7 +32,7 @@ Tell Claude what you ate, ask it to plan your week, start a workout from the cha
           └── views ◄──────┘   MCP Apps: small pages Claude renders in the chat
 ```
 
-- The server speaks MCP over HTTP with OAuth 2.1 sign-in by email code (invite-only). Every query is bound to the signed-in person.
+- The server speaks MCP over HTTP with OAuth 2.1 sign-in by email code (open to anyone: an account is created once the emailed code is proven). Every query is bound to the signed-in person.
 - Views (workout player, dashboard, weekly review, shopping list, exercise guide, food summary) are single self-contained HTML pages built from `apps/mcp/ui/*`.
 - Shared code, the Frida and exercise datasets and the Open Food Facts client live in `packages/core`.
 

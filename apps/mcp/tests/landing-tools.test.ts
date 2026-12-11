@@ -7,7 +7,7 @@ import { connectAs, signedInUser } from './support/mcp';
 
 async function realTools() {
   const { env } = createTestEnv();
-  const client = await connectAs(env, await signedInUser(env, 'owner@example.com'), undefined, { isAdmin: true });
+  const client = await connectAs(env, await signedInUser(env, 'owner@example.com'));
   return (await client.listTools()).tools;
 }
 

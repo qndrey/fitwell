@@ -20,17 +20,14 @@ interface Props {
   email: string;
 }
 // REVIEW_LOGIN is an optional secret (wrangler secret put REVIEW_LOGIN), so it is not in the generated Env.
-// RESEND_API_KEY is an optional secret too: with it sign-in and invitation emails go through Resend (to any address), else through Cloudflare.
+// RESEND_API_KEY is an optional secret too: with it sign-in emails go through Resend (to any address), else through Cloudflare.
 // OPENAI_APPS_CHALLENGE is the domain-verification token from OpenAI's plugin portal (wrangler secret put OPENAI_APPS_CHALLENGE).
 type OptionalSecrets = { RESEND_API_KEY?: string; OPENAI_APPS_CHALLENGE?: string };
 type EnvWithOAuth = Env & { OAUTH_PROVIDER: OAuthHelpers; REVIEW_LOGIN?: string; SIGNUPS_CLOSED?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET?: string } & OptionalSecrets;
 
-const adminEmails = (env: Env) => (env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-
-/** The reviewers' fixed-code sign-in, never for an admin address (the owner's invitation tools must stay behind a real email). */
+/** The reviewers' fixed-code sign-in. */
 function reviewLogin(env: EnvWithOAuth) {
-  const review = parseReviewLogin(env.REVIEW_LOGIN);
-  return review && !adminEmails(env).includes(review.email) ? review : undefined;
+  return parseReviewLogin(env.REVIEW_LOGIN);
 }
 
 const DEV_EMAIL = 'dev@localhost';
@@ -45,10 +42,6 @@ async function serveMcp(request: Request, env: Env & OptionalSecrets & { REVIEW_
         db: env.DB,
         publicUrl: env.PUBLIC_URL,
         user,
-        isAdmin: adminEmails(env).includes(user.email.toLowerCase()),
-        isReviewer: parseReviewLogin(env.REVIEW_LOGIN)?.email === user.email.toLowerCase(),
-        mailer: mailerFor(env),
-        contact: env.CONTACT_EMAIL,
         deleteAccount: async () => {
           // Sign out everywhere first, then erase the data.
           if (oauth) for (const g of (await oauth.listUserGrants(user.id)).items) await oauth.revokeGrant(g.id, user.id);

@@ -10,10 +10,6 @@ import { SERVER_INSTRUCTIONS, withRoles } from './instructions';
 import { registerAccountTools } from './tools/account';
 import { registerCookTools } from './tools/cook';
 import { registerDeleteTool } from './tools/deleteItem';
-import type { Mailer } from './auth/mailer';
-import { registerInviteTools } from './tools/invites';
-import { registerMemberInviteTools } from './tools/memberInvites';
-import { exportInvites } from './data/memberInvites';
 import { registerReviewTools } from './tools/review';
 import { registerShoppingTools } from './tools/shopping';
 import { registerCelebrationTools } from './tools/celebration';
@@ -62,14 +58,6 @@ export interface ServerDeps {
   deleteAccount: () => Promise<void>;
   /** Opens recipe web pages; the global fetch in the Worker. */
   fetch?: typeof fetch;
-  /** The owner of this server also gets the owner's invitation tools (list_invitations, add_invitation, remove_invitation). */
-  isAdmin?: boolean;
-  /** The directory reviewers' demo account, which may not send invitations (send_friend_invite). */
-  isReviewer?: boolean;
-  /** Sends the invitation emails of send_friend_invite. */
-  mailer?: Mailer;
-  /** Where people can reach the owner; named in the invitation email. */
-  contact?: string;
 }
 
 /** A fresh server per request (stateless serving); module-level caches keep the datasets warm between requests. */
@@ -101,7 +89,7 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerInjuryTools(server, { data, injuries });
   registerFoodTools(server, { off: deps.off, data });
   registerFoodLogTools(server, { off: deps.off, data, plans });
-  registerAccountTools(server, { data, extraExport: async () => ({ ...(await workouts.exportAll()), ...(await body.exportAll()), ...(await plans.exportAll()), ...(await reviewNotes.exportAll()), ...(await achievements.exportAll()), ...(await friends.exportAll()), ...(await transfers.exportAll()), ...(await crew.exportAll()), ...(await injuries.exportAll()), ...(await households.exportAll()), ...(await programs.exportAll()), ...(await challenges.exportAll()), ...(await coaching.exportAll()), emailDigests: await digests.settings(), ...(await exportInvites(deps.db, deps.user.id)) }), email: deps.user.email, deleteAccount: deps.deleteAccount });
+  registerAccountTools(server, { data, extraExport: async () => ({ ...(await workouts.exportAll()), ...(await body.exportAll()), ...(await plans.exportAll()), ...(await reviewNotes.exportAll()), ...(await achievements.exportAll()), ...(await friends.exportAll()), ...(await transfers.exportAll()), ...(await crew.exportAll()), ...(await injuries.exportAll()), ...(await households.exportAll()), ...(await programs.exportAll()), ...(await challenges.exportAll()), ...(await coaching.exportAll()), emailDigests: await digests.settings() }), email: deps.user.email, deleteAccount: deps.deleteAccount });
   await registerExerciseTools(server, { data, injuries });
   await registerWorkoutTools(server, { data, workouts, injuries, programs, coaching });
   registerProgramTools(server, { programs, workouts });
@@ -126,7 +114,5 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerTransferTools(server, transfers);
   registerCoachingTools(server, coaching, data);
   registerCrewTools(server, { data, crew });
-  registerMemberInviteTools(server, { db: deps.db, userId: deps.user.id, isAdmin: deps.isAdmin === true, isReviewer: deps.isReviewer, publicUrl: deps.publicUrl, mailer: deps.mailer, contact: deps.contact });
-  if (deps.isAdmin) registerInviteTools(server, { db: deps.db, ownEmail: deps.user.email });
   return mcp;
 }

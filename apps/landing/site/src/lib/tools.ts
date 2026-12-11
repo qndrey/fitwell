@@ -560,26 +560,6 @@ export const CATEGORIES: Category[] = [
         what: "Declines what a friend sent. Your friend is not told.",
         ask: "No thanks to that one.",
       },
-      {
-        name: "send_friend_invite",
-        kind: "saves",
-        asks: true,
-        what: "Invites someone who is not on Fitwell yet, by email. Each member has a few invitations a month.",
-        ask: "Invite my friend at sam@example.com.",
-      },
-      {
-        name: "list_friend_invites",
-        kind: "reads",
-        what: "Shows who you invited, whether they have joined, and how many invitations you have left.",
-        ask: "Who have I invited?",
-      },
-      {
-        name: "cancel_friend_invite",
-        kind: "saves",
-        asks: true,
-        what: "Takes back an invitation nobody has used.",
-        ask: "Cancel the invitation to sam@example.com.",
-      },
     ],
   },
   {
@@ -742,8 +722,4 @@ export const UNLISTED_TOOLS: string[] = [
   "plan_copy_meal",
   "plan_repeat_day",
   "plan_eat_meal",
-  // For the owner of the service only.
-  "list_invitations",
-  "add_invitation",
-  "remove_invitation",
 ];

@@ -21,8 +21,6 @@ const DESTRUCTIVE = [
   'leave_challenge', // takes the person's score out
   'cancel_challenge', // deletes the challenge and every score in it
   'log_body', // a value logged for a day replaces the one already there
-  'send_friend_invite', // emails someone, which cannot be unsent
-  'cancel_friend_invite', // takes back an invitation
   'decline_friend', // deletes a friend request
   'remove_friend', // ends a connection and everything shared through it
   'decline_received_item', // discards what a friend sent
@@ -33,7 +31,6 @@ const DESTRUCTIVE = [
   'assign_program', // a newer assigned program replaces (deletes) one still waiting
   'propose_targets', // a new proposal replaces the one still waiting
   'answer_coach_targets', // accepting replaces the person's calorie and macro goals, and either answer discards the proposal
-  'remove_invitation', // takes back an invitation
   'save_meal_plan', // saving a week again replaces its plan
   'save_recipe', // saving under an existing name replaces it
   'save_workout_template', // the same
@@ -48,21 +45,17 @@ const DESTRUCTIVE = [
 ];
 
 /** Tools that reach outside Fitwell: Open Food Facts, a web page, or an email to someone else. */
-const OPEN_WORLD = ['search_foods', 'lookup_barcode', 'import_recipe', 'send_friend_invite'];
+const OPEN_WORLD = ['search_foods', 'lookup_barcode', 'import_recipe'];
 
-async function listTools(isAdmin: boolean) {
+async function listTools() {
   const { env } = createTestEnv();
-  const client = await connectAs(env, await signedInUser(env, 'owner@example.com'), undefined, { isAdmin });
+  const client = await connectAs(env, await signedInUser(env, 'owner@example.com'));
   return (await client.listTools()).tools;
 }
 
 describe('tool annotations', () => {
-  it('covers the admin-only tool too', async () => {
-    expect((await listTools(true)).map((t) => t.name)).toContain('list_invitations');
-  });
-
-  it.each([false, true])('every tool has a title and explicit hints (admin: %s)', async (isAdmin) => {
-    for (const tool of await listTools(isAdmin)) {
+  it('every tool has a title and explicit hints', async () => {
+    for (const tool of await listTools()) {
       const a = tool.annotations ?? {};
       expect(tool.title, tool.name).toBeTruthy();
       expect(a.title, `${tool.name} annotations.title`).toBe(tool.title); // the directory reads this one
@@ -78,7 +71,7 @@ describe('tool annotations', () => {
   });
 
   it('names only real tools as destructive', async () => {
-    const names = (await listTools(true)).map((t) => t.name);
+    const names = (await listTools()).map((t) => t.name);
     for (const name of DESTRUCTIVE) expect(names).toContain(name);
   });
 });

@@ -7,7 +7,6 @@ interface __BaseEnv_Env {
 	EMAIL: SendEmail;
 	MAIL_FROM: "login@fitwell.fyi";
 	CONTACT_EMAIL: "hello@fitwell.fyi";
-	ADMIN_EMAILS: "qndrey@proton.me";
 	DEV_UNAUTHENTICATED: string;
 	PUBLIC_URL: string;
 }
@@ -22,7 +21,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "MAIL_FROM" | "CONTACT_EMAIL" | "ADMIN_EMAILS" | "DEV_UNAUTHENTICATED" | "PUBLIC_URL">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "MAIL_FROM" | "CONTACT_EMAIL" | "DEV_UNAUTHENTICATED" | "PUBLIC_URL">> {}
 }
 declare module "*.txt" {
 	const value: string;

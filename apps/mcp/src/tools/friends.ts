@@ -38,7 +38,7 @@ export function registerFriendTools(server: McpServer, friends: FriendsData, nic
       description:
         "Asks a person to connect as a friend, by their nickname or by the email they use with Fitwell (exactly one). A nickname is the easy way: people can share it without sharing an email, and it needs the person to have set their own with set_nickname. " +
         `By email, the answer is the same whether or not the address has an account (that is not revealed); by nickname, an unknown nickname is said to be unknown, and at most ${LOOKUPS_PER_HOUR} nickname lookups an hour are allowed. ` +
-        'The person sees the request the next time they ask about friends. It shares nothing. To bring someone new to Fitwell use send_friend_invite instead. ' +
+        'The person sees the request the next time they ask about friends. It shares nothing. Someone who does not use Fitwell yet can add it from fitwell.fyi and sign up with their own address. ' +
         RULES,
       inputSchema: z
         .object({

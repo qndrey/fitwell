@@ -9,7 +9,7 @@ export interface User {
   created_at: number;
   consented_at: number | null;
   last_login_at: number | null;
-  /** The member who invited this person (send_friend_invite); null for people the owner added or approved. */
+  /** Left over from the days of member invitations (no longer written or read). */
   invited_by: string | null;
 }
 
@@ -42,9 +42,9 @@ export async function signUpUser(db: D1Database, email: string, now = Date.now()
   return (await findUserByEmail(db, email))!;
 }
 
-/** Accounts made since `since` that nobody invited (open sign-ups), for the daily ceiling. */
+/** Accounts made since `since` (open sign-ups), for the daily ceiling. */
 export async function countNewAccounts(db: D1Database, since: number): Promise<number> {
-  return (await db.prepare('SELECT COUNT(*) AS n FROM users WHERE invited_by IS NULL AND created_at > ?').bind(since).first<number>('n')) ?? 0;
+  return (await db.prepare('SELECT COUNT(*) AS n FROM users WHERE created_at > ?').bind(since).first<number>('n')) ?? 0;
 }
 
 /** After a successful sign-in with the consent box ticked. Creates the profile row on first sign-in. */
@@ -58,11 +58,6 @@ export async function recordLogin(db: D1Database, userId: string, now = Date.now
 /** Erases a person and everything they stored (rows cascade from users). Sign-in attempts go too. */
 export async function deleteUser(db: D1Database, user: Pick<User, 'id' | 'email'>): Promise<void> {
   await db.batch([
-    // Invitations this person sent that nobody used go with them; friends who joined stay (their invited_by is cleared).
-    db.prepare("DELETE FROM users WHERE invited_by = ? AND status = 'invited'").bind(user.id),
-    db.prepare('DELETE FROM member_invites WHERE inviter_id = ?').bind(user.id),
-    // Off every inviter's list; their count stays.
-    db.prepare('UPDATE member_invites SET email = NULL WHERE email = ?').bind(normalizeEmail(user.email)),
     db.prepare('DELETE FROM food_entries WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM meal_plans WHERE user_id = ?').bind(user.id),
     db.prepare('DELETE FROM recipes WHERE user_id = ?').bind(user.id),

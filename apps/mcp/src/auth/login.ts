@@ -9,7 +9,6 @@
 // The pending OAuth request lives server-side behind the library's consent handle, bound to the browser
 // that started it, so only that browser can complete the sign-in.
 import { AuthorizationError, CimdFetchError, type AuthRequest, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
-import { pruneExpiredInvitations } from '../data/memberInvites';
 import { countNewAccounts, EMAIL, findUser, findUserByEmail, normalizeEmail, recordLogin, signUpUser } from '../data/users';
 import { signInMail, type Mailer } from './mailer';
 import { codePage, emailPage, messageBody, page } from './pages';
@@ -150,8 +149,6 @@ async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEm
   if (deps.turnstile && !(await verifyTurnstile(deps.turnstile, robotToken, ip))) {
     return problem('The robot check did not pass. Close this window and start signing in again from Claude.', 403);
   }
-  // A friend's invitation nobody used in 30 days is gone, so it behaves as an address that was never invited.
-  await pruneExpiredInvitations(deps.db, now);
   const user = await findUserByEmail(deps.db, email);
   const open = deps.signupsOpen !== false;
   const id = crypto.randomUUID();

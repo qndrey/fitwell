@@ -38,7 +38,7 @@ export function registerAccountTools(server: McpServer, deps: AccountDeps) {
     },
     async () => {
       await deps.deleteAccount();
-      return json({ deleted: true, message: 'Your Fitwell data is erased, including your invitation, and you are signed out. To use Fitwell again you would need a new invitation.' });
+      return json({ deleted: true, message: 'Your Fitwell data is erased, and you are signed out. To use Fitwell again you can sign up with the same address.' });
     },
   );
 }

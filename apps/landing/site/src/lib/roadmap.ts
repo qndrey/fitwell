@@ -190,7 +190,7 @@ export const ITEMS: RoadmapItem[] = [
     theme: "start",
     status: "shipped",
     title: "A guided first day",
-    summary: "From your invite to goals, a first workout and a first meal, in one chat.",
+    summary: "From signing in to goals, a first workout and a first meal, in one chat.",
     detail:
       "The first time you talk to Fitwell, Claude does what you asked and then offers to set up your profile, suggested targets and a starting template. Skip any step, and it is never offered twice.",
   },
@@ -201,17 +201,7 @@ export const ITEMS: RoadmapItem[] = [
     status: "shipped",
     title: "Open sign-up",
     summary: "No waiting list: add the connector and sign in, and your account is made.",
-    detail: "You prove the email address is yours with a code we send, and only then is an account created. Members can still invite friends.",
-  },
-  {
-    id: "friendinvite",
-    stage: "shipped",
-    theme: "start",
-    status: "shipped",
-    title: "Invite a friend",
-    summary: "People who use Fitwell regularly can invite a friend from their assistant.",
-    detail:
-      "A few invitations a month, by email address. The friend gets one email that says who invited them, with no reminders, and an unused invitation expires after 30 days.",
+    detail: "You prove the email address is yours with a code we send, and only then is an account created.",
   },
 
   // Next
@@ -370,7 +360,7 @@ export const ITEMS: RoadmapItem[] = [
     status: "shipped",
     title: "Works in ChatGPT",
     summary: "Fitwell is listed in ChatGPT and tested there.",
-    detail: "Add it from ChatGPT's directory instead of pasting the connector address. It stays invite-only.",
+    detail: "Add it from ChatGPT's directory instead of pasting the connector address. Anyone can sign up.",
   },
 
   // After

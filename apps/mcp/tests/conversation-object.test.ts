@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ConversationObject, MAX_INBOX } from '../src/coach/conversationObject';
 import { BATCH_MS, HISTORY_IDLE_MS, type Inbound } from '../src/coach/conversation';
 import { registerConnector, senderFor } from '../src/channels/registry';
+import { AI_OFF_REPLY } from '../src/coach/ai';
 import { createTestEnv } from './support/env';
 import { signedInUser } from './support/mcp';
 
@@ -46,8 +47,24 @@ describe('the conversation object', () => {
     expect(s.data.get('userId')).toBe('u1');
   });
 
-  it('answers a turn that cannot start (no API key) without throwing, and empties the inbox', async () => {
+  it('with the AI off (the default) answers with the fixed reply and never tries to start a turn', async () => {
     const { env } = createTestEnv();
+    const user = await signedInUser(env, 'a@example.com');
+    const sent: string[] = [];
+    registerConnector('telegram', () => ({ send: async (_to, reply) => void sent.push(reply.type === 'text' ? reply.text : reply.text) }));
+    const { s, obj } = make(env);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await obj.enqueue(user.id, message('hello'));
+    await obj.alarm();
+    expect(s.data.get('inbox')).toBeUndefined();
+    expect(sent).toEqual([AI_OFF_REPLY]);
+    // No turn was started, so there was no turn to fail for want of a key.
+    expect(log.mock.calls.some((c) => String(c[1]) === 'turn_failed')).toBe(false);
+    log.mockRestore();
+  });
+
+  it('with the AI on but no API key, answers a turn that cannot start without throwing, and empties the inbox', async () => {
+    const { env } = createTestEnv({ COACH_AI: 'on' } as unknown as Partial<Env>);
     const user = await signedInUser(env, 'a@example.com');
     const { s, obj } = make(env);
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});

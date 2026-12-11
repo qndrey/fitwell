@@ -7,6 +7,7 @@
 // A person is never handled twice at once: process() does not start while another one runs, and what arrives meanwhile waits in storage.
 import { runTurn, declinePending, type PendingConfirm, type TurnDeps, type TurnInput, type TurnResult } from './loop';
 import { addUsage, costOrWorstCase, noUsage } from './pricing';
+import { chooseTier, nextRouteState, type RouteState, type Tier } from './router';
 import type { Block, ModelErrorKind, Msg, Usage } from './types';
 import { MediaError, type Channel, type ChannelSender, type CoachReply, type MediaRef, type Recipient } from '../channels/types';
 
@@ -22,6 +23,8 @@ export const STORED_RESULT_CHARS = 6_000;
 export const TYPING_EVERY_MS = 4_000;
 /** Photos and voice notes read in one turn: a burst of them is one answer, and each costs to fetch, transcribe or read. */
 export const MAX_MEDIA_PER_TURN = 6;
+/** The fast model is sent only this many of the stored messages (the smart one all of them): a shorter prompt on the turns that are most of the traffic. */
+export const FAST_HISTORY = 15;
 
 /** What a message holds when it arrives: words, and photos or voice notes still at the app (MediaRef). */
 export type InboundBlock = Block | MediaRef;
@@ -32,6 +35,8 @@ export interface ConversationState {
   history: Msg[];
   pending: PendingConfirm | null;
   updatedAt: number;
+  /** What routing remembers between turns (router.ts); absent in a conversation that predates it. */
+  route?: RouteState;
 }
 
 export const emptyState = (): ConversationState => ({ history: [], pending: null, updatedAt: 0 });
@@ -57,10 +62,13 @@ export interface TurnRuntime {
 
 export interface ConversationParts {
   store: ConversationStore;
-  startTurn(channel: Channel): Promise<TurnRuntime>;
+  /** `tier`: which model and tool set the turn runs on (T10). */
+  startTurn(channel: Channel, tier: Tier): Promise<TurnRuntime>;
+  /** False when only one model is set up: everything then runs on the smart tier. */
+  routing?: boolean;
   sender(channel: Channel): ChannelSender | undefined;
   /** `messages`: how many of the person's messages this answered (a burst answered as one turn still counts each). */
-  recordUsage(day: string, usage: Usage, costMicros: number | null, messages: number): Promise<void>;
+  recordUsage(day: string, usage: Usage, costMicros: number | null, messages: number, model: string): Promise<void>;
   /** The reply to give instead of a turn when the person has used their allowance for the day, else null. Checked before anything is sent to the model. */
   limitReply?(): Promise<string | null>;
   now?(): number;
@@ -87,13 +95,18 @@ function lighten(m: Msg): Msg {
   };
 }
 
-/** The history as it is kept: light, at most MAX_HISTORY messages, and starting on a message from the person (never on a tool result without its call). */
-export function compact(history: Msg[]): Msg[] {
-  let out = history.map(lighten);
-  if (out.length > MAX_HISTORY) out = out.slice(out.length - MAX_HISTORY);
+/**
+ * The last `max` messages, starting on a message from the person (never on a tool result whose call was cut off), so it is always a conversation
+ * a model can read.
+ */
+export function trimTo(history: Msg[], max: number): Msg[] {
+  let out = history.length > max ? history.slice(history.length - max) : history;
   while (out.length && !(out[0]!.role === 'user' && !out[0]!.content.some((b) => b.type === 'tool_result'))) out = out.slice(1);
   return out;
 }
+
+/** The history as it is kept: light, and at most MAX_HISTORY messages. */
+export const compact = (history: Msg[]): Msg[] => trimTo(history.map(lighten), MAX_HISTORY);
 
 /** `count`: how many messages of the person it holds. */
 type Group = { kind: 'message'; blocks: InboundBlock[]; to: Recipient; count: number } | { kind: 'answer'; yes: boolean; id?: string; to: Recipient; count: number };
@@ -182,11 +195,20 @@ export class Conversation {
     }
 
     let runtime: TurnRuntime | undefined;
-    // What the model was paid for during this turn, kept even if the turn then fails: a failure must not be a free retry.
-    let spent = noUsage();
-    let spentModel = '';
+    // What the models were paid for during this turn, by model, kept even if the turn then fails: a failure must not be a free retry.
+    const spentBy = new Map<string, Usage>();
+    const onUsage = (u: Usage, m: string) => void spentBy.set(m, addUsage(spentBy.get(m) ?? noUsage(), u));
+    const recordSpent = async (day: string) => {
+      const entries = [...spentBy];
+      spentBy.clear();
+      // The message(s) are counted once, on the model that answered (the last one).
+      for (const [i, [model, usage]] of entries.entries()) await this.parts.recordUsage(day, usage, costOrWorstCase(model, usage), i === entries.length - 1 ? g.count : 0, model);
+    };
+    let tier: Tier = 'smart';
     const typing = this.startTyping(g.to);
     try {
+      let hasImage = false;
+      let text = '';
       if (g.kind === 'message') {
         // Photos are fetched and voice notes transcribed now, with "typing…" showing; a file that cannot be used is said so, and the rest goes on.
         const got = await this.resolve(g);
@@ -195,29 +217,61 @@ export class Conversation {
           return;
         }
         input = { type: 'message', content: got.blocks };
+        hasImage = got.blocks.some((b) => b.type === 'image');
+        text = got.blocks.map((b) => (b.type === 'text' ? b.text : '')).join(' ').trim();
       }
-      runtime = await this.parts.startTurn(g.to.channel);
-      const result: TurnResult = await runTurn({ ...runtime.deps, onUsage: (u, m) => ((spent = addUsage(spent, u)), (spentModel = m)) }, history, input!);
-      await store.save({ history: compact(result.history), pending: result.type === 'confirm' ? result.pending : null, updatedAt: this.now() });
-      spent = noUsage(); // recorded here, once
-      await this.parts.recordUsage(runtime.day, result.usage, costOrWorstCase(result.model, result.usage), g.count);
-      this.parts.log?.('turn', { channel: g.to.channel, rounds: result.rounds, model: result.model, input: result.usage.inputTokens, cached: result.usage.cachedInputTokens, output: result.usage.outputTokens });
+      // Which model answers (T10). Decided on the words as the model will read them (a voice note by its transcript).
+      const route = this.parts.routing === false ? { tier: 'smart' as const, reason: 'one model' } : chooseTier({ text, hasImage, isAnswer: g.kind === 'answer', state: state.route ?? {} });
+      tier = route.tier;
+      this.parts.log?.('route', { channel: g.to.channel, tier, reason: route.reason });
+
+      const start = async (t: Tier) => {
+        runtime = await this.parts.startTurn(g.to.channel, t);
+        return runtime;
+      };
+      let rt = await start(tier);
+      // The fast model is sent the tail of the history; what the turn adds is put back on the whole of it.
+      let sent = tier === 'fast' ? trimTo(history, FAST_HISTORY) : history;
+      if (!sent.length) sent = history;
+      let result: TurnResult = await runTurn({ ...rt.deps, onUsage, escalateOnRefusal: tier === 'fast' }, sent, input!);
+      let full = [...history, ...result.history.slice(sent.length)];
+      let handedOver = false;
+      if (result.type === 'handover') {
+        // The fast model passed it on (or refused): the smart one carries on from here, with every tool, and nothing the fast one did is done again.
+        handedOver = true;
+        this.parts.log?.('handover', { channel: g.to.channel, reason: result.reason });
+        await rt.close().catch(() => {});
+        tier = 'smart';
+        rt = await start('smart');
+        result = await runTurn({ ...rt.deps, onUsage }, full, { type: 'continue' });
+        full = result.history;
+      }
+      if (result.type === 'handover') throw new Error('The smart tier cannot hand over.');
+      const added = full.slice(history.length);
+      await store.save({ history: compact(full), pending: result.type === 'confirm' ? result.pending : null, updatedAt: this.now(), route: nextRouteState(tier, added, hasImage, handedOver) });
+      await recordSpent(rt.day);
+      this.parts.log?.('turn', { channel: g.to.channel, tier, rounds: result.rounds, model: result.model, input: result.usage.inputTokens, cached: result.usage.cachedInputTokens, output: result.usage.outputTokens });
       await this.reply(g.to, result.type === 'confirm' ? { type: 'confirm', text: result.text, action: result.action, id: result.pending.toolUseId } : { type: 'text', text: result.text, ...(result.views?.length ? { views: result.views } : {}) });
     } catch (e) {
-      const kind = runtime ? runtime.classifyError(e) : 'other';
-      this.parts.log?.('turn_failed', { channel: g.to.channel, kind, error: e instanceof Error ? e.message : 'unknown' });
-      if (runtime && (spent.inputTokens || spent.outputTokens || spent.cacheWriteTokens)) await this.parts.recordUsage(runtime.day, spent, costOrWorstCase(spentModel || runtime.deps.model, spent), g.count).catch(() => {});
+      const live = runtime as TurnRuntime | undefined; // set inside start(), which the compiler cannot follow
+      const kind = live ? live.classifyError(e) : 'other';
+      this.parts.log?.('turn_failed', { channel: g.to.channel, tier, kind, error: e instanceof Error ? e.message : 'unknown' });
+      if (live) await recordSpent(live.day).catch(() => {});
+      // A fast turn that failed makes the next turn a smart one.
+      const route: RouteState | undefined = tier === 'fast' ? { ...(state.route ?? {}), failedFast: true, lastTier: 'fast' } : state.route;
       let text = ERROR_TEXT[kind];
       if (g.kind === 'answer') {
         // The change may already have been made before the model failed: it must not wait for a second yes (that would make it twice).
-        await store.save({ history: compact(history.slice(0, -1)), pending: null, updatedAt: this.now() });
+        await store.save({ history: compact(history.slice(0, -1)), pending: null, updatedAt: this.now(), ...(route ? { route } : {}) });
         text += ' If you were confirming a change, check whether it went through before asking again.';
+      } else if (tier === 'fast') {
+        await store.save({ ...state, route }).catch(() => {});
       }
       // What the person wrote is not kept when the turn failed: they are told, and can write it again.
       await this.reply(g.to, { type: 'text', text });
     } finally {
       typing.stop();
-      await runtime?.close().catch(() => {});
+      await (runtime as TurnRuntime | undefined)?.close().catch(() => {});
     }
   }
 

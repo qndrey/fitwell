@@ -4,7 +4,7 @@ import { TelegramApi, TelegramError } from '../src/channels/telegram/api';
 import { telegramSender } from '../src/channels/telegram';
 import { escapeHtml, MAX_TEXT, renderReply, splitHtml, toHtml } from '../src/channels/telegram/render';
 import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, VOICE_TOO_LONG } from '../src/channels/telegram/media';
-import { handleTelegram, HELP, NOT_A_MEMBER, TEXT_ONLY, TODAY, type TelegramDeps } from '../src/channels/telegram/webhook';
+import { handleTelegram, HELP, NOT_A_MEMBER, TEXT_ONLY, type TelegramDeps } from '../src/channels/telegram/webhook';
 import type { Inbound } from '../src/coach/conversation';
 import type { Mail } from '../src/auth/mailer';
 import { consumeLinkToken, createLinkToken, findIdentity, identitiesOf, linkIdentity } from '../src/data/channels';
@@ -191,13 +191,12 @@ describe('the webhook', () => {
     expect(h.tg.calls).toEqual([]);
   });
 
-  it('answers /help and /start itself, and turns /today into a question for the coach', async () => {
+  it('answers /help and /start itself, without the coach', async () => {
     const h = await harness();
     await h.post(h.msg('/help'));
     await h.post(h.msg('/start'));
-    await h.post(h.msg('/today@fitwell_bot'));
     expect(h.tg.calls.map((c) => c.body.text)).toEqual([HELP, HELP]);
-    expect(h.queued.map((q) => (q.item as { blocks: { text: string }[] }).blocks[0]!.text)).toEqual([TODAY]);
+    expect(h.queued).toEqual([]);
   });
 
   it('says what it cannot read when sent something else', async () => {

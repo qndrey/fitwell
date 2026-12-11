@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { senderFor } from '../channels/registry';
 import { recordUsage } from '../data/channels';
 import { BATCH_MS, Conversation, emptyState, HISTORY_IDLE_MS, type ConversationState, type ConversationStore, type Inbound } from './conversation';
-import { limitReply, startTurn, type CoachEnv } from './runtime';
+import { limitReply, routingOn, startTurn, type CoachEnv } from './runtime';
 
 /** Messages waiting for the next turn, at most: a flood is dropped rather than kept (a value in storage is limited to 2 MB, and nobody needs 50 messages answered at once). */
 export const MAX_INBOX = 50;
@@ -43,10 +43,11 @@ export class ConversationObject extends DurableObject<CoachEnv> {
   private conversation(userId: string): Conversation {
     return new Conversation({
       store: this.store,
-      startTurn: (channel) => startTurn(this.env, userId, channel),
+      startTurn: (channel, tier) => startTurn(this.env, userId, channel, tier),
+      routing: routingOn(this.env),
       sender: (channel) => senderFor(this.env, channel),
       limitReply: () => limitReply(this.env, userId),
-      recordUsage: (day, usage, cost, messages) => recordUsage(this.env.DB, userId, day, usage, cost, messages),
+      recordUsage: (day, usage, cost, messages, model) => recordUsage(this.env.DB, userId, day, usage, cost, messages, model),
       log: (event, detail) => console.log('coach', event, JSON.stringify(detail)),
     });
   }

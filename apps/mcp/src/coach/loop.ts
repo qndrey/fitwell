@@ -47,7 +47,11 @@ export interface PendingConfirm {
   results: Extract<Block, { type: 'tool_result' }>[];
 }
 
-export type TurnInput = { type: 'message'; content: Block[] } | { type: 'answer'; pending: PendingConfirm; yes: boolean };
+export type TurnInput =
+  | { type: 'message'; content: Block[] }
+  | { type: 'answer'; pending: PendingConfirm; yes: boolean }
+  /** Carry on from where a handed-over turn stopped: nothing new is added, the history already ends with the person's message and what was done for it. */
+  | { type: 'continue' };
 
 export interface TurnDeps {
   provider: ModelProvider;
@@ -58,10 +62,14 @@ export interface TurnDeps {
   maxRounds?: number;
   /** Told after every model call, so what was spent is known even when the turn later fails. */
   onUsage?(usage: Usage, model: string): void;
+  /** The fast tier: when the model refuses, the turn is handed over to the smart one instead of ending in an apology (Haiku has no server-side fallback). */
+  escalateOnRefusal?: boolean;
 }
 
 export type TurnResult = { history: Msg[]; usage: Usage; model: string; rounds: number } & (
   | { type: 'reply'; text: string; views?: ViewRequest[] }
+  /** The turn is to be carried on by the smart model: `history` is what it continues from (it ends with a message of the person's, or results the fast model had already got). */
+  | { type: 'handover'; reason: 'hand_over' | 'refusal' }
   | { type: 'confirm'; text: string; action: string; pending: PendingConfirm }
 );
 
@@ -107,6 +115,8 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
 
   if (input.type === 'message') {
     messages.push({ role: 'user', content: input.content });
+  } else if (input.type === 'continue') {
+    if (messages[messages.length - 1]?.role !== 'user') throw new Error('Nothing to carry on from.');
   } else {
     // The answer to a pending change: the assistant message before it ends in tool_use blocks, all answered together.
     const last = messages[messages.length - 1];
@@ -134,6 +144,11 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
     usage = addUsage(usage, res.usage);
     deps.onUsage?.(res.usage, res.model);
     model = res.model;
+
+    if (res.stop === 'refusal' && deps.escalateOnRefusal) return { type: 'handover', reason: 'refusal', history: messages, usage, model, rounds: round };
+
+    // The fast model passes the message on: nothing it asked for in this message is run (a change made here and again by the smart model would be made twice).
+    if (res.stop === 'tool_use' && res.content.some((b) => b.type === 'tool_use' && b.name === 'hand_over')) return { type: 'handover', reason: 'hand_over', history: messages, usage, model, rounds: round };
 
     if (res.stop === 'refusal') {
       const text = "I can't help with that one. If it was about your training or food, try putting it another way.";

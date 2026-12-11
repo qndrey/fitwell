@@ -22,6 +22,17 @@ export const CROSSES_USERS = /^(accept_|decline_|assign_|invite_|offer_|send_|re
  */
 export const FIXED_HOST_READS = new Set(['search_foods', 'lookup_barcode']);
 
+/**
+ * What the fast model may use (T10): about 25 tools for everyday logging and questions, instead of all 100 or so. Fewer tools is also a smaller
+ * prompt on every turn, which is most of the cost (see the plan). Anything outside it goes to the smart model, by the routing rules or by hand_over.
+ */
+export const FAST_TOOLS: ReadonlySet<string> = new Set([
+  'get_profile', 'update_profile', 'set_goals', 'suggest_targets',
+  'search_foods', 'log_food', 'get_food_log', 'edit_food_entry', 'delete_item', 'lookup_barcode', 'save_custom_food', 'get_recipes', 'log_planned_meal', 'get_meal_plan',
+  'log_body', 'log_cardio', 'log_past_workout', 'log_session', 'get_workout_history', 'list_workout_templates',
+  'get_progress', 'get_streaks', 'set_streak_freeze', 'show_today',
+]);
+
 /** A tool result is cut here: a view's JSON can be large, and everything the coach reads is paid for again on every later round. */
 export const MAX_RESULT_CHARS = 40_000;
 
@@ -29,7 +40,8 @@ export interface Toolbox {
   tools: CoachTool[];
   /** The views the coach asked to offer since the last call (open_view), each once; the reply carries them as buttons. */
   takeViews(): ViewRequest[];
-  run(name: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }>;
+  /** `data` is the tool's structured result, for code that reads it instead of a model (the plain commands). */
+  run(name: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean; data?: Record<string, unknown> }>;
   close(): Promise<void>;
 }
 
@@ -62,15 +74,37 @@ const OPEN_VIEW: CoachTool = {
   needsConfirmation: false,
 };
 
-/** `views`: the app can open a view (Telegram's Mini App), so the coach is given open_view. */
-export async function toolboxFor(deps: ServerDeps, options: { views?: boolean } = {}): Promise<Toolbox> {
+const HAND_OVER: CoachTool = {
+  name: 'hand_over',
+  description:
+    'Use this when the message needs something your tools cannot do (planning a workout or a week of meals, a program, an injury, friends or coaching, anything you have no tool for), or when you are not sure you can answer it well. ' +
+    'It passes the whole message on to the senior coach, who has more tools and carries on from here. Say nothing else when you use it.',
+  inputSchema: { type: 'object', properties: { reason: { type: 'string', maxLength: 200, description: 'In a few words: what is needed' } }, additionalProperties: false },
+  destructive: false,
+  openWorld: false,
+  crossesUsers: false,
+  needsConfirmation: false,
+};
+
+export interface ToolboxOptions {
+  /** The app can open a view (Telegram's Mini App), so the coach is given open_view. */
+  views?: boolean;
+  /** Only these tools (the fast tier, FAST_TOOLS). */
+  only?: ReadonlySet<string>;
+  /** Give the coach hand_over: it is on the fast tier, and passes a turn on to the smart one. */
+  handOver?: boolean;
+  /** Also the tools that only a view's own buttons call (today_add_water and the like): for plain commands run by code, never for a model. */
+  appTools?: boolean;
+}
+
+export async function toolboxFor(deps: ServerDeps, options: ToolboxOptions = {}): Promise<Toolbox> {
   const handler = createMcpHandler(() => createServer(deps));
   const client = new Client({ name: 'fitwell-coach', version: '1.0.0' });
   await client.connect(new StreamableHTTPClientTransport(new URL('http://coach.internal/mcp'), { fetch: (input, init) => handler.fetch(new Request(input, init)) }));
   const listed = (await client.listTools()).tools as ListedTool[];
   // Sorted by name: the model's cached prefix starts with this list, so it must come out identical every time.
   const tools: CoachTool[] = listed
-    .filter((t) => !CHAT_EXCLUDED.has(t.name) && !appOnly(t))
+    .filter((t) => !CHAT_EXCLUDED.has(t.name) && (options.appTools || !appOnly(t)) && (!options.only || options.only.has(t.name)))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .map((t) => {
       const destructive = t.annotations?.destructiveHint === true;
@@ -79,6 +113,7 @@ export async function toolboxFor(deps: ServerDeps, options: { views?: boolean } 
       return { name: t.name, description: t.description ?? '', inputSchema: t.inputSchema as Record<string, unknown>, destructive, openWorld, crossesUsers, needsConfirmation: destructive || openWorld || crossesUsers };
     });
   if (options.views) tools.push(OPEN_VIEW);
+  if (options.handOver) tools.push(HAND_OVER);
   tools.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const allowed = new Set(tools.map((t) => t.name));
   let views: ViewRequest[] = [];
@@ -99,11 +134,13 @@ export async function toolboxFor(deps: ServerDeps, options: { views?: boolean } 
         if (!views.some((v) => v.view === view && v.query === (view === 'lift' ? query : undefined))) views.push({ view, ...(view === 'lift' ? { query } : {}) });
         return { text: `The button for ${MINI_APP_VIEWS[view].label} will be shown under your reply. Say it is there; do not describe what is in it.`, isError: false };
       }
+      // The loop stops at hand_over before running anything; this is only for a call that gets here some other way.
+      if (name === 'hand_over' && options.handOver) return { text: 'Handed over to the senior coach.', isError: false };
       if (!allowed.has(name)) return { text: `There is no tool called ${name}.`, isError: true };
       const res = await client.callTool({ name, arguments: args });
       let text = ((res.content ?? []) as { type: string; text?: string }[]).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n');
       if (text.length > MAX_RESULT_CHARS) text = `${text.slice(0, MAX_RESULT_CHARS)}\n[Cut: the result was longer than the coach can read. Ask for a narrower range.]`;
-      return { text, isError: res.isError === true };
+      return { text, isError: res.isError === true, ...(res.structuredContent ? { data: res.structuredContent as Record<string, unknown> } : {}) };
     },
     async close() {
       await client.close();

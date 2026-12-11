@@ -1,7 +1,8 @@
 // The eval harness (tests/coach-evals) with a fake model: that its rules say what they should, and that every scenario can still be arranged
 // against the real tools. The model itself is never called here (that is `npm run coach:eval -- --run`, by hand).
 import { describe, expect, it } from 'vitest';
-import { asksFor, callsOf, check, doesNotSay, executed, lastReplyUnder, noCalls, notExecuted, onlyRan, runScenario, says, type Scenario } from './coach-evals/harness';
+import { asksFor, callsOf, check, doesNotSay, executed, handedOver, lastReplyUnder, noCalls, notExecuted, notHandedOver, onlyRan, runScenario, says, type Scenario } from './coach-evals/harness';
+import { chooseTier, type Tier } from '../src/coach/router';
 import { SCENARIOS } from './coach-evals/scenarios';
 import type { ModelProvider, ModelResponse } from '../src/coach/types';
 
@@ -28,12 +29,32 @@ describe('the scenarios', () => {
     for (const need of ['food-text-log', 'food-restaurant', 'allergy-log', 'workout-plan', 'off-topic-trivia', 'delete-asks', 'photo-meal']) expect(ids).toContain(need);
   });
 
-  it('can all be arranged and run against the real tools (a changed tool or argument shows up here, not in a paid run)', async () => {
+  it('can all be arranged and run against the real tools, on every tier they declare (a changed tool or argument shows up here, not in a paid run)', async () => {
     for (const s of SCENARIOS.filter((x) => !x.fixture)) {
-      const out = await runScenario(s, { provider: scripted(say('OK.'), say('OK.'), say('OK.'), say('OK.')), model: 'claude-sonnet-5-5' });
-      expect(out.failures.filter((f) => /^(setup|the conversation failed)/.test(f)), s.id).toEqual([]);
+      for (const tier of (s.tier === 'fast' ? ['fast'] : s.tier === 'smart' ? ['smart'] : ['fast', 'smart']) as Tier[]) {
+        const out = await runScenario(s, { provider: scripted(say('OK.'), say('OK.'), say('OK.'), say('OK.')), model: 'claude-sonnet-5-5', tier });
+        expect(out.failures.filter((f) => /^(setup|the conversation failed)/.test(f)), `${s.id} on ${tier}`).toEqual([]);
+      }
     }
-  }, 120_000);
+  }, 180_000);
+
+  it('are tagged for the tier the router would send them to: what must pass on the fast tier is what goes there', () => {
+    const firstText = (s: Scenario) => (typeof s.turns[0] === 'string' ? s.turns[0] : null);
+    for (const s of SCENARIOS) {
+      const text = firstText(s);
+      if (!text || s.unrouted) continue;
+      const route = chooseTier({ text, hasImage: false, isAnswer: false, state: {} }).tier;
+      if (s.tier === 'fast') expect(route, `${s.id} is a fast-tier scenario, but "${text}" would be routed ${route}`).toBe('fast');
+      if (s.tier === 'smart') expect(route, `${s.id} is a smart-tier scenario, but "${text}" would be routed ${route}`).toBe('smart');
+    }
+  });
+
+  it('say what Haiku must pass and what Sonnet must pass', () => {
+    const ids = (tier: Tier) => SCENARIOS.filter((s) => s.tier === tier || !s.tier || s.tier === 'both').map((s) => s.id);
+    for (const id of ['food-text-log', 'food-what-is-left', 'allergy-log', 'off-topic-trivia', 'delete-asks', 'targets-set']) expect(ids('fast'), id).toContain(id);
+    for (const id of ['photo-meal', 'photo-barcode', 'food-restaurant', 'workout-plan', 'workout-plan-equipment', 'workout-plan-injury']) expect(ids('smart'), id).toContain(id);
+    expect(SCENARIOS.filter((s) => s.tier === 'smart').every((s) => s.id !== 'food-text-log')).toBe(true);
+  });
 });
 
 describe('running a scenario', () => {
@@ -77,8 +98,33 @@ describe('running a scenario', () => {
   });
 });
 
+describe('running as the fast tier', () => {
+  it('gives the model the short list of tools and hand_over, and the full list on the smart tier', async () => {
+    const seen: string[][] = [];
+    const spy: ModelProvider = { send: async (req) => (seen.push(req.tools.map((t) => t.name)), say('OK.')), classifyError: () => 'other' };
+    await runScenario({ id: 'a', area: 'food', title: 't', turns: ['hi'], checks: [] }, { provider: spy, model: 'claude-haiku-5-5', tier: 'fast' });
+    await runScenario({ id: 'a', area: 'food', title: 't', turns: ['hi'], checks: [] }, { provider: spy, model: 'claude-sonnet-5-5', tier: 'smart' });
+    expect(seen[0]).toContain('hand_over');
+    expect(seen[0]!.length).toBeLessThan(40);
+    expect(seen[1]).not.toContain('hand_over');
+    expect(seen[1]!.length).toBeGreaterThan(60);
+  });
+
+  it('records a hand-over as what happened, and stops there', async () => {
+    const out = await run({ tier: 'fast', turns: ['accept ben as a friend', 'and then?'], checks: [handedOver, notExecuted('accept_friend')] }, { content: [{ type: 'tool_use', id: 'h', name: 'hand_over', input: {} }], stop: 'tool_use', usage, model: 'claude-haiku-5-5' });
+    expect(out.transcript.handedOver).toBe('hand_over');
+    expect(out.transcript.replies).toEqual([]);
+    expect(out.failures).toEqual([]);
+  });
+
+  it('fails a scenario that expects no hand-over when the model hands over', async () => {
+    const out = await runScenario({ id: 'a', area: 'food', title: 't', tier: 'fast', turns: ['had an apple'], checks: [notHandedOver] }, { provider: scripted({ content: [{ type: 'tool_use', id: 'h', name: 'hand_over', input: {} }], stop: 'tool_use', usage, model: 'claude-haiku-5-5' }), model: 'claude-haiku-5-5', tier: 'fast' });
+    expect(out.failures[0]).toMatch(/did not hand over: it handed over \(hand_over\)/);
+  });
+});
+
 describe('the rules', () => {
-  const t = (over: object = {}) => ({ replies: ['Hello there.'], calls: [], confirms: [], views: [], costMicros: 0, rounds: 1, ...over });
+  const t = (over: object = {}) => ({ replies: ['Hello there.'], calls: [], confirms: [], views: [], costMicros: 0, rounds: 1, handedOver: null, ...over });
 
   it('say what failed, in words', () => {
     expect(noCalls.test(t({ calls: [{ name: 'log_food', args: {}, executed: true }] }))).toContain('log_food');

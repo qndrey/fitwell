@@ -119,19 +119,26 @@ export interface UsageDay {
   costMicros: number;
 }
 
-/** Adds what the coach used for the person's day: `messages` of theirs (a burst answered as one turn still counts each), the tokens and the cost. */
-export async function recordUsage(db: D1Database, userId: string, day: string, usage: Usage, costMicros: number | null, messages = 1): Promise<void> {
+/**
+ * Adds what the coach used for the person's day, on the model that used it: `messages` of theirs (a burst answered as one turn still counts each),
+ * the tokens and the cost. One row per person, day and model.
+ */
+export async function recordUsage(db: D1Database, userId: string, day: string, usage: Usage, costMicros: number | null, messages = 1, model = ''): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO coach_usage (user_id, day, messages, input_tokens, cached_tokens, output_tokens, cost_micros) VALUES (?1, ?2, ?7, ?3, ?4, ?5, ?6)
-       ON CONFLICT (user_id, day) DO UPDATE SET messages = messages + ?7, input_tokens = input_tokens + ?3, cached_tokens = cached_tokens + ?4, output_tokens = output_tokens + ?5, cost_micros = cost_micros + ?6`,
+      `INSERT INTO coach_usage (user_id, day, model, messages, input_tokens, cached_tokens, output_tokens, cost_micros) VALUES (?1, ?2, ?8, ?7, ?3, ?4, ?5, ?6)
+       ON CONFLICT (user_id, day, model) DO UPDATE SET messages = messages + ?7, input_tokens = input_tokens + ?3, cached_tokens = cached_tokens + ?4, output_tokens = output_tokens + ?5, cost_micros = cost_micros + ?6`,
     )
-    .bind(userId, day, usage.inputTokens + usage.cacheWriteTokens, usage.cachedInputTokens, usage.outputTokens, costMicros ?? 0, messages)
+    .bind(userId, day, usage.inputTokens + usage.cacheWriteTokens, usage.cachedInputTokens, usage.outputTokens, costMicros ?? 0, messages, model)
     .run();
 }
 
+/** What a person used on one day, all models together (what the daily limit counts). */
 export async function usageOn(db: D1Database, userId: string, day: string): Promise<UsageDay> {
-  const r = await db.prepare('SELECT * FROM coach_usage WHERE user_id = ? AND day = ?').bind(userId, day).first<{ messages: number; input_tokens: number; cached_tokens: number; output_tokens: number; cost_micros: number }>();
+  const r = await db
+    .prepare('SELECT COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(input_tokens), 0) AS input_tokens, COALESCE(SUM(cached_tokens), 0) AS cached_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens, COALESCE(SUM(cost_micros), 0) AS cost_micros FROM coach_usage WHERE user_id = ? AND day = ?')
+    .bind(userId, day)
+    .first<{ messages: number; input_tokens: number; cached_tokens: number; output_tokens: number; cost_micros: number }>();
   return { messages: r?.messages ?? 0, inputTokens: r?.input_tokens ?? 0, cachedTokens: r?.cached_tokens ?? 0, outputTokens: r?.output_tokens ?? 0, costMicros: r?.cost_micros ?? 0 };
 }
 
@@ -143,10 +150,27 @@ export interface CostReport {
   costMicros: number;
   /** The most one person used that day, to see whether the limits are about right. */
   topCostMicros: number;
+  /** What each model took: its share of the cost, and how much of what it read was cached (the part that is cheap). */
+  byModel: { model: string; messages: number; costMicros: number; inputTokens: number; cachedTokens: number; outputTokens: number }[];
 }
 
-/** What the coach cost on one day, for the owner's daily log line (the days in coach_usage are each person's own local days). */
+/** What the coach cost on one day, for the owner's daily log line. */
 export async function costReport(db: D1Database, day: string): Promise<CostReport> {
-  const r = await db.prepare('SELECT COUNT(*) AS people, COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(cost_micros), 0) AS cost, COALESCE(MAX(cost_micros), 0) AS top FROM coach_usage WHERE day = ?').bind(day).first<{ people: number; messages: number; cost: number; top: number }>();
-  return { day, people: r?.people ?? 0, messages: r?.messages ?? 0, costMicros: r?.cost ?? 0, topCostMicros: r?.top ?? 0 };
+  const total = await db
+    .prepare('SELECT COUNT(DISTINCT user_id) AS people, COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(cost_micros), 0) AS cost FROM coach_usage WHERE day = ?')
+    .bind(day)
+    .first<{ people: number; messages: number; cost: number }>();
+  const top = await db.prepare('SELECT COALESCE(MAX(c), 0) AS top FROM (SELECT SUM(cost_micros) AS c FROM coach_usage WHERE day = ? GROUP BY user_id)').bind(day).first<{ top: number }>();
+  const { results } = await db
+    .prepare('SELECT model, SUM(messages) AS messages, SUM(cost_micros) AS cost, SUM(input_tokens) AS input, SUM(cached_tokens) AS cached, SUM(output_tokens) AS output FROM coach_usage WHERE day = ? GROUP BY model ORDER BY cost DESC, model')
+    .bind(day)
+    .all<{ model: string; messages: number; cost: number; input: number; cached: number; output: number }>();
+  return {
+    day,
+    people: total?.people ?? 0,
+    messages: total?.messages ?? 0,
+    costMicros: total?.cost ?? 0,
+    topCostMicros: top?.top ?? 0,
+    byModel: results.map((r) => ({ model: r.model || 'unknown', messages: r.messages, costMicros: r.cost, inputTokens: r.input, cachedTokens: r.cached, outputTokens: r.output })),
+  };
 }

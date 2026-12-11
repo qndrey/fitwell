@@ -13,6 +13,8 @@ import type { MediaRef } from '../types';
 import { findUser } from '../../data/users';
 import { ASK_EMAIL, beginLinking, cancelLinking, CANCELLED, handleLinkingText, maskEmail } from '../linking';
 import type { TelegramApi } from './api';
+import { parsePlain, type PlainCommand, type PlainReply } from '../plain';
+import { renderReply } from './render';
 import { MAX_PHOTO_BYTES, MAX_VOICE_SECONDS, PHOTO_TOO_BIG, VOICE_TOO_LONG } from './media';
 
 interface TgUser {
@@ -42,6 +44,8 @@ export interface TelegramDeps {
   secret: string;
   api: TelegramApi;
   mailer: Mailer;
+  /** Answers the messages that are plain commands, by code (T10, src/channels/plain.ts): free, and no model. Without it they go to the coach. */
+  plain?(userId: string, command: PlainCommand): Promise<PlainReply>;
   /** The server's public address, for the privacy notice link (/privacy). */
   publicUrl: string;
   enqueue(userId: string, item: Inbound): Promise<void>;
@@ -51,11 +55,10 @@ export interface TelegramDeps {
   now?: () => number;
 }
 
-export const HELP = "I am the Fitwell coach, an AI. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today's plan, /stop to pause reminders, /unlink to disconnect this chat, /privacy for how your data is used.";
+export const HELP = "I am the Fitwell coach, an AI. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today so far, /week and /streak for how you are doing, /dashboard for the charts, /water 250 to add water, /stop to pause reminders, /unlink to disconnect this chat, /privacy for how your data is used.";
 export const privacyText = (publicUrl: string) => `Fitwell's privacy notice, with what is sent where when you talk to the coach: ${publicUrl}/privacy`;
 export const NOT_A_MEMBER = 'Hi, I am the Fitwell coach. I only talk to people with a Fitwell account. If you have one, send /start to connect this chat (or ask Claude for a link). If not, you can ask for an invitation at https://fitwell.fyi.';
 export const TEXT_ONLY = 'I can read text, photos and voice notes. That kind of message I cannot read yet.';
-export const TODAY = 'What is on my plan for today?';
 export const JUST_CONNECTED = 'I just connected this chat to my Fitwell account. Say hello in a line. If my account is new, start the setup.';
 export const BAD_LINK = 'That link has expired or was already used. Ask Claude for a new one, or send /start here to connect with a code.';
 export const STOPPED = 'Okay, no more reminders from me here. You can still write to me any time. /resume turns them back on.';
@@ -181,8 +184,23 @@ class Ctx {
       case 'unlink':
         return this.say(msg.chat.id, ASK_UNLINK, { inline_keyboard: [[{ text: 'Disconnect', callback_data: 'u:y' }, { text: 'Keep', callback_data: 'u:n' }]] });
     }
-    const content = cmd?.name === 'today' ? TODAY : text;
+    // Plain commands and the few exact phrases that always mean the same thing are answered by code: instant and free, no model.
+    const plain = this.deps.plain ? parsePlain(text) : null;
+    if (plain) return this.plain(identity.userId, msg.chat.id, plain);
+    const content = text;
     await this.deps.enqueue(identity.userId, { kind: 'message', channel: 'telegram', externalId, blocks: [{ type: 'text', text: content }], receivedAt: this.now });
+  }
+
+  private plain(userId: string, chatId: number, command: PlainCommand): void {
+    const send = async (reply: PlainReply) => {
+      for (const part of renderReply({ type: 'text', text: reply.text, ...(reply.views ? { views: reply.views } : {}) }, this.deps.publicUrl)) await this.deps.api.sendMessage(String(chatId), part.text, part.markup);
+    };
+    this.deps.waitUntil(
+      this.deps.plain!(userId, command).then(send, (e) => {
+        console.error('plain command', command.kind, e instanceof Error ? e.message : String(e));
+        return send({ text: 'That did not work. Try again, or tell me in words.' });
+      }).catch(() => {}),
+    );
   }
 
   private media(msg: TgMessage): MediaRef | 'too_big' | 'too_long' | undefined {

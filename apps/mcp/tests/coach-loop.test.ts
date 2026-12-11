@@ -198,14 +198,14 @@ describe('a turn', () => {
     const { provider } = scripted({ content: [], stop: 'refusal', usage, model: 'fake' });
     const r = await runTurn(deps(provider), [], said('hello'));
     expect(r.type).toBe('reply');
-    expect(r.text).toMatch(/can't help/);
+    expect(r.type === 'reply' && r.text).toMatch(/can't help/);
   });
 
   it('keeps only the words of an answer cut off by the token limit', async () => {
     const { deps } = await setup();
     const { provider } = scripted({ content: [{ type: 'text', text: 'Here is the start' }, { type: 'tool_use', id: 'z', name: 'log_food', input: {} }], stop: 'max_tokens', usage, model: 'fake' });
     const r = await runTurn(deps(provider), [], said('long one'));
-    expect(r.text).toBe('Here is the start');
+    expect(r.type === 'reply' && r.text).toBe('Here is the start');
     expect(JSON.stringify(r.history)).not.toContain('tool_use');
   });
 });

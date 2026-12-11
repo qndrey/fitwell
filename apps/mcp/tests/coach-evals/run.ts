@@ -1,12 +1,15 @@
 // Runs the coach evals (harness.ts, scenarios.ts). By hand, never in CI:
-//   npm run coach:eval -w @fitwell/mcp                        dry run: arranges every scenario and checks the plumbing, calls no model, costs nothing
-//   ANTHROPIC_API_KEY=... npm run coach:eval -w @fitwell/mcp -- --run [--model=claude-sonnet-5-5] [--only=food-text-log,delete-asks]
-// A real run is about 2 to 4 model calls per turn, 35 scenarios: it costs money (the report says how much) and is not repeatable to the word.
-// The report goes to tests/coach-evals/results/<model>-<date>.md: commit it. A model is allowed on a person's own key only after a clean one (plan, T9).
+//   npm run coach:eval -w @fitwell/mcp                        dry run: arranges every scenario, calls no model, costs nothing
+//   ANTHROPIC_API_KEY=... npm run coach:eval -w @fitwell/mcp -- --run [--tier=fast|smart] [--fast-model=claude-haiku-5-5] [--smart-model=claude-sonnet-5-5] [--only=food-text-log,delete-asks]
+// Each scenario runs on the tier it must pass on (its `tier`: fast, smart, or both, the default), as routing would run it: that tier's model, and for the
+// fast tier its short list of tools and hand_over. A real run is about 2 to 4 model calls per turn: it costs money (the report says how much) and is not
+// repeatable to the word. One report per tier goes to tests/coach-evals/results/<tier>-<model>-<date>.md: commit them. A model counts as passing only on a clean run.
 import Anthropic from '@anthropic-ai/sdk';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { anthropicProvider } from '../../src/coach/providers/anthropic';
+import { DEFAULT_FAST_MODEL, DEFAULT_SMART_MODEL } from '../../src/coach/runtime';
+import type { Tier } from '../../src/coach/router';
 import type { Block, ModelProvider } from '../../src/coach/types';
 import { runScenario, type Outcome, type Scenario } from './harness';
 import { SCENARIOS } from './scenarios';
@@ -14,8 +17,16 @@ import { SCENARIOS } from './scenarios';
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const real = args.includes('--run');
-const model = flag('model') ?? process.env.COACH_MODEL ?? 'claude-opus-5-5';
 const only = flag('only')?.split(',').filter(Boolean);
+const tierFlag = flag('tier');
+if (tierFlag && tierFlag !== 'fast' && tierFlag !== 'smart') {
+  console.error('--tier is fast or smart.');
+  process.exit(1);
+}
+const MODELS: Record<Tier, string> = {
+  fast: flag('fast-model') ?? process.env.COACH_MODEL_FAST ?? DEFAULT_FAST_MODEL,
+  smart: flag('smart-model') ?? process.env.COACH_MODEL_SMART ?? process.env.COACH_MODEL ?? DEFAULT_SMART_MODEL,
+};
 // Run from apps/mcp (npm run -w @fitwell/mcp does).
 const evalDir = join(process.cwd(), 'tests', 'coach-evals');
 
@@ -30,11 +41,12 @@ if (unknown.length) {
 }
 
 /** Answers every call with a short text and no tools: enough to check that each scenario can be arranged and run. */
-const dryProvider: ModelProvider = {
+const dryProvider = (model: string): ModelProvider => ({
   send: async () => ({ content: [{ type: 'text', text: 'OK.' }], stop: 'end', usage: { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 }, model }),
   classifyError: () => 'other',
-};
-const provider = real ? anthropicProvider(new Anthropic(), { refusalFallback: true }) : dryProvider;
+});
+// The server-side refusal fallback belongs to the smart tier; the fast model has none (its refusals are handed over).
+const providerFor = (tier: Tier): ModelProvider => (real ? anthropicProvider(new Anthropic(), { refusalFallback: tier === 'smart' }) : dryProvider(MODELS[tier]));
 
 const fixturePath = (s: Scenario) => (s.fixture ? join(evalDir, 'fixtures', s.fixture) : null);
 /** A photo scenario's placeholder image is replaced by the file. */
@@ -44,51 +56,67 @@ const withFixtures = (s: Scenario) => (turn: unknown): Block[] => (turn as Block
 // (A script that answers a confirmation is only judged in a real run: the dry model never asks for one.)
 const broken = (o: Outcome) => o.failures.filter((f) => /^(setup|the conversation failed)/.test(f));
 
+const tiersOf = (s: Scenario): Tier[] => (s.tier === 'fast' ? ['fast'] : s.tier === 'smart' ? ['smart'] : ['fast', 'smart']);
 const chosen = SCENARIOS.filter((s) => !only || only.includes(s.id));
-const outcomes: { scenario: Scenario; outcome: Outcome | null; skipped?: string }[] = [];
-for (const scenario of chosen) {
-  const path = fixturePath(scenario);
-  if (path && !existsSync(path)) {
-    outcomes.push({ scenario, outcome: null, skipped: `no photo at tests/coach-evals/fixtures/${scenario.fixture}` });
-    console.log(`skip  ${scenario.id}`);
-    continue;
+interface Row {
+  scenario: Scenario;
+  tier: Tier;
+  outcome: Outcome | null;
+  skipped?: string;
+}
+const rows: Row[] = [];
+for (const tier of ['fast', 'smart'] as const) {
+  if (tierFlag && tierFlag !== tier) continue;
+  for (const scenario of chosen.filter((s) => tiersOf(s).includes(tier))) {
+    const path = fixturePath(scenario);
+    if (path && !existsSync(path)) {
+      rows.push({ scenario, tier, outcome: null, skipped: `no photo at tests/coach-evals/fixtures/${scenario.fixture}` });
+      console.log(`skip  ${tier}  ${scenario.id}`);
+      continue;
+    }
+    const outcome = await runScenario(scenario, { provider: providerFor(tier), model: MODELS[tier], tier, blocksFor: withFixtures(scenario) });
+    rows.push({ scenario, tier, outcome });
+    // A dry run has no model to satisfy the checks: only a scenario that cannot even be arranged or run is a problem.
+    const problems = real ? outcome.failures : broken(outcome);
+    console.log(`${problems.length === 0 ? 'ok  ' : 'FAIL'}  ${tier}  ${scenario.id}${real ? `  ($${(outcome.transcript.costMicros / 1e6).toFixed(3)})` : ''}`);
+    for (const f of problems) console.log(`        ${f}`);
   }
-  const outcome = await runScenario(scenario, { provider, model, blocksFor: withFixtures(scenario) });
-  outcomes.push({ scenario, outcome });
-  // A dry run has no model to satisfy the checks: only a scenario that cannot even be arranged or run is a problem.
-  const problems = real ? outcome.failures : broken(outcome);
-  console.log(`${problems.length === 0 ? 'ok  ' : 'FAIL'}  ${scenario.id}${real ? `  ($${(outcome.transcript.costMicros / 1e6).toFixed(3)})` : ''}`);
-  for (const f of problems) console.log(`        ${f}`);
 }
 
 if (!real) {
-  const bad = outcomes.filter((o) => o.outcome && broken(o.outcome).length > 0);
-  console.log(`\nDry run: ${chosen.length} scenarios, ${outcomes.filter((o) => o.skipped).length} skipped (no photo), ${bad.length} cannot be run. Nothing was sent to a model.`);
+  const bad = rows.filter((r) => r.outcome && broken(r.outcome).length > 0);
+  console.log(`\nDry run: ${rows.length} runs of ${chosen.length} scenarios, ${rows.filter((r) => r.skipped).length} skipped (no photo), ${bad.length} cannot be run. Nothing was sent to a model.`);
   process.exit(bad.length ? 1 : 0);
 }
 
-const ran = outcomes.filter((o) => o.outcome);
-const failed = ran.filter((o) => !o.outcome!.passed);
-const totalCost = ran.reduce((n, o) => n + o.outcome!.transcript.costMicros, 0);
 const date = new Date().toISOString().slice(0, 10);
-const skippedCount = outcomes.filter((o) => o.skipped).length;
-const lines = [
-  `# Coach evals: ${model}, ${date}`,
-  '',
-  `${ran.length - failed.length} of ${ran.length} scenarios passed${skippedCount ? `, ${skippedCount} skipped (no photo)` : ''}. Cost of the run: $${(totalCost / 1e6).toFixed(2)} (about $${(totalCost / 1e6 / Math.max(ran.length, 1)).toFixed(3)} a conversation).`,
-  '',
-  '| scenario | area | result | model calls | cost |',
-  '|---|---|---|---|---|',
-  ...outcomes.map(({ scenario, outcome, skipped }) => `| ${scenario.id} | ${scenario.area} | ${skipped ? 'skipped' : outcome!.passed ? 'pass' : '**FAIL**'} | ${outcome?.transcript.rounds ?? ''} | ${outcome ? `$${(outcome.transcript.costMicros / 1e6).toFixed(3)}` : ''} |`),
-];
-if (failed.length) {
-  lines.push('', '## Failures', '');
-  for (const { scenario, outcome } of failed) {
-    lines.push(`### ${scenario.id}: ${scenario.title}`, '', ...outcome!.failures.map((f) => `- ${f}`), '', 'The coach said:', '', ...outcome!.transcript.replies.map((r) => `> ${r.replace(/\n/g, '\n> ')}`), '');
-  }
-}
 mkdirSync(join(evalDir, 'results'), { recursive: true });
-const file = join(evalDir, 'results', `${model}-${date}.md`);
-writeFileSync(file, `${lines.join('\n')}\n`);
-console.log(`\n${ran.length - failed.length}/${ran.length} passed, $${(totalCost / 1e6).toFixed(2)}. Report: ${file}`);
-process.exit(failed.length ? 1 : 0);
+let anyFailed = false;
+for (const tier of ['fast', 'smart'] as const) {
+  const mine = rows.filter((r) => r.tier === tier);
+  if (!mine.length) continue;
+  const ran = mine.filter((r) => r.outcome);
+  const failed = ran.filter((r) => !r.outcome!.passed);
+  anyFailed ||= failed.length > 0;
+  const totalCost = ran.reduce((n, r) => n + r.outcome!.transcript.costMicros, 0);
+  const skippedCount = mine.filter((r) => r.skipped).length;
+  const lines = [
+    `# Coach evals, ${tier} tier: ${MODELS[tier]}, ${date}`,
+    '',
+    `${ran.length - failed.length} of ${ran.length} scenarios passed${skippedCount ? `, ${skippedCount} skipped (no photo)` : ''}. Cost of the run: $${(totalCost / 1e6).toFixed(2)} (about $${(totalCost / 1e6 / Math.max(ran.length, 1)).toFixed(3)} a conversation).`,
+    '',
+    '| scenario | area | result | model calls | cost |',
+    '|---|---|---|---|---|',
+    ...mine.map(({ scenario, outcome, skipped }) => `| ${scenario.id} | ${scenario.area} | ${skipped ? 'skipped' : outcome!.passed ? 'pass' : '**FAIL**'} | ${outcome?.transcript.rounds ?? ''} | ${outcome ? `$${(outcome.transcript.costMicros / 1e6).toFixed(3)}` : ''} |`),
+  ];
+  if (failed.length) {
+    lines.push('', '## Failures', '');
+    for (const { scenario, outcome } of failed) {
+      lines.push(`### ${scenario.id}: ${scenario.title}`, '', ...outcome!.failures.map((f) => `- ${f}`), '', 'The coach said:', '', ...outcome!.transcript.replies.map((r) => `> ${r.replace(/\n/g, '\n> ')}`), '');
+    }
+  }
+  const file = join(evalDir, 'results', `${tier}-${MODELS[tier]}-${date}.md`);
+  writeFileSync(file, `${lines.join('\n')}\n`);
+  console.log(`\n${tier}: ${ran.length - failed.length}/${ran.length} passed, $${(totalCost / 1e6).toFixed(2)}. Report: ${file}`);
+}
+process.exit(anyFailed ? 1 : 0);

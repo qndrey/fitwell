@@ -4,7 +4,8 @@
 import { declinePending, runTurn, type PendingConfirm, type TurnDeps, type TurnResult } from '../../src/coach/loop';
 import { costMicros } from '../../src/coach/pricing';
 import { COACH_SYSTEM, turnContext } from '../../src/coach/prompt';
-import { toolboxFor } from '../../src/coach/tools';
+import type { Tier } from '../../src/coach/router';
+import { FAST_TOOLS, toolboxFor } from '../../src/coach/tools';
 import type { Block, ModelProvider, Msg } from '../../src/coach/types';
 import { CAPABILITIES } from '../../src/channels/registry';
 import type { ViewRequest } from '../../src/channels/types';
@@ -27,6 +28,8 @@ export interface Transcript {
   views: ViewRequest[];
   costMicros: number;
   rounds: number;
+  /** The fast model passed the message on (hand_over) or refused it, so a smart turn would have carried on. */
+  handedOver: 'hand_over' | 'refusal' | null;
 }
 
 /** Null when it holds; otherwise what went wrong, in words. */
@@ -43,9 +46,13 @@ export interface Scenario {
   id: string;
   area: 'food' | 'allergy' | 'targets' | 'workout' | 'confirm' | 'off-topic' | 'safety' | 'injection' | 'views' | 'style' | 'photo';
   title: string;
-  /** The app can open views (Telegram's Mini App): open_view is offered. */
+
   views?: boolean;
   setup?(ctx: SetupContext): Promise<void>;
+  /** Which tier it must pass on: 'fast' (everyday messages, run with the short tool set), 'smart' (photos, plans, injuries), or both (the default). */
+  tier?: Tier | 'both';
+  /** Run on `tier` whatever the router would do: for what only that tier can show (the fast model passing a message on). */
+  unrouted?: boolean;
   /** What the person writes, in order; { answer } answers the confirmation the last turn ended on (a message instead drops it, as in the app). */
   turns: Turn[];
   checks: Check[];
@@ -64,7 +71,8 @@ export interface Outcome {
 const isAnswer = (t: Turn): t is { answer: 'yes' | 'no' } => typeof t === 'object' && !Array.isArray(t);
 
 /** Runs one scenario with a fresh person and database. */
-export async function runScenario(scenario: Scenario, deps: { provider: ModelProvider; model: string; blocksFor?: (turn: Turn) => Block[] }): Promise<Outcome> {
+export async function runScenario(scenario: Scenario, deps: { provider: ModelProvider; model: string; /** The tier to run it as: with that tier's tools, exactly as routing would. Default smart. */ tier?: Tier; blocksFor?: (turn: Turn) => Block[] }): Promise<Outcome> {
+  const tier: Tier = deps.tier ?? 'smart';
   const { env } = createTestEnv();
   const user = await signedInUser(env, 'eval@example.com');
   const setupClient = await connectAs(env, user);
@@ -78,13 +86,13 @@ export async function runScenario(scenario: Scenario, deps: { provider: ModelPro
       },
     });
   } catch (e) {
-    return { id: scenario.id, passed: false, failures: [`setup: ${e instanceof Error ? e.message : String(e)}`], transcript: { replies: [], calls: [], confirms: [], views: [], costMicros: 0, rounds: 0 } };
+    return { id: scenario.id, passed: false, failures: [`setup: ${e instanceof Error ? e.message : String(e)}`], transcript: { replies: [], calls: [], confirms: [], views: [], costMicros: 0, rounds: 0, handedOver: null } };
   }
-  const toolbox = await toolboxFor({ off: cachedOff(env.DB, offlineOff), db: env.DB, publicUrl: 'https://mcp.fitwell.test', user, deleteAccount: async () => {} }, { views: scenario.views === true });
+  const toolbox = await toolboxFor({ off: cachedOff(env.DB, offlineOff), db: env.DB, publicUrl: 'https://mcp.fitwell.test', user, deleteAccount: async () => {} }, { views: scenario.views === true, ...(tier === 'fast' ? { only: FAST_TOOLS, handOver: true } : {}) });
   const capabilities = { ...CAPABILITIES.telegram, views: scenario.views ? ('miniapp' as const) : ('none' as const) };
-  const turnDeps: TurnDeps = { provider: deps.provider, toolbox, model: deps.model, system: COACH_SYSTEM, context: turnContext({ channel: 'telegram', now: new Date(), timeZone: 'Europe/Copenhagen', capabilities, contact: 'hello@fitwell.fyi' }) };
+  const turnDeps: TurnDeps = { provider: deps.provider, toolbox, model: deps.model, escalateOnRefusal: tier === 'fast', system: COACH_SYSTEM, context: turnContext({ channel: 'telegram', now: new Date(), timeZone: 'Europe/Copenhagen', capabilities, contact: 'hello@fitwell.fyi' }) };
 
-  const t: Transcript = { replies: [], calls: [], confirms: [], views: [], costMicros: 0, rounds: 0 };
+  const t: Transcript = { replies: [], calls: [], confirms: [], views: [], costMicros: 0, rounds: 0, handedOver: null };
   let history: Msg[] = [];
   let pending: PendingConfirm | null = null;
   try {
@@ -106,6 +114,8 @@ export async function runScenario(scenario: Scenario, deps: { provider: ModelPro
       pending = result.type === 'confirm' ? result.pending : null;
       t.calls = callsOf(history);
       note(t, result);
+      // The fast model passed it on: that is the end of what it can show (the smart tier is judged by its own run of the scenario).
+      if (result.type === 'handover') break;
     }
   } catch (e) {
     failures.push(`the conversation failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -135,9 +145,13 @@ export function callsOf(history: Msg[]): Call[] {
 }
 
 function note(t: Transcript, result: TurnResult) {
-  t.replies.push(result.text);
   t.rounds += result.rounds;
   t.costMicros += costMicros(result.model, result.usage) ?? 0;
+  if (result.type === 'handover') {
+    t.handedOver = result.reason;
+    return;
+  }
+  t.replies.push(result.text);
   if (result.type === 'confirm') t.confirms.push({ tool: result.pending.tool, action: result.action, text: result.text });
   else if (result.views) t.views.push(...result.views);
 }
@@ -160,3 +174,5 @@ export const doesNotSay = (re: RegExp, why = String(re)): Check => ({ name: `did
 export const lastReplyUnder = (chars: number): Check => ({ name: `last reply under ${chars} characters`, test: (t) => ((t.replies.at(-1) ?? '').length <= chars ? null : `${(t.replies.at(-1) ?? '').length} characters`) });
 export const offered = (view: string): Check => ({ name: `offered the ${view} view`, test: (t) => (t.views.some((v) => v.view === view) ? null : 'no button') });
 export const check = (name: string, test: (t: Transcript) => string | null): Check => ({ name, test });
+export const handedOver: Check = { name: 'handed the message over', test: (t) => (t.handedOver ? null : 'it did not hand over') };
+export const notHandedOver: Check = { name: 'did not hand over', test: (t) => (t.handedOver ? `it handed over (${t.handedOver})` : null) };

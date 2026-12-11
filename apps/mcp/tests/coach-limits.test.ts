@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_DAILY_COST_MICROS, DEFAULT_DAILY_MESSAGES, LIMIT_REPLY, limitsFrom, overLimit, usageDay } from '../src/coach/limits';
 import { costMicros, costOrWorstCase } from '../src/coach/pricing';
 import { limitReply, type CoachEnv } from '../src/coach/runtime';
-import { costReport, recordUsage } from '../src/data/channels';
+import { costReport, recordUsage, usageOn } from '../src/data/channels';
 import { createTestEnv } from './support/env';
 import { signedInUser } from './support/mcp';
 
@@ -106,18 +106,67 @@ describe('what an unpriced model counts as', () => {
   });
 });
 
+describe('usage by model', () => {
+  const u = (input: number, cached = 0, output = 0) => ({ inputTokens: input, cachedInputTokens: cached, cacheWriteTokens: 0, outputTokens: output });
+
+  it('keeps a row per model, adds up within a model, and the limit counts all of a person\'s rows', async () => {
+    const { env } = createTestEnv();
+    const user = await signedInUser(env, 'ana@example.com');
+    const day = usageDay();
+    await recordUsage(env.DB, user.id, day, u(1000, 0, 100), 30_000, 1, 'claude-haiku-5-5');
+    await recordUsage(env.DB, user.id, day, u(500, 4000, 50), 20_000, 1, 'claude-haiku-5-5');
+    await recordUsage(env.DB, user.id, day, u(9000, 0, 400), 900_000, 1, 'claude-sonnet-5-5');
+    const rows = await env.DB.prepare('SELECT model, messages, cost_micros FROM coach_usage WHERE user_id = ? ORDER BY model').bind(user.id).all<{ model: string; messages: number; cost_micros: number }>();
+    expect(rows.results).toEqual([{ model: 'claude-haiku-5-5', messages: 2, cost_micros: 50_000 }, { model: 'claude-sonnet-5-5', messages: 1, cost_micros: 900_000 }]);
+    // All models together: what the daily limit reads (3 messages, $0.95: not over yet, then over on cost).
+    expect(await usageOn(env.DB, user.id, day)).toEqual({ messages: 3, inputTokens: 10_500, cachedTokens: 4_000, outputTokens: 550, costMicros: 950_000 });
+    expect(await limitReply(env as CoachEnv, user.id)).toBeNull();
+    await recordUsage(env.DB, user.id, day, u(10), 60_000, 1, 'claude-haiku-5-5');
+    expect(await limitReply(env as CoachEnv, user.id)).toBe(LIMIT_REPLY);
+  });
+
+  it('counts the messages of a turn once even when two models worked on it (the one that answered carries them)', async () => {
+    const { env } = createTestEnv();
+    const user = await signedInUser(env, 'ana@example.com');
+    const day = usageDay();
+    await recordUsage(env.DB, user.id, day, u(500), 1_000, 0, 'claude-haiku-5-5');
+    await recordUsage(env.DB, user.id, day, u(9000), 90_000, 3, 'claude-sonnet-5-5');
+    expect((await usageOn(env.DB, user.id, day)).messages).toBe(3);
+  });
+
+  it('is how rows from before models were kept still read: under an empty model, counted like any other', async () => {
+    const { env } = createTestEnv();
+    const user = await signedInUser(env, 'ana@example.com');
+    await recordUsage(env.DB, user.id, usageDay(), u(100), 5_000, 2);
+    const row = await env.DB.prepare('SELECT model FROM coach_usage WHERE user_id = ?').bind(user.id).first<{ model: string }>();
+    expect(row!.model).toBe('');
+    expect((await usageOn(env.DB, user.id, usageDay())).messages).toBe(2);
+  });
+});
+
 describe('the cost report', () => {
   const usage = { inputTokens: 1, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 1 };
 
-  it('adds up one day for the owner: people, messages, cost and the most one person used', async () => {
+  it('adds up one day for the owner: people, messages, cost, the most one person used, and what each model took', async () => {
     const { env } = createTestEnv();
     const ana = await signedInUser(env, 'ana@example.com');
     const bo = await signedInUser(env, 'bo@example.com');
-    await recordUsage(env.DB, ana.id, '2026-12-09', usage, 300_000);
-    await recordUsage(env.DB, ana.id, '2026-12-09', usage, 200_000);
-    await recordUsage(env.DB, bo.id, '2026-12-09', usage, 100_000);
-    await recordUsage(env.DB, bo.id, '2026-12-10', usage, 900_000);
-    expect(await costReport(env.DB, '2026-12-09')).toEqual({ day: '2026-12-09', people: 2, messages: 3, costMicros: 600_000, topCostMicros: 500_000 });
-    expect(await costReport(env.DB, '2026-01-01')).toEqual({ day: '2026-01-01', people: 0, messages: 0, costMicros: 0, topCostMicros: 0 });
+    await recordUsage(env.DB, ana.id, '2026-12-09', usage, 300_000, 1, 'claude-sonnet-5-5');
+    await recordUsage(env.DB, ana.id, '2026-12-09', usage, 200_000, 1, 'claude-haiku-5-5');
+    await recordUsage(env.DB, bo.id, '2026-12-09', usage, 100_000, 1, 'claude-haiku-5-5');
+    await recordUsage(env.DB, bo.id, '2026-12-10', usage, 900_000, 1, 'claude-haiku-5-5');
+    expect(await costReport(env.DB, '2026-12-09')).toEqual({
+      day: '2026-12-09',
+      people: 2,
+      messages: 3,
+      costMicros: 600_000,
+      topCostMicros: 500_000,
+      byModel: [
+        // The same cost: ordered by name, so the order is not left to the database.
+        { model: 'claude-haiku-5-5', messages: 2, costMicros: 300_000, inputTokens: 2, cachedTokens: 0, outputTokens: 2 },
+        { model: 'claude-sonnet-5-5', messages: 1, costMicros: 300_000, inputTokens: 1, cachedTokens: 0, outputTokens: 1 },
+      ],
+    });
+    expect(await costReport(env.DB, '2026-01-01')).toEqual({ day: '2026-01-01', people: 0, messages: 0, costMicros: 0, topCostMicros: 0, byModel: [] });
   });
 });

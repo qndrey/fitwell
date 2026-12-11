@@ -24,7 +24,11 @@ const me = await api.getMe();
 await api.setWebhook(`${publicUrl}/channels/telegram`, secret);
 await api.setName('Fitwell Coach');
 await api.setCommands([
-  { command: 'today', description: "Today's plan" },
+  { command: 'today', description: 'Today so far, plan and training' },
+  { command: 'week', description: 'How your week is going' },
+  { command: 'streak', description: 'Your streaks' },
+  { command: 'dashboard', description: 'Progress charts' },
+  { command: 'water', description: 'Add water, e.g. /water 250' },
   { command: 'help', description: 'What I can do' },
   { command: 'stop', description: 'Pause reminders' },
   { command: 'unlink', description: 'Disconnect this chat' },

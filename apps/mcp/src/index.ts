@@ -15,6 +15,7 @@ import { cachedOff } from './data/offCache';
 import { deleteUser, findUser, inviteUser, recordLogin, type User } from './data/users';
 import { offClient } from './off';
 import { handleApp } from './app/routes';
+import { runPlain } from './channels/plain';
 import { handleTelegram, TelegramApi, type TelegramEnv } from './channels/telegram';
 import { conversationFor } from './coach/conversationObject';
 import { createServer } from './server';
@@ -150,6 +151,7 @@ export default {
         api: new TelegramApi(token),
         mailer: mailerFor(env as EnvWithOAuth),
         publicUrl: env.PUBLIC_URL,
+        plain: (userId, command) => runPlain({ db: env.DB, serverDeps: (user) => ({ off: cachedOff(env.DB, offClient()), db: env.DB, publicUrl: env.PUBLIC_URL, user, deleteAccount: async () => { throw new Error('Not available here.'); } }) }, userId, command),
         enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),
         forget: (userId) => conversationFor(env, userId).erase(),
         waitUntil: (p) => ctx.waitUntil(p),

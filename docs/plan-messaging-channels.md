@@ -123,7 +123,7 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 ### PR T2. Storage and the conversation object
 
-**Migration `0036_channels.sql`:**
+**Migration `0037_channels.sql`:**
 - `channel_identities`
   - Columns: `user_id`, `channel` (`telegram | whatsapp | imessage`), `external_id`, `display_name`, `linked_at`, `last_inbound_at`, `notify` (0/1), `status`.
   - Unique on `(channel, external_id)`.
@@ -182,9 +182,9 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
   2. The person sends the address. If it is a Fitwell account that has signed in before (so it accepted the terms), a 6-digit code is emailed. The answer is the same for every address, so the chat can't be used to find out who has an account.
   3. The person types the code and the chat is linked.
 - Same limits as the web sign-in: 5 tries per code, 10 minutes, at most 3 codes per address and 5 per chat each hour. Codes are stored hashed and work once.
-- Migration `0037_link_attempts.sql`: `link_attempts` (one open attempt per chat account) and `link_sends` (for the hourly limits).
+- Migration `0038_link_attempts.sql`: `link_attempts` (one open attempt per chat account) and `link_sends` (for the hourly limits).
 
-**Someone who never signed in through Claude** (a friend who does not use it): they can be invited like anyone, and are sent the code. After the code, the chat shows the terms and the privacy notice and connects them when they reply AGREE, which records the same consent a first sign-in does (migration `0039_link_consent.sql`: the attempt gets a third step). Without this, only people who already use Claude could ever connect, which defeats the point. An invitation unused for 30 days behaves as never invited.
+**Someone who never signed in through Claude** (a friend who does not use it): they can be invited like anyone, and are sent the code. After the code, the chat shows the terms and the privacy notice and connects them when they reply AGREE, which records the same consent a first sign-in does (migration `0040_link_consent.sql`: the attempt gets a third step). Without this, only people who already use Claude could ever connect, which defeats the point. An invitation unused for 30 days behaves as never invited.
 
 **In the chat:**
 - `/stop` pauses nudges for that chat, `/resume` turns them back on.
@@ -222,7 +222,7 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 **New morning check-in (opt-in, chat only):** goals, planned meals and the training waiting (an assigned workout first, else the saved workout that has waited longest), from the same data as the Today view, in the local morning (07:00 to 10:59). Nothing is sent or recorded for someone without a chat, so connecting later still gets it. Off until asked for (`chat_reminders.morning_checkin`); the coach is told it may offer it, once, after a few uses.
 
-**Migration `0038_chat_digests.sql`:** `profiles.digest_morning`, `profiles.digest_via`, and `digest_log` accepts the `morning` kind.
+**Migration `0039_chat_digests.sql`:** `profiles.digest_morning`, `profiles.digest_via`, and `digest_log` accepts the `morning` kind.
 
 *Done when:* the existing digest tests pass unchanged, and new tests cover chat delivery, `/stop`, the fallback, quiet hours and the morning check-in. (Done: `tests/digests-chat.test.ts`.)
 
@@ -270,7 +270,7 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 **Beta runbook:**
 1. Create the bot with @BotFather; set its picture.
 2. Secrets (`wrangler secret put`): `ANTHROPIC_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (24 or more characters of `A-Za-z0-9_-`), `TELEGRAM_BOT_USERNAME` (without the `@`).
-3. Apply the migrations `0036` to `0040` to the remote database; the Durable Object migration runs on deploy.
+3. Apply the migrations `0037` to `0041` (`0036`, the removal of the waiting list, comes from main) to the remote database; the Durable Object migration runs on deploy.
 4. Deploy, then `npm run telegram:setup -w @fitwell/mcp`.
 5. Run the evals on both tiers (`-- --run`; the fast tier on Haiku, the smart tier on Sonnet), read the failures, and commit the reports. If a fast-tier scenario fails, fix the prompt or route that kind of message to the smart model before the beta, or set `COACH_MODEL_FAST` to an empty string to run everything on the smart model.
 6. Read the privacy notice and the terms.
@@ -340,7 +340,7 @@ A shorter instruction text for the fast tier is possible later, and worth more t
 
 **4. Memory:** the stored history stays at 40 messages (it is shared between tiers, and has no model-specific parts: the provider keeps only text and tool calls, so a conversation can change model at any turn). The fast tier is sent only the last 15, cut so that it never starts on a tool result whose call was dropped; the smart tier is sent all 40. Done only if the fast-tier evals still pass with it.
 
-**5. Usage by model:** migration `0040_coach_usage_model.sql` adds a `model` column to `coach_usage`. The primary key becomes `(user_id, day, model)`, so the table is rebuilt (rows already there get an empty model), and each model has its own row per person per day. The T8 daily limit does not change: `usageOn` sums all of a person's rows for the day, so 60 messages and $1 hold across both models, and a failed turn is still recorded under the model that was paid. `costReport` gets a per-model breakdown (cost, messages, and cached against uncached tokens), which is what the beta needs to confirm the estimates above. The own-keys migration (T9) becomes `0041`.
+**5. Usage by model:** migration `0041_coach_usage_model.sql` adds a `model` column to `coach_usage`. The primary key becomes `(user_id, day, model)`, so the table is rebuilt (rows already there get an empty model), and each model has its own row per person per day. The T8 daily limit does not change: `usageOn` sums all of a person's rows for the day, so 60 messages and $1 hold across both models, and a failed turn is still recorded under the model that was paid. `costReport` gets a per-model breakdown (cost, messages, and cached against uncached tokens), which is what the beta needs to confirm the estimates above. The own-keys migration (T9) becomes `0041`.
 
 **6. Evals (`tests/coach-evals/`):** each scenario gets a `tier` (`fast`, `smart` or `both`), and the runner takes `--tier=fast|smart`, which uses that tier's model and tool set exactly as routing would, with one report per tier (`results/<tier>-<model>-<date>.md`). `--fast-model` and `--smart-model` choose the models. A scenario tagged for one tier is checked against the router, so what must pass on Haiku is what is sent to Haiku. New scenarios cover the cases where the routing could be wrong or a tier might lack something: a workout plan with equipment limits, a plan with an injury, a plan changed on the next turn (stays smart), a message that needs a tool the fast set lacks (`hand_over`), and "same as yesterday" typed loosely (falls to a model). A table-driven test also pins which tier each of about 40 example messages gets.
 - **Haiku must pass:** logging from text, calories left, streaks, the allergy warning, the off-topic refusal, and asking before changes (the confirmation scenarios), plus the injection scenarios.
@@ -360,7 +360,7 @@ A shorter instruction text for the fast tier is possible later, and worth more t
 
 *Status:* built and tested with a fake model (the routing table, a conversation through each tier, the hand-over, the tool sets and their confirmations, the plain commands, usage by model, and the eval harness for both tiers). **Not yet done: the paid eval run on Haiku and on Sonnet, and the beta numbers.** Until the evals have passed on Haiku, routing should be treated as unproven: if a fast-tier scenario fails, fix the prompt or move that kind of message to the smart tier by a routing rule.
 
-**As built, beyond the plan above:** the plain commands are `/today`, `/streak`, `/week`, `/dashboard`, `/mealplan`, `/water [ml]`, and the exact phrases "same as yesterday" / "same lunch as yesterday" / "repeat yesterday" (anything extra, such as "but add a coffee", goes to a model), `water`, and "250 ml". "Same as yesterday" runs through the same `log_food` tool the coach uses, so the allergy check and every other rule apply. Migration `0040_coach_usage_model.sql`. The fast tier is sent the last 15 messages but the conversation still keeps 40.
+**As built, beyond the plan above:** the plain commands are `/today`, `/streak`, `/week`, `/dashboard`, `/mealplan`, `/water [ml]`, and the exact phrases "same as yesterday" / "same lunch as yesterday" / "repeat yesterday" (anything extra, such as "but add a coffee", goes to a model), `water`, and "250 ml". "Same as yesterday" runs through the same `log_food` tool the coach uses, so the allergy check and every other rule apply. Migration `0041_coach_usage_model.sql`. The fast tier is sent the last 15 messages but the conversation still keeps 40.
 
 ---
 
@@ -402,7 +402,7 @@ The views also appear inline in a Claude chat, in a frame that is only so tall. 
 
 **Still to decide, and not built:** a `/workout` command that lists the saved workouts as buttons and opens the player in the Mini App. It needs the player's tools allowed in the Mini App (more write tools than the views have now) and a check that a saved workout can be started without an AI.
 
-**Beta runbook with no AI:** 1. create the bot; 2. secrets: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME` (no Anthropic key); 3. apply migrations `0036` to `0040` and deploy; 4. `npm run telegram:setup -w @fitwell/mcp`; 5. read the privacy notice and the terms; 6. link yourself and try each command, the buttons and a reminder (run the digests by hand or wait for the hour); 7. only then invite friends who already use Fitwell in Claude or ChatGPT. The cost to watch is Cloudflare's, which is small. Steps about evals, models and cost per user apply only if the AI is switched on.
+**Beta runbook with no AI:** 1. create the bot; 2. secrets: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME` (no Anthropic key); 3. apply migrations `0037` to `0041` (`0036`, the removal of the waiting list, comes from main) and deploy; 4. `npm run telegram:setup -w @fitwell/mcp`; 5. read the privacy notice and the terms; 6. link yourself and try each command, the buttons and a reminder (run the digests by hand or wait for the hour); 7. only then invite friends who already use Fitwell in Claude or ChatGPT. The cost to watch is Cloudflare's, which is small. Steps about evals, models and cost per user apply only if the AI is switched on.
 
 ---
 
@@ -450,7 +450,7 @@ Most of the work after T9a is evals, not code. Each new model must pass them bef
 - Results are written to `tests/coach-evals/results/<model>.md`.
 - **When a provider changes the model:** re-run the evals. A model that fails is hidden from the page; people already using it get a message asking them to pick another.
 
-**Storage (migration `0041_coach_keys.sql`):**
+**Storage (migration `0042_coach_keys.sql`):**
 - Table `coach_keys`: `user_id` (primary key, deleted with the user; one active key per person), `provider` (`anthropic | openrouter | openai | gemini`), `ciphertext`, `iv`, `last4`, `model` (must be on the tested list), `created_at`, `last_ok_at`, `last_error`.
 - **Encryption:** AES-GCM with WebCrypto, using a new secret `KEY_ENCRYPTION_KEY` (32 random bytes, base64).
 - The key is decrypted only inside the turn that uses it. It is never logged, never in history and never in an error message.

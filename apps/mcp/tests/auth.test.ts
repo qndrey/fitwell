@@ -189,8 +189,18 @@ describe('email sign-in', () => {
       const { b, html } = await startSignIn(clientId, browser('198.51.100.9'));
       statuses.push((await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: `fresh${n}@example.com`, consent: 'yes' }))).status);
     }
-    expect(statuses).toEqual([200, 200, 200, 429, 429]);
+    // Past the limit the page looks the same (a different answer would show which addresses have no account); only the mail stops.
+    expect(statuses).toEqual([200, 200, 200, 200, 200]);
     expect(sent).toHaveLength(3);
+  });
+
+  it('refuses an address that is not strictly an email, before anything is stored or sent', async () => {
+    const clientId = await registerClient();
+    for (const email of ['a@b.c', 'a b@example.com', `${'x'.repeat(250)}@example.com`, 'a@@example.com']) {
+      const { b, html } = await startSignIn(clientId);
+      expect((await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email, consent: 'yes' }))).status).toBe(400);
+    }
+    expect(sent).toHaveLength(0);
   });
 
   it('stops creating accounts for the day at the ceiling, but still signs existing people in', async () => {
@@ -199,8 +209,9 @@ describe('email sign-in', () => {
     const clientId = await registerClient();
     const { b, html } = await startSignIn(clientId);
     const res = await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: 'late@example.com', consent: 'yes' }));
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(200);
     expect(sent).toHaveLength(0);
+    expect(await findUserByEmail(env.DB, 'late@example.com')).toBeNull();
     const again = await startSignIn(clientId);
     const ok = await again.b('/authorize', form({ step: 'email', handle: hidden(again.html, 'handle'), email: 'ana@example.com', consent: 'yes' }));
     expect(ok.status).toBe(200);

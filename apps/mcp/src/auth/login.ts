@@ -10,7 +10,7 @@
 // that started it, so only that browser can complete the sign-in.
 import { AuthorizationError, CimdFetchError, type AuthRequest, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { pruneExpiredInvitations } from '../data/memberInvites';
-import { countNewAccounts, findUser, findUserByEmail, normalizeEmail, recordLogin, signUpUser } from '../data/users';
+import { countNewAccounts, EMAIL, findUser, findUserByEmail, normalizeEmail, recordLogin, signUpUser } from '../data/users';
 import { signInMail, type Mailer } from './mailer';
 import { codePage, emailPage, messageBody, page } from './pages';
 import { randomCode, randomToken, sameDigest, sha256 } from './secrets';
@@ -37,6 +37,8 @@ const REVIEW_WINDOW_MS = 30 * 86_400_000;
 // longest is the reviewers' guess count above. Older ones are deleted whenever someone asks for a code.
 const KEEP_LOGIN_REQUESTS_MS = REVIEW_WINDOW_MS;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The strict shape an account can be made for (the same one the invitation tools use), and the longest address there is. */
+const validEmail = (email: string): boolean => email.length <= 254 && EMAIL.test(email);
 const BROWSER_COOKIE = '__Host-fitwell-signin';
 
 function cookie(request: Request, name: string): string {
@@ -139,7 +141,7 @@ async function submit(request: Request, deps: LoginDeps): Promise<Response> {
 async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEmail: string, consented: boolean, robotToken: string): Promise<Response> {
   const now = deps.now?.() ?? Date.now();
   const email = normalizeEmail(rawEmail);
-  if (!EMAIL_RE.test(email) || !consented) {
+  if (!validEmail(email) || !consented) {
     // The handle is still unused: re-render the same form. (Client details come from the stored request.)
     return problem(!consented ? 'Please tick the consent box to continue. Go back and try again.' : 'That email address does not look right. Go back and try again.');
   }
@@ -172,19 +174,19 @@ async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEm
     await deps.db.prepare('UPDATE login_requests SET completed_at = ? WHERE id = ?').bind(now, id).run(); // void it
     return problem('Too many sign-in attempts. Wait an hour and try again.', 429);
   }
+  let throttled = false;
   if (!user && open) {
     // An address with no account yet: fewer codes per IP, a ceiling for all, and a ceiling on accounts per day.
     const fresh = await deps.db
       .prepare('SELECT (SELECT COUNT(*) FROM login_requests WHERE user_id IS NULL AND ip = ? AND created_at > ?) AS by_ip, (SELECT COUNT(*) FROM login_requests WHERE user_id IS NULL AND created_at > ?) AS everyone')
       .bind(ip, hourAgo, hourAgo)
       .first<{ by_ip: number; everyone: number }>();
-    if (!fresh || fresh.by_ip > NEW_ADDRESSES_PER_IP_PER_HOUR || fresh.everyone > NEW_ADDRESS_CODES_PER_HOUR) {
+    // Past a new-address limit the answer is the same page as for any address (a 429 only for unknown addresses would
+    // tell a prober which ones have no account): the request is voided and no email goes out.
+    const full = !fresh || fresh.by_ip > NEW_ADDRESSES_PER_IP_PER_HOUR || fresh.everyone > NEW_ADDRESS_CODES_PER_HOUR;
+    if (full || (await countNewAccounts(deps.db, now - 86_400_000)) >= MAX_NEW_ACCOUNTS_PER_DAY) {
       await deps.db.prepare('UPDATE login_requests SET completed_at = ? WHERE id = ?').bind(now, id).run();
-      return problem('Too many new sign-ups right now. Wait an hour and try again.', 429);
-    }
-    if ((await countNewAccounts(deps.db, now - 86_400_000)) >= MAX_NEW_ACCOUNTS_PER_DAY) {
-      await deps.db.prepare('UPDATE login_requests SET completed_at = ? WHERE id = ?').bind(now, id).run();
-      return problem('New sign-ups are paused for today. Try again tomorrow.', 503);
+      throttled = true;
     }
   }
   // The fixed code only while the guesses it could still take fit the allowance; checked after recording this
@@ -196,7 +198,7 @@ async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEm
   }
   // Every address gets the same page and the same email, so neither reveals whether an account exists. With sign-up
   // closed, an address with no account gets no email. The reviewers' account gets none: they were given its code.
-  if ((user || open) && !reviewer) {
+  if ((user || open) && !reviewer && !throttled) {
     const link = `${deps.publicUrl}/authorize/link?l=${encodeURIComponent(id)}&t=${encodeURIComponent(token)}`;
     try {
       await deps.mailer.send(signInMail(email, code, link, 'Claude'));

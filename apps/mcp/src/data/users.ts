@@ -37,6 +37,7 @@ export async function inviteUser(db: D1Database, email: string, name?: string, n
 
 /** Creates the account for an address that proved it owns it by typing the emailed code (or opening the link). Returns the existing person if one appeared meanwhile. */
 export async function signUpUser(db: D1Database, email: string, now = Date.now()): Promise<User> {
+  if (email.length > 254 || !EMAIL.test(normalizeEmail(email))) throw new Error('not a valid email address');
   await db.prepare("INSERT OR IGNORE INTO users (id, email, name, status, created_at) VALUES (?, ?, NULL, 'invited', ?)").bind(crypto.randomUUID(), normalizeEmail(email), now).run();
   return (await findUserByEmail(db, email))!;
 }

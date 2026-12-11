@@ -2,6 +2,7 @@
 header.head { display: grid; gap: var(--s1); }
 .titlebar { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
 .navbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; }
+.titleextra { flex: none; display: inline-flex; align-items: center; gap: var(--s1); }
 .navbtn .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .navbtn[aria-disabled='true'] { opacity: 0.3; cursor: default; }
 .titlebar strong { flex: 1 1 auto; min-width: 0; font-size: var(--fs-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

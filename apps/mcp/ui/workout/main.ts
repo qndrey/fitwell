@@ -144,7 +144,6 @@ function fitFullScreen(on: boolean) {
   document.documentElement.classList.toggle('fullscreen', on);
 }
 const fullscreen = fullscreenControl(app, {
-  compact: true,
   buttonClass: 'navbtn',
   iconClass: 'icon',
   onMode: (mode: DisplayMode) => {

@@ -162,6 +162,28 @@ const bottomOf = async (l: ReturnType<Opened['frame']['locator']>) => {
   return b.y + b.height;
 };
 
+describe('side margins in full screen', () => {
+  const WIDTH = 375;
+  const SIDE = 16;
+  it('the title bar, the card and the dock keep a margin from both edges, on a host with and without insets', async () => {
+    for (const hostContext of [{ availableDisplayModes: ['inline', 'fullscreen'] }, { availableDisplayModes: ['inline', 'fullscreen'], platform: 'mobile' }]) {
+      const v = await onExerciseCard(short(), { hostContext });
+      await goFullScreen(v);
+      const current = cardsOf(v).nth(1);
+      for (const [name, l] of [['title bar', v.frame.locator('.head')], ['card', current], ['dock', current.locator('.dock')]] as const) {
+        const b = await box(l);
+        expect(b.x, `${name} left`).toBeGreaterThanOrEqual(SIDE - 1);
+        expect(b.x + b.width, `${name} right`).toBeLessThanOrEqual(WIDTH - SIDE + 1);
+      }
+    }
+  });
+
+  it('inline is as it was: no side margin of its own', async () => {
+    const v = await onExerciseCard(short(), FULL);
+    expect((await box(v.frame.locator('.head'))).x).toBeLessThan(SIDE - 1);
+  });
+});
+
 describe('keeps clear of the host\'s own controls (a phone host lays them over the view)', () => {
   const PHONE = { hostContext: { availableDisplayModes: ['inline', 'fullscreen'], platform: 'mobile' } };
   const top = async (v: Opened) => (await box(v.frame.locator('.head'))).y;

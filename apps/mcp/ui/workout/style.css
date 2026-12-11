@@ -162,7 +162,9 @@ li.zonerow { display: block; padding: var(--s1) 0; border-bottom: 0; }
    dock (sticky, at the bottom of its card) stays at the bottom of the screen. A short card still fills the screen, with its dock at the bottom.
    The track's own height (set by the pager to the card's) is overridden. */
 html.fullscreen, html.fullscreen body { height: 100%; }
-html.fullscreen #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+/* Side margins: inline the host's frame has them, a full screen frame is edge to edge. (The host's own insets, if larger, win: ui/shared/fullscreen.ts.) */
+html.fullscreen { --fs-side: 16px; }
+html.fullscreen #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; box-sizing: border-box; padding-inline: var(--fs-side); }
 html.fullscreen .head { flex: none; }
 html.fullscreen .track { flex: 1 1 auto; min-height: 0; height: auto !important; align-items: stretch; }
 html.fullscreen .slide { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }

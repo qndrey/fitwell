@@ -155,3 +155,51 @@ describe('in full screen', () => {
     }
   });
 });
+
+const slideOf = (v: Opened, pos = 1) => cardsOf(v).nth(pos).locator('xpath=..');
+const bottomOf = async (l: ReturnType<Opened['frame']['locator']>) => {
+  const b = await box(l);
+  return b.y + b.height;
+};
+
+describe('keeps clear of the host\'s own controls (a phone host lays them over the view)', () => {
+  const PHONE = { hostContext: { availableDisplayModes: ['inline', 'fullscreen'], platform: 'mobile' } };
+  const top = async (v: Opened) => (await box(v.frame.locator('.head'))).y;
+
+  it('uses the insets the host reports: the title bar starts below its top control and the dock ends above its bottom one', async () => {
+    const v = await onExerciseCard(tall(), PHONE);
+    await goFullScreen(v);
+    await send(v, { safeAreaInsets: { top: 120, right: 0, bottom: 88, left: 0 } });
+    await expect.poll(() => top(v)).toBeGreaterThanOrEqual(120);
+    const dock = cardsOf(v).nth(1).locator('.dock');
+    await expect.poll(async () => bottomOf(dock)).toBeLessThanOrEqual(FRAME - 88 + 1);
+    expect(await bottomOf(dock)).toBeGreaterThan(FRAME - 88 - 14);
+    // The card still scrolls, and the dock stays where it is.
+    await slideOf(v).evaluate((el) => (el.scrollTop = el.scrollHeight));
+    expect(await bottomOf(dock)).toBeLessThanOrEqual(FRAME - 88 + 1);
+  });
+
+  it('a phone host that reports nothing gets the measured default from Claude\'s phone app (104 above, 96 below)', async () => {
+    const v = await onExerciseCard(short(), PHONE);
+    await goFullScreen(v);
+    await expect.poll(() => top(v)).toBeGreaterThanOrEqual(104);
+    expect(await bottomOf(cardsOf(v).nth(1).locator('.dock'))).toBeLessThanOrEqual(FRAME - 96 + 1);
+  });
+
+  it('a host that is not a phone and reports nothing keeps the whole screen', async () => {
+    const v = await onExerciseCard(short(), FULL);
+    await goFullScreen(v);
+    expect(await top(v)).toBeLessThan(40);
+    expect(await bottomOf(cardsOf(v).nth(1).locator('.dock'))).toBeGreaterThan(FRAME - 14);
+  });
+
+  it('is only for full screen: going back to inline takes the space away again', async () => {
+    const v = await onExerciseCard(short(), PHONE);
+    await goFullScreen(v);
+    await expect.poll(() => html(v).evaluate((el) => el.classList.contains('host-fs'))).toBe(true);
+    await send(v, { displayMode: 'inline' });
+    await expect.poll(() => html(v).evaluate((el) => el.classList.contains('host-fs'))).toBe(false);
+    expect(await html(v).evaluate((el) => el.style.getPropertyValue('--hi-t'))).toBe('');
+  });
+});
+

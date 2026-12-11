@@ -7,7 +7,7 @@ import { connectAs, signedInUser } from './support/mcp';
 
 async function realTools() {
   const { env } = createTestEnv();
-  const client = await connectAs(env, await signedInUser(env, 'owner@example.com'), undefined, { isAdmin: true });
+  const client = await connectAs(env, await signedInUser(env, 'owner@example.com'), undefined, { isAdmin: true, telegramBot: 'fitwell_coach_bot' }); // with a bot: the page is checked against every tool the server can offer
   return (await client.listTools()).tools;
 }
 

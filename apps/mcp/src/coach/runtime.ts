@@ -52,6 +52,7 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
       user,
       mailer: mailerFor(env),
       contact: env.CONTACT_EMAIL,
+      chatApps: true,
       // Not offered to the coach (CHAT_EXCLUDED): removing an account is for Claude or the support email.
       deleteAccount: async () => {
         throw new Error('Not available in chat.');

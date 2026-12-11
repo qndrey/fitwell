@@ -471,13 +471,11 @@ describe('connect_chat_app', () => {
     expect((await call(client, 'connect_chat_app', { channel: 'telegram' })).data.alreadyConnected).toBe(true);
   });
 
-  it('says Telegram is not set up when the server has no bot', async () => {
+  it('is not offered at all when the server has no bot', async () => {
     const { env } = createTestEnv();
-    const { connectAs, call, signedInUser: signIn } = await import('./support/mcp');
+    const { connectAs, signedInUser: signIn } = await import('./support/mcp');
     const client = await connectAs(env, await signIn(env, 'ana@example.com'));
-    const r = await call(client, 'connect_chat_app', { channel: 'telegram' });
-    expect(r.isError).toBe(true);
-    expect(r.text).toContain('not set up');
+    expect((await client.listTools()).tools.map((t) => t.name)).not.toContain('connect_chat_app');
   });
 });
 

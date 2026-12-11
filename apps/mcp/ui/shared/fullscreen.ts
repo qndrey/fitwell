@@ -8,6 +8,34 @@ export const APP_CAPABILITIES = { availableDisplayModes: ['inline', 'fullscreen'
 
 export type DisplayMode = 'inline' | 'fullscreen';
 
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * What a phone host covers in full screen when it does not say: measured on a screenshot of Claude's phone app, whose title pill sits over the top of the
+ * view (about 104 pt, the status bar included) and whose message box sits over the bottom (about 96 pt). A guess for a host that reports nothing:
+ * a host that reports its own insets is believed instead (see `insetsFor`).
+ */
+export const PHONE_COVERED: Insets = { top: 104, right: 0, bottom: 96, left: 0 };
+
+const NONE: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/**
+ * The space a view should keep clear of the host's own controls in full screen: what the host reports (`safeAreaInsets`) when it reports any, else, on a
+ * phone, `PHONE_COVERED`, else nothing (a desktop frame has no controls on top of it). Inline the frame is the view's own, so nothing is kept clear.
+ */
+export function insetsFor(ctx: { displayMode?: string; safeAreaInsets?: Partial<Insets>; platform?: string } | undefined, mode: DisplayMode): Insets {
+  if (mode !== 'fullscreen') return NONE;
+  const g = ctx?.safeAreaInsets;
+  const given: Insets = { top: g?.top ?? 0, right: g?.right ?? 0, bottom: g?.bottom ?? 0, left: g?.left ?? 0 };
+  if (given.top || given.right || given.bottom || given.left) return given;
+  return ctx?.platform === 'mobile' ? PHONE_COVERED : NONE;
+}
+
 const STYLE = `
 .fs-row{display:flex;justify-content:flex-end;padding:6px 10px 0;margin:0}
 .fs-row[hidden]{display:none}
@@ -15,6 +43,9 @@ const STYLE = `
 .fs-toggle:focus-visible{outline:2px solid var(--color-ring-primary,currentColor);outline-offset:2px}
 .fs-toggle svg,.fs-icon svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fs-icon[hidden]{display:none}
+/* Full screen on a host that lays its own controls over the view: keep clear of them. The player (html.fullscreen) pads its own frame, the pages their body. */
+html.host-fs:not(.fullscreen) body{box-sizing:border-box;padding:var(--hi-t,0px) var(--hi-r,0px) var(--hi-b,0px) var(--hi-l,0px)}
+html.host-fs.fullscreen #app{box-sizing:border-box;padding:var(--hi-t,0px) var(--hi-r,0px) var(--hi-b,0px) var(--hi-l,0px)}
 .fs-icon svg{width:20px;height:20px;stroke-width:1.75}
 `;
 
@@ -39,6 +70,18 @@ function addStyle(doc: Document) {
   style.id = 'fs-style';
   style.textContent = STYLE;
   doc.head.append(style);
+}
+
+/** Sets (or clears) the space kept clear of the host's controls on the page itself, where the CSS above reads it. */
+function applyInsets(doc: Document, insets: Insets) {
+  const root = doc.documentElement;
+  const any = insets.top || insets.right || insets.bottom || insets.left;
+  root.classList.toggle('host-fs', Boolean(any));
+  const set = (name: string, px: number) => (px ? root.style.setProperty(name, `${px}px`) : root.style.removeProperty(name));
+  set('--hi-t', any ? insets.top : 0);
+  set('--hi-r', any ? insets.right : 0);
+  set('--hi-b', any ? insets.bottom : 0);
+  set('--hi-l', any ? insets.left : 0);
 }
 
 export interface FullscreenControl {
@@ -72,6 +115,7 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
 
   let mode: DisplayMode = 'inline';
   let told: DisplayMode | null = null;
+  let ctx: ReturnType<App['getHostContext']>;
   let busy = false;
   const render = () => {
     const full = mode === 'fullscreen';
@@ -85,13 +129,14 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
     }
     button.setAttribute('aria-label', full ? 'Exit full screen' : 'Show this full screen');
     button.title = full ? 'Exit full screen' : 'Full screen';
+    applyInsets(doc, insetsFor(ctx, mode));
     if (told !== mode) {
       told = mode;
       opts.onMode?.(mode);
     }
   };
   const sync = () => {
-    const ctx = app.getHostContext();
+    ctx = app.getHostContext();
     button.hidden = !ctx?.availableDisplayModes?.includes('fullscreen');
     if (ctx?.displayMode === 'fullscreen' || ctx?.displayMode === 'inline') mode = ctx.displayMode;
     render();

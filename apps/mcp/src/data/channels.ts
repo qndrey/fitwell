@@ -119,14 +119,14 @@ export interface UsageDay {
   costMicros: number;
 }
 
-/** Adds one handled message to the person's day. A cost of null (no known price) adds tokens but no money. */
-export async function recordUsage(db: D1Database, userId: string, day: string, usage: Usage, costMicros: number | null): Promise<void> {
+/** Adds what the coach used for the person's day: `messages` of theirs (a burst answered as one turn still counts each), the tokens and the cost. */
+export async function recordUsage(db: D1Database, userId: string, day: string, usage: Usage, costMicros: number | null, messages = 1): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO coach_usage (user_id, day, messages, input_tokens, cached_tokens, output_tokens, cost_micros) VALUES (?1, ?2, 1, ?3, ?4, ?5, ?6)
-       ON CONFLICT (user_id, day) DO UPDATE SET messages = messages + 1, input_tokens = input_tokens + ?3, cached_tokens = cached_tokens + ?4, output_tokens = output_tokens + ?5, cost_micros = cost_micros + ?6`,
+      `INSERT INTO coach_usage (user_id, day, messages, input_tokens, cached_tokens, output_tokens, cost_micros) VALUES (?1, ?2, ?7, ?3, ?4, ?5, ?6)
+       ON CONFLICT (user_id, day) DO UPDATE SET messages = messages + ?7, input_tokens = input_tokens + ?3, cached_tokens = cached_tokens + ?4, output_tokens = output_tokens + ?5, cost_micros = cost_micros + ?6`,
     )
-    .bind(userId, day, usage.inputTokens + usage.cacheWriteTokens, usage.cachedInputTokens, usage.outputTokens, costMicros ?? 0)
+    .bind(userId, day, usage.inputTokens + usage.cacheWriteTokens, usage.cachedInputTokens, usage.outputTokens, costMicros ?? 0, messages)
     .run();
 }
 

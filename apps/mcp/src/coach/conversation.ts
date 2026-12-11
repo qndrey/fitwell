@@ -6,7 +6,7 @@
 //
 // A person is never handled twice at once: process() does not start while another one runs, and what arrives meanwhile waits in storage.
 import { runTurn, declinePending, type PendingConfirm, type TurnDeps, type TurnInput, type TurnResult } from './loop';
-import { costMicros } from './pricing';
+import { addUsage, costOrWorstCase, noUsage } from './pricing';
 import type { Block, ModelErrorKind, Msg, Usage } from './types';
 import { MediaError, type Channel, type ChannelSender, type CoachReply, type MediaRef, type Recipient } from '../channels/types';
 
@@ -20,6 +20,8 @@ export const HISTORY_IDLE_MS = 48 * 3_600_000;
 export const STORED_RESULT_CHARS = 6_000;
 /** "typing…" lasts a few seconds in the apps, so it is repeated this often while a turn runs. */
 export const TYPING_EVERY_MS = 4_000;
+/** Photos and voice notes read in one turn: a burst of them is one answer, and each costs to fetch, transcribe or read. */
+export const MAX_MEDIA_PER_TURN = 6;
 
 /** What a message holds when it arrives: words, and photos or voice notes still at the app (MediaRef). */
 export type InboundBlock = Block | MediaRef;
@@ -57,7 +59,8 @@ export interface ConversationParts {
   store: ConversationStore;
   startTurn(channel: Channel): Promise<TurnRuntime>;
   sender(channel: Channel): ChannelSender | undefined;
-  recordUsage(day: string, usage: Usage, costMicros: number | null): Promise<void>;
+  /** `messages`: how many of the person's messages this answered (a burst answered as one turn still counts each). */
+  recordUsage(day: string, usage: Usage, costMicros: number | null, messages: number): Promise<void>;
   /** The reply to give instead of a turn when the person has used their allowance for the day, else null. Checked before anything is sent to the model. */
   limitReply?(): Promise<string | null>;
   now?(): number;
@@ -92,7 +95,8 @@ export function compact(history: Msg[]): Msg[] {
   return out;
 }
 
-type Group = { kind: 'message'; blocks: InboundBlock[]; to: Recipient } | { kind: 'answer'; yes: boolean; id?: string; to: Recipient };
+/** `count`: how many messages of the person it holds. */
+type Group = { kind: 'message'; blocks: InboundBlock[]; to: Recipient; count: number } | { kind: 'answer'; yes: boolean; id?: string; to: Recipient; count: number };
 
 /** Consecutive messages are one; an answer to a confirmation stands alone. Each group is answered where its last item came from. */
 function group(items: Inbound[]): Group[] {
@@ -104,8 +108,9 @@ function group(items: Inbound[]): Group[] {
       if (last?.kind === 'message') {
         last.blocks.push(...i.blocks);
         last.to = to;
-      } else out.push({ kind: 'message', blocks: [...i.blocks], to });
-    } else out.push({ kind: 'answer', yes: i.yes, ...(i.id ? { id: i.id } : {}), to });
+        last.count++;
+      } else out.push({ kind: 'message', blocks: [...i.blocks], to, count: 1 });
+    } else out.push({ kind: 'answer', yes: i.yes, ...(i.id ? { id: i.id } : {}), to, count: 1 });
   }
   return out;
 }
@@ -177,6 +182,9 @@ export class Conversation {
     }
 
     let runtime: TurnRuntime | undefined;
+    // What the model was paid for during this turn, kept even if the turn then fails: a failure must not be a free retry.
+    let spent = noUsage();
+    let spentModel = '';
     const typing = this.startTyping(g.to);
     try {
       if (g.kind === 'message') {
@@ -189,14 +197,16 @@ export class Conversation {
         input = { type: 'message', content: got.blocks };
       }
       runtime = await this.parts.startTurn(g.to.channel);
-      const result: TurnResult = await runTurn(runtime.deps, history, input!);
+      const result: TurnResult = await runTurn({ ...runtime.deps, onUsage: (u, m) => ((spent = addUsage(spent, u)), (spentModel = m)) }, history, input!);
       await store.save({ history: compact(result.history), pending: result.type === 'confirm' ? result.pending : null, updatedAt: this.now() });
-      await this.parts.recordUsage(runtime.day, result.usage, costMicros(result.model, result.usage));
+      spent = noUsage(); // recorded here, once
+      await this.parts.recordUsage(runtime.day, result.usage, costOrWorstCase(result.model, result.usage), g.count);
       this.parts.log?.('turn', { channel: g.to.channel, rounds: result.rounds, model: result.model, input: result.usage.inputTokens, cached: result.usage.cachedInputTokens, output: result.usage.outputTokens });
       await this.reply(g.to, result.type === 'confirm' ? { type: 'confirm', text: result.text, action: result.action, id: result.pending.toolUseId } : { type: 'text', text: result.text, ...(result.views?.length ? { views: result.views } : {}) });
     } catch (e) {
       const kind = runtime ? runtime.classifyError(e) : 'other';
       this.parts.log?.('turn_failed', { channel: g.to.channel, kind, error: e instanceof Error ? e.message : 'unknown' });
+      if (runtime && (spent.inputTokens || spent.outputTokens || spent.cacheWriteTokens)) await this.parts.recordUsage(runtime.day, spent, costOrWorstCase(spentModel || runtime.deps.model, spent), g.count).catch(() => {});
       let text = ERROR_TEXT[kind];
       if (g.kind === 'answer') {
         // The change may already have been made before the model failed: it must not wait for a second yes (that would make it twice).
@@ -219,9 +229,15 @@ export class Conversation {
     const sender = this.parts.sender(g.to.channel);
     const blocks: Block[] = [];
     const reasons: string[] = [];
+    let media = 0;
     for (const b of g.blocks) {
       if (b.type !== 'media') {
         blocks.push(b);
+        continue;
+      }
+      if (++media > MAX_MEDIA_PER_TURN) {
+        // Not fetched, not read, not paid for: the model is told, so it can say so.
+        if (media === MAX_MEDIA_PER_TURN + 1) blocks.push({ type: 'text', text: `[More attachments were not read: at most ${MAX_MEDIA_PER_TURN} photos or voice notes at a time]` });
         continue;
       }
       try {

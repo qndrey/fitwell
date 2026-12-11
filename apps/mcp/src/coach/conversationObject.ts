@@ -46,7 +46,7 @@ export class ConversationObject extends DurableObject<CoachEnv> {
       startTurn: (channel) => startTurn(this.env, userId, channel),
       sender: (channel) => senderFor(this.env, channel),
       limitReply: () => limitReply(this.env, userId),
-      recordUsage: (day, usage, cost) => recordUsage(this.env.DB, userId, day, usage, cost),
+      recordUsage: (day, usage, cost, messages) => recordUsage(this.env.DB, userId, day, usage, cost, messages),
       log: (event, detail) => console.log('coach', event, JSON.stringify(detail)),
     });
   }

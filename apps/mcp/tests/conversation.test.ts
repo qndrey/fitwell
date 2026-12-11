@@ -65,13 +65,13 @@ async function setup(script: (ModelResponse | Error)[], opts: { now?: () => numb
   const store = new MemoryStore();
   const sent: { to: Recipient; reply: CoachReply }[] = [];
   const typed: Recipient[] = [];
-  const used: { day: string; tokens: number; cost: number | null }[] = [];
+  const used: { day: string; tokens: number; cost: number | null; messages: number }[] = [];
   let closed = 0;
   const parts: ConversationParts = {
     store,
     startTurn: async () => ({ deps: { provider, toolbox, model: 'claude-sonnet-5-5', system: COACH_SYSTEM, context: 'note' }, day: '2026-12-10', classifyError: provider.classifyError, close: async () => void closed++ }),
     sender: () => ({ send: async (to, reply) => void sent.push({ to, reply }), typing: async (to) => void typed.push(to), ...(opts.resolve ? { resolve: opts.resolve } : {}) }),
-    recordUsage: async (day, u, cost) => void used.push({ day, tokens: u.inputTokens, cost }),
+    recordUsage: async (day, u, cost, messages) => void used.push({ day, tokens: u.inputTokens, cost, messages }),
     ...(opts.limitReply ? { limitReply: opts.limitReply } : {}),
     now: opts.now,
   };
@@ -107,8 +107,47 @@ describe('a burst of messages', () => {
     await t.conv.process();
     expect(t.requests[1]!.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
     // 100 input at $2/M + 50 cached at $0.10/M + 20 output at $10/M, per turn.
-    expect(t.used).toEqual([{ day: '2026-12-10', tokens: 100, cost: 405 }, { day: '2026-12-10', tokens: 100, cost: 405 }]);
+    expect(t.used).toEqual([{ day: '2026-12-10', tokens: 100, cost: 405, messages: 1 }, { day: '2026-12-10', tokens: 100, cost: 405, messages: 1 }]);
     expect(t.closed()).toBe(2);
+  });
+});
+
+describe('what the allowance counts', () => {
+  it('counts every message of a burst, though they are answered as one turn', async () => {
+    const t = await setup([say('Got it.')]);
+    for (const w of ['a', 'b', 'c', 'd']) await t.conv.enqueue(text(w));
+    await t.conv.process();
+    expect(t.requests).toHaveLength(1);
+    expect(t.used.map((u) => u.messages)).toEqual([4]);
+  });
+
+  it('keeps what the model was paid when the turn then fails, so a failure is not a free retry', async () => {
+    const t = await setup([use('a', 'get_profile', {}), new Error('boom')]);
+    await t.conv.enqueue(text('hello'));
+    await t.conv.process();
+    expect(t.sent[0]!.reply).toMatchObject({ type: 'text' });
+    // One model call was made and paid for (the second one failed): it is recorded once, priced like any other.
+    expect(t.used).toEqual([{ day: '2026-12-10', tokens: 100, cost: 405, messages: 1 }]);
+    expect(t.store.state.history).toEqual([]);
+  });
+
+  it('records nothing for a turn that failed before the model was called', async () => {
+    const t = await setup([new Error('boom')]);
+    await t.conv.enqueue(text('hello'));
+    await t.conv.process();
+    expect(t.used).toEqual([]);
+  });
+
+  it('reads at most six photos or voice notes a turn and says so', async () => {
+    const seen: string[] = [];
+    const t = await setup([say('Looked at six.')], { resolve: async (r) => (seen.push(r.fileId), [{ type: 'image', mediaType: 'image/jpeg', data: 'QUJD' }]) });
+    const media = Array.from({ length: 9 }, (_, i) => ({ type: 'media' as const, media: 'photo' as const, fileId: `p${i}` }));
+    await t.conv.enqueue({ kind: 'message', ...tg, blocks: media, receivedAt: 0 });
+    await t.conv.process();
+    expect(seen).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', 'p5']);
+    const sent = t.requests[0]!.messages[0]!.content;
+    expect(sent.filter((b) => b.type === 'image')).toHaveLength(6);
+    expect(JSON.stringify(sent)).toContain('at most 6 photos or voice notes');
   });
 });
 

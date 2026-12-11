@@ -4,7 +4,6 @@ import { CAPABILITIES } from '../channels/registry';
 import type { Channel } from '../data/channels';
 import { mailerFor } from '../auth/mailer';
 import { cachedOff } from '../data/offCache';
-import { todayIn } from '../data/time';
 import { UserData } from '../data/userData';
 import { findUser } from '../data/users';
 import { offClient } from '../off';
@@ -12,7 +11,7 @@ import { anthropicProvider } from './providers/anthropic';
 import { COACH_SYSTEM, turnContext } from './prompt';
 import { toolboxFor } from './tools';
 import { usageOn } from '../data/channels';
-import { LIMIT_REPLY, limitsFrom, overLimit } from './limits';
+import { LIMIT_REPLY, limitsFrom, overLimit, usageDay } from './limits';
 import type { TurnRuntime } from './conversation';
 
 /** ANTHROPIC_API_KEY is a secret (wrangler secret put ANTHROPIC_API_KEY); COACH_MODEL is an optional var that overrides the default. */
@@ -45,7 +44,7 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
   const provider = anthropicProvider(new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), { refusalFallback: true });
   return {
     deps: { provider, toolbox, model: env.COACH_MODEL || DEFAULT_COACH_MODEL, system: COACH_SYSTEM, context: turnContext({ channel, now, timeZone, capabilities, contact: env.CONTACT_EMAIL }) },
-    day: todayIn(timeZone, now),
+    day: usageDay(now),
     classifyError: (e) => provider.classifyError(e),
     close: () => toolbox.close(),
   };
@@ -53,6 +52,5 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
 
 /** The "back tomorrow" reply when the person has used today's allowance (see limits.ts), else null. */
 export async function limitReply(env: CoachEnv, userId: string, now = new Date()): Promise<string | null> {
-  const day = todayIn((await new UserData(env.DB, userId).profile()).timeZone, now);
-  return overLimit(await usageOn(env.DB, userId, day), limitsFrom(env)) ? LIMIT_REPLY : null;
+  return overLimit(await usageOn(env.DB, userId, usageDay(now)), limitsFrom(env)) ? LIMIT_REPLY : null;
 }

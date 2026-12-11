@@ -22,3 +22,9 @@ export const addUsage = (a: Usage, b: Usage): Usage => ({
 });
 
 export const noUsage = (): Usage => ({ inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 });
+
+/**
+ * What a call is counted as against the daily allowance: its price, or for a model without a known price the dearest one we know. A model that is
+ * not in the table must not make the cost limit unreachable.
+ */
+export const costOrWorstCase = (model: string, u: Usage): number => costMicros(model, u) ?? costMicros('claude-opus-5-5', u)!;

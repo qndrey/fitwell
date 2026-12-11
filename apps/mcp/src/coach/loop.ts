@@ -56,6 +56,8 @@ export interface TurnDeps {
   system: string;
   context: string;
   maxRounds?: number;
+  /** Told after every model call, so what was spent is known even when the turn later fails. */
+  onUsage?(usage: Usage, model: string): void;
 }
 
 export type TurnResult = { history: Msg[]; usage: Usage; model: string; rounds: number } & (
@@ -130,6 +132,7 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
     }
     const res = await deps.provider.send({ system: deps.system, context: deps.context, messages, tools: deps.toolbox.tools, model: deps.model, maxTokens: MAX_TOKENS });
     usage = addUsage(usage, res.usage);
+    deps.onUsage?.(res.usage, res.model);
     model = res.model;
 
     if (res.stop === 'refusal') {

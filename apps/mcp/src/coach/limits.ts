@@ -7,6 +7,12 @@ export const DEFAULT_DAILY_MESSAGES = 60;
 /** One dollar a day, in millionths. */
 export const DEFAULT_DAILY_COST_MICROS = 1_000_000;
 
+/**
+ * The day the allowance is counted by: the UTC date, the same for everyone and not something a person can move by changing their time zone
+ * (a local day would give anyone who sets another zone a fresh allowance).
+ */
+export const usageDay = (now: Date = new Date()): string => now.toISOString().slice(0, 10);
+
 export interface Limits {
   messages: number;
   costMicros: number;
@@ -29,4 +35,4 @@ export function overLimit(usage: Pick<UsageDay, 'messages' | 'costMicros'>, limi
 }
 
 /** What the person is told. It does not say which limit it was or how much anything costs. */
-export const LIMIT_REPLY = 'That is all the coach can do for you today. It starts again after midnight your time. Anything you wrote since was not read, so ask again tomorrow.';
+export const LIMIT_REPLY = 'That is all the coach can do for you today. It starts again tomorrow. Anything you wrote since was not read, so ask again then.';

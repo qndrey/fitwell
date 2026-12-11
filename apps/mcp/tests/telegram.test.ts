@@ -365,15 +365,19 @@ describe('linking from Telegram with an emailed code', () => {
     expect(h.queued).toHaveLength(2);
   });
 
-  it('gives the same answer, and sends nothing, for an address that is not a Fitwell account or has never signed in', async () => {
+  it('gives the same answer, and sends nothing, for an address that is not a Fitwell account', async () => {
     const h = await harness();
-    await inviteUser(h.env.DB, 'invited@example.com');
-    for (const email of ['nobody@example.com', 'invited@example.com']) {
+    await signedInUser(h.env, 'real@example.com');
+    const answers: unknown[] = [];
+    for (const email of ['nobody@example.com', 'real@example.com']) {
       await h.post(h.msg('/start', 4242));
       await h.post(h.msg(email, 4242));
+      answers.push(texts(h).at(-1));
+      await h.post(h.msg('/cancel', 4242));
     }
-    expect(h.mails).toEqual([]);
-    expect(texts(h).filter((t) => String(t[1]).includes('emailed it a 6-digit code'))).toHaveLength(2);
+    // The chat cannot tell the two apart; only the inbox of the real one gets anything.
+    expect(answers[0]).toEqual(answers[1]);
+    expect(h.mails.map((m) => m.to)).toEqual(['real@example.com']);
     expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
   });
 
@@ -475,5 +479,91 @@ describe('connect_chat_app', () => {
     const r = await call(client, 'connect_chat_app', { channel: 'telegram' });
     expect(r.isError).toBe(true);
     expect(r.text).toContain('not set up');
+  });
+});
+
+describe('linking for someone who never signed in through Claude', () => {
+  const start = async (h: Awaited<ReturnType<typeof harness>>, email: string, id = 4242) => {
+    await h.post(h.msg('/start', id));
+    await h.post(h.msg(email, id));
+    return codeIn(h.mails.at(-1)!);
+  };
+
+  it('is sent a code like anyone invited, and after it is asked to accept the terms and the privacy notice, before anything is connected', async () => {
+    const h = await harness();
+    const friend = await inviteUser(h.env.DB, 'friend@example.com');
+    expect(friend.status).toBe('invited');
+    await h.post(h.msg(await start(h, 'friend@example.com'), 4242));
+    expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
+    const ask = texts(h).at(-1)![1] as string;
+    expect(ask).toContain('https://mcp.fitwell.test/terms');
+    expect(ask).toContain('https://mcp.fitwell.test/privacy');
+    expect(ask).toContain('outside the EU');
+    expect(ask).toContain('AGREE');
+    expect(h.queued).toEqual([]);
+  });
+
+  it('is connected, active and recorded as having consented, once they reply AGREE', async () => {
+    const h = await harness();
+    const friend = await inviteUser(h.env.DB, 'friend@example.com');
+    await h.post(h.msg(await start(h, 'friend@example.com'), 4242));
+    await h.post(h.msg('agree', 4242));
+    expect((await findIdentity(h.env.DB, 'telegram', '4242'))?.userId).toBe(friend.id);
+    const row = await h.env.DB.prepare('SELECT status, consented_at FROM users WHERE id = ?').bind(friend.id).first<{ status: string; consented_at: number | null }>();
+    expect(row!.status).toBe('active');
+    expect(row!.consented_at).not.toBeNull();
+    expect(await h.env.DB.prepare('SELECT COUNT(*) AS n FROM profiles WHERE user_id = ?').bind(friend.id).first<number>('n')).toBe(1);
+    expect(texts(h).at(-1)).toEqual(['4242', 'You are connected to Fitwell.']);
+    expect(JSON.stringify(h.queued[0]!.item)).toContain('I just connected this chat');
+  });
+
+  it('is not connected by anything but AGREE, and /cancel leaves them as they were', async () => {
+    const h = await harness();
+    const friend = await inviteUser(h.env.DB, 'friend@example.com');
+    await h.post(h.msg(await start(h, 'friend@example.com'), 4242));
+    await h.post(h.msg('sure, whatever', 4242));
+    expect(texts(h).at(-1)![1]).toContain('reply AGREE');
+    await h.post(h.msg('/cancel', 4242));
+    await h.post(h.msg('agree', 4242));
+    expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
+    expect((await h.env.DB.prepare('SELECT status, consented_at FROM users WHERE id = ?').bind(friend.id).first<{ status: string; consented_at: number | null }>())).toEqual({ status: 'invited', consented_at: null });
+  });
+
+  it('needs the code first: AGREE does not skip it', async () => {
+    const h = await harness();
+    await inviteUser(h.env.DB, 'friend@example.com');
+    await h.post(h.msg('/start', 4242));
+    await h.post(h.msg('friend@example.com', 4242));
+    await h.post(h.msg('agree', 4242));
+    expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
+  });
+
+  it('cannot be reached by a chat that did not receive the consent step: it belongs to the one that gave the code', async () => {
+    const h = await harness();
+    await inviteUser(h.env.DB, 'friend@example.com');
+    await h.post(h.msg(await start(h, 'friend@example.com'), 4242));
+    // Another Telegram account says AGREE: it has no attempt of its own.
+    await h.post(h.msg('agree', 5555));
+    expect(await findIdentity(h.env.DB, 'telegram', '5555')).toBeNull();
+  });
+
+  it('forgets the question after a while', async () => {
+    const h = await harness();
+    await inviteUser(h.env.DB, 'friend@example.com');
+    await h.post(h.msg(await start(h, 'friend@example.com'), 4242));
+    await h.env.DB.prepare('UPDATE link_attempts SET expires_at = 1').run();
+    await h.post(h.msg('agree', 4242));
+    expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
+  });
+
+  it('is not sent a code for an invitation that nobody used for 30 days, which behaves as never invited', async () => {
+    const h = await harness();
+    const inviter = await signedInUser(h.env, 'inviter@example.com');
+    const friend = await inviteUser(h.env.DB, 'late@example.com');
+    await h.env.DB.prepare('UPDATE users SET invited_by = ?, created_at = 1 WHERE id = ?').bind(inviter.id, friend.id).run();
+    await h.env.DB.prepare('INSERT INTO member_invites (id, inviter_id, email, created_at) VALUES (?, ?, ?, 1)').bind(crypto.randomUUID(), inviter.id, 'late@example.com').run();
+    await h.post(h.msg('/start', 4242));
+    await h.post(h.msg('late@example.com', 4242));
+    expect(h.mails).toEqual([]);
   });
 });

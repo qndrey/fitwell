@@ -204,7 +204,7 @@ class Ctx {
     }
     // The email and the code are typed as ordinary messages.
     if (text && !cmd) {
-      const r = await handleLinkingText({ db, mailer: this.deps.mailer, now: () => this.now, log: (e, d) => console.log('link', e, JSON.stringify(d)) }, 'telegram', externalId, text);
+      const r = await handleLinkingText({ db, mailer: this.deps.mailer, publicUrl: this.deps.publicUrl, now: () => this.now, log: (e, d) => console.log('link', e, JSON.stringify(d)) }, 'telegram', externalId, text);
       if (r) {
         this.say(chatId, r.text);
         if (r.linked) await this.complete(chatId, externalId, r.linked.userId, r.linked.displayName);

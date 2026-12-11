@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { TodayMeal, TodayQuickAdd, TodayView } from '../../src/analytics/todayTypes';
 import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
@@ -7,7 +8,7 @@ import { textButton } from '../shared/icons';
 const state = { today: null as TodayView | null, error: '', busy: new Set<string>() };
 
 const root = document.getElementById('app')!;
-const app = new App({ name: 'Fitwell today', version: '0.1.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell today', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -170,5 +171,6 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 await app.connect();
+installFullscreen(app);
 applyHost(app.getHostContext());
 render();

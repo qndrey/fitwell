@@ -154,3 +154,15 @@ li.zonerow { display: block; padding: var(--s1) 0; border-bottom: 0; }
 .next-up { display: grid; gap: var(--s2); padding: var(--s2) 0; }
 .next-up p { border-bottom: 0; padding: 0; }
 .injury { border-left: 3px solid var(--series-2, currentColor); padding-left: var(--s2, 8px); }
+
+/* The clock and the full screen icon share the title bar's slot. The icon is hidden unless the host offers full screen, so nothing moves without it. */
+.titleextra { flex: none; display: inline-flex; align-items: center; gap: var(--s1); }
+/* Full screen. Inline a card is as tall as its content and never scrolls by itself (the chat scrolls it, and the swipe belongs to the chat). In full
+   screen the view has a frame of its own: the header stays where it is, the track takes the rest of the screen, and each card scrolls inside it, so the
+   dock (sticky, at the bottom of its card) stays at the bottom of the screen. A short card still fills the screen, with its dock at the bottom.
+   The track's own height (set by the pager to the card's) is overridden. */
+html.fullscreen, html.fullscreen body { height: 100%; }
+html.fullscreen #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+html.fullscreen .head { flex: none; }
+html.fullscreen .track { flex: 1 1 auto; min-height: 0; height: auto !important; align-items: stretch; }
+html.fullscreen .slide { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }

@@ -45,8 +45,23 @@ import { registerFoodTools } from './tools/foods';
 import { registerImportTools } from './tools/import';
 import { registerPlanningTools } from './tools/planning';
 import { registerRecipeTools } from './tools/recipes';
+import { registerChatTools } from './tools/chat';
 import { registerProfileTools } from './tools/profile';
 import { registerWorkoutTools } from './tools/workout';
+
+/**
+ * The server as the register* functions see it, with every tool outside `allowed` skipped: it is never registered, so it cannot be listed or called.
+ * (Resources, which are only the views' static pages, are all kept.)
+ */
+function restrictTools(target: McpServer, allowed: ReadonlySet<string>): McpServer {
+  return new Proxy(target, {
+    get(t, prop) {
+      if (prop === 'registerTool') return (name: string, ...rest: unknown[]) => (allowed.has(name) ? (t.registerTool as (...a: unknown[]) => unknown).call(t, name, ...rest) : undefined);
+      const v: unknown = Reflect.get(t, prop, t);
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+}
 
 export interface ServerDeps {
   off: OffClient;
@@ -58,11 +73,18 @@ export interface ServerDeps {
   deleteAccount: () => Promise<void>;
   /** Opens recipe web pages; the global fetch in the Worker. */
   fetch?: typeof fetch;
+  /** Only these tools are registered (the Mini App endpoint, src/app): a page opened from a chat reaches nothing else. */
+  onlyTools?: ReadonlySet<string>;
+  /** The Telegram bot's @name, for the link connect_chat_app gives out. Without it the tool is not offered at all. */
+  telegramBot?: string;
+  /** The chat reminder settings are part of get_profile and update_profile. Default: when a Telegram bot is set up. The coach in chat sets it, whatever the bot. */
+  chatApps?: boolean;
 }
 
 /** A fresh server per request (stateless serving); module-level caches keep the datasets warm between requests. */
 export async function createServer(deps: ServerDeps): Promise<McpServer> {
-  const mcp = new McpServer({ name: 'fitwell', title: 'Fitwell', version: '0.2.0' }, { instructions: SERVER_INSTRUCTIONS });
+  const full = new McpServer({ name: 'fitwell', title: 'Fitwell', version: '0.2.0' }, { instructions: SERVER_INSTRUCTIONS });
+  const mcp = deps.onlyTools ? restrictTools(full, deps.onlyTools) : full;
   const data = new UserData(deps.db, deps.user.id);
   const workouts = new WorkoutData(deps.db, deps.user.id);
   const body = new BodyData(deps.db, deps.user.id);
@@ -85,7 +107,7 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
     nutritionist: ['suggest_targets', 'get_planning_context', 'suggest_meals', 'get_food_log', 'get_meal_plan'],
     progressCoach: ['get_progress', 'show_weekly_review', 'show_dashboard', 'get_streaks'],
   });
-  registerProfileTools(server, { data, email: deps.user.email, digests, injuries });
+  registerProfileTools(server, { data, email: deps.user.email, digests, injuries, chat: deps.chatApps ?? Boolean(deps.telegramBot) });
   registerInjuryTools(server, { data, injuries });
   registerFoodTools(server, { off: deps.off, data });
   registerFoodLogTools(server, { off: deps.off, data, plans });
@@ -114,5 +136,8 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerTransferTools(server, transfers);
   registerCoachingTools(server, coaching, data);
   registerCrewTools(server, { data, crew });
+  // Chat features are part of the tool list only where a chat app is set up: a client (ChatGPT's listing, Claude's) sees exactly the tools and the
+  // descriptions it was approved with until then, and nothing reads the chat columns of the database before their migration is applied.
+  if (deps.telegramBot) registerChatTools(server, { db: deps.db, userId: deps.user.id, telegramBot: deps.telegramBot });
   return mcp;
 }

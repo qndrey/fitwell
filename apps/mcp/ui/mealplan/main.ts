@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { MealPlanView, PlanDay, PlanMeal } from '../../src/analytics/mealPlanTypes';
 import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
@@ -8,7 +9,7 @@ type Open = { kind: 'meal'; index: number } | { kind: 'day'; day: string } | nul
 const state = { plan: null as MealPlanView | null, error: '', busy: new Set<string>(), open: null as Open };
 
 const root = document.getElementById('app')!;
-const app = new App({ name: 'Fitwell meal plan', version: '0.1.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell meal plan', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const n = (x: number) => x.toLocaleString('en-US');
@@ -191,5 +192,6 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 await app.connect();
+installFullscreen(app);
 applyHost(app.getHostContext());
 render();

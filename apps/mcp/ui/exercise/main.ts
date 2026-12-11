@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { MuscleMap } from '../../src/analytics/muscleTypes';
 import type { ExerciseGuide } from '../../src/exercises/guide';
 import { h } from '../shared/dom';
@@ -8,7 +9,7 @@ import { createMotionPlayer, isDarkTheme } from '../shared/motionView';
 import { heatColours, renderMuscleMap, type MapMode } from '../shared/muscleMap';
 
 const root = document.getElementById('app')!;
-const app = new App({ name: 'Fitwell exercise guide', version: '0.1.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell exercise guide', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 let guide: ExerciseGuide | null = null;
 /** This view also draws the muscle map (show_muscle_map), on the same body. */
 let map: MuscleMap | null = null;
@@ -107,5 +108,6 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 await app.connect();
+installFullscreen(app);
 applyHost(app.getHostContext());
 render();

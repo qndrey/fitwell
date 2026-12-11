@@ -10,8 +10,9 @@ import { json, toolError } from './result';
 
 const ACTIVITY = ['sedentary', 'light', 'moderate', 'active', 'very_active'] as const satisfies readonly ActivityLevel[];
 
-export function registerProfileTools(server: McpServer, deps: { data: UserData; email: string; digests: DigestData; injuries: InjuryData }) {
+export function registerProfileTools(server: McpServer, deps: { data: UserData; email: string; digests: DigestData; injuries: InjuryData; /** A chat app is set up: only then are the chat reminders part of the tools (see server.ts). */ chat?: boolean }) {
   const { data, digests, injuries } = deps;
+  const chat = deps.chat === true;
 
   server.registerTool(
     'get_profile',
@@ -27,12 +28,20 @@ export function registerProfileTools(server: McpServer, deps: { data: UserData; 
     async () => {
       const profile = await data.profile();
       const today = todayIn(profile.timeZone);
-      const result = { email: deps.email, today, profile, goals: await data.goals(), emailDigests: await digests.settings(), injuries: await injuries.list(today) };
+      const result = { email: deps.email, today, profile, goals: await data.goals(), emailDigests: await digests.settings(), ...(chat ? { chatReminders: await digests.chatSettings() } : {}), injuries: await injuries.list(today) };
       if (!(await data.offerSetup())) return json(result);
       const res = json({ ...result, newAccount: true });
       return { ...res, content: [...res.content, { type: 'text', text: SETUP_GUIDE }] };
     },
   );
+
+  const chatRemindersSchema = z
+    .object({
+      morning_checkin: z.boolean().optional().describe('A short message in their local morning (about 7 to 11): the day\'s goals, what is planned and what training is waiting. Only in a connected chat app'),
+      deliver_via: z.enum(['auto', 'email', 'both']).optional().describe('Where the summaries and reminders go: auto (their chat app when one is connected, else email), email only, or both'),
+    })
+    .optional()
+    .describe('Where and how the reminders reach them, and the morning check-in; only change what they asked for. They can pause every chat reminder by sending /stop in the chat');
 
   server.registerTool(
     'update_profile',
@@ -40,7 +49,7 @@ export function registerProfileTools(server: McpServer, deps: { data: UserData; 
       title: 'Update profile',
       description:
         "Changes the person's own profile: only the fields given change, the others stay. Use it only for values the person stated or confirmed in this conversation; never guess or infer sex, birth year, height, weight, activity level or allergies. " +
-        'The profile feeds their calorie estimates, allergy warnings, workout plates and meal plans, and is never shared. Weights in kg, heights in cm. email_digests turns emails to their own address on or off: only when they ask for them (a weekly summary on Sunday evening, a reminder after 3 quiet days, a morning reminder when an assigned workout is due, a Monday summary of their trainees for a coach; all off by default, each email has an unsubscribe link). A diet list (preferences, allergies, dislikes) replaces the previous list, so send the whole list; call get_profile first when unsure what is stored.',
+        (chat ? 'The profile feeds their calorie estimates, allergy warnings, workout plates and meal plans, and is never shared. Weights in kg, heights in cm. email_digests turns summaries and reminders on or off (by chat when they have a chat app connected, else by email to their own address): only when they ask for them (a weekly summary on Sunday evening, a reminder after 3 quiet days, a morning reminder when an assigned workout is due, a Monday summary of their trainees for a coach; all off by default, each email has an unsubscribe link). chat_reminders adds a morning check-in (chat only) and chooses where they go (auto, email or both). A diet list (preferences, allergies, dislikes) replaces the previous list, so send the whole list; call get_profile first when unsure what is stored.' : 'The profile feeds their calorie estimates, allergy warnings, workout plates and meal plans, and is never shared. Weights in kg, heights in cm. email_digests turns emails to their own address on or off: only when they ask for them (a weekly summary on Sunday evening, a reminder after 3 quiet days, a morning reminder when an assigned workout is due, a Monday summary of their trainees for a coach; all off by default, each email has an unsubscribe link). A diet list (preferences, allergies, dislikes) replaces the previous list, so send the whole list; call get_profile first when unsure what is stored.'),
       inputSchema: z.object({
         time_zone: z.string().refine(isTimeZone, 'An IANA time zone, e.g. "Europe/Copenhagen"').optional(),
         units: z.enum(['metric', 'imperial']).optional().describe('How to present numbers to the person; storage is always metric'),
@@ -60,7 +69,9 @@ export function registerProfileTools(server: McpServer, deps: { data: UserData; 
             assignment_reminder: z.boolean().optional().describe('One email in the morning when a workout a coach assigned them is due (up to 3 days overdue), only if they have not started it'),
           })
           .optional()
-          .describe('Email digests to the address they signed in with; only change what they asked for'),
+          .describe(chat ? 'The summaries and reminders above. They go to the person\'s connected chat app (Telegram) when there is one, else to the address they signed in with; only change what they asked for' : 'Email digests to the address they signed in with; only change what they asked for'),
+        // Only when a chat app is set up: the tool list a client sees is the same as before until then.
+        ...(chat ? { chat_reminders: chatRemindersSchema } : {}),
         diet: z
           .object({
             preferences: z.array(z.string().max(60)).max(20).optional(),
@@ -85,7 +96,10 @@ export function registerProfileTools(server: McpServer, deps: { data: UserData; 
         ...(a.diet !== undefined && { diet: Object.fromEntries(Object.entries(a.diet).filter(([, v]) => v !== undefined)) as never }),
       });
       const emailDigests = a.email_digests ? await digests.set({ ...(a.email_digests.weekly_review !== undefined && { weeklyReview: a.email_digests.weekly_review }), ...(a.email_digests.inactivity_nudge !== undefined && { inactivityNudge: a.email_digests.inactivity_nudge }), ...(a.email_digests.assignment_reminder !== undefined && { assignmentReminder: a.email_digests.assignment_reminder }), ...(a.email_digests.coach_summary !== undefined && { coachSummary: a.email_digests.coach_summary }) }) : await digests.settings();
-      return json({ profile, emailDigests });
+      // The chat reminders are read and changed only when a chat app is set up: without one they are not in the tool, and nothing here touches their columns.
+      const asked = chat ? (a as { chat_reminders?: { morning_checkin?: boolean; deliver_via?: 'auto' | 'email' | 'both' } }).chat_reminders : undefined;
+      const chatReminders = !chat ? undefined : asked ? await digests.setChat({ ...(asked.morning_checkin !== undefined && { morningCheckIn: asked.morning_checkin }), ...(asked.deliver_via !== undefined && { deliverVia: asked.deliver_via }) }) : await digests.chatSettings();
+      return json({ profile, emailDigests, ...(chatReminders ? { chatReminders } : {}) });
     },
   );
 

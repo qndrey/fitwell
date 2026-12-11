@@ -44,6 +44,8 @@ export interface TelegramDeps {
   secret: string;
   api: TelegramApi;
   mailer: Mailer;
+  /** Whether there is an AI behind the chat (COACH_AI). Off: free text, photos and voice get a fixed reply, and nothing is handed to a model. */
+  ai: boolean;
   /** Answers the messages that are plain commands, by code (T10, src/channels/plain.ts): free, and no model. Without it they go to the coach. */
   plain?(userId: string, command: PlainCommand): Promise<PlainReply>;
   /** The server's public address, for the privacy notice link (/privacy). */
@@ -58,6 +60,11 @@ export interface TelegramDeps {
 export const HELP = "I am the Fitwell coach, an AI. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today so far, /week and /streak for how you are doing, /dashboard for the charts, /water 250 to add water, /stop to pause reminders, /unlink to disconnect this chat, /privacy for how your data is used.";
 export const privacyText = (publicUrl: string) => `Fitwell's privacy notice, with what is sent where when you talk to the coach: ${publicUrl}/privacy`;
 export const NOT_A_MEMBER = 'Hi, I am the Fitwell coach. I only talk to people with a Fitwell account. If you have one, send /start to connect this chat (or ask Claude for a link). If not, you can ask for an invitation at https://fitwell.fyi.';
+export const HELP_NO_AI =
+  'I send your reminders and summaries, and I can show you your data. /today for today so far, /week and /streak for how you are doing, /dashboard and /mealplan for the charts and your plan, /water 250 to add water, and "same as yesterday" to repeat a meal. To log or plan anything else, use Fitwell in Claude or ChatGPT. /stop pauses reminders, /unlink disconnects this chat, /privacy shows how your data is used.';
+export const NO_AI_REPLY = 'I cannot chat or read photos and voice notes. ' + HELP_NO_AI;
+export const CONNECTED_NO_AI = 'You are connected. ' + HELP_NO_AI;
+const helpFor = (ai: boolean) => (ai ? HELP : HELP_NO_AI);
 export const TEXT_ONLY = 'I can read text, photos and voice notes. That kind of message I cannot read yet.';
 export const JUST_CONNECTED = 'I just connected this chat to my Fitwell account. Say hello in a line. If my account is new, start the setup.';
 export const BAD_LINK = 'That link has expired or was already used. Ask Claude for a new one, or send /start here to connect with a code.';
@@ -139,6 +146,7 @@ class Ctx {
     const c = /^c:([yn]):(.+)$/.exec(q.data ?? '');
     if (!c) return;
     clear();
+    if (!this.deps.ai) return; // no coach, so no question is waiting for a yes
     await touchInbound(db, 'telegram', identity.externalId, this.now);
     await this.deps.enqueue(identity.userId, { kind: 'answer', channel: 'telegram', externalId: identity.externalId, yes: c[1] === 'y', id: c[2]!, receivedAt: this.now });
   }
@@ -163,6 +171,8 @@ class Ctx {
 
     await touchInbound(db, 'telegram', externalId, this.now);
     // A photo or voice note goes to the coach as a reference: the file is fetched (and a voice note transcribed) when its turn runs.
+    // Without an AI there is nothing to read a photo, a voice note or a sentence: they are told what the bot does instead.
+    if (!this.deps.ai && !text) return this.say(msg.chat.id, NO_AI_REPLY);
     const media = this.media(msg);
     if (media === 'too_big') return this.say(msg.chat.id, PHOTO_TOO_BIG);
     if (media === 'too_long') return this.say(msg.chat.id, VOICE_TOO_LONG);
@@ -174,7 +184,7 @@ class Ctx {
     switch (cmd?.name) {
       case 'start':
       case 'help':
-        return this.say(msg.chat.id, HELP);
+        return this.say(msg.chat.id, helpFor(this.deps.ai));
       case 'stop':
         await db.prepare("UPDATE channel_identities SET notify = 0 WHERE channel = 'telegram' AND external_id = ?").bind(externalId).run();
         return this.say(msg.chat.id, STOPPED);
@@ -187,6 +197,7 @@ class Ctx {
     // Plain commands and the few exact phrases that always mean the same thing are answered by code: instant and free, no model.
     const plain = this.deps.plain ? parsePlain(text) : null;
     if (plain) return this.plain(identity.userId, msg.chat.id, plain);
+    if (!this.deps.ai) return this.say(msg.chat.id, NO_AI_REPLY);
     const content = text;
     await this.deps.enqueue(identity.userId, { kind: 'message', channel: 'telegram', externalId, blocks: [{ type: 'text', text: content }], receivedAt: this.now });
   }
@@ -222,7 +233,7 @@ class Ctx {
     }
     // The email and the code are typed as ordinary messages.
     if (text && !cmd) {
-      const r = await handleLinkingText({ db, mailer: this.deps.mailer, publicUrl: this.deps.publicUrl, now: () => this.now, log: (e, d) => console.log('link', e, JSON.stringify(d)) }, 'telegram', externalId, text);
+      const r = await handleLinkingText({ db, mailer: this.deps.mailer, publicUrl: this.deps.publicUrl, ai: this.deps.ai, now: () => this.now, log: (e, d) => console.log('link', e, JSON.stringify(d)) }, 'telegram', externalId, text);
       if (r) {
         this.say(chatId, r.text);
         if (r.linked) await this.complete(chatId, externalId, r.linked.userId, r.linked.displayName);
@@ -259,6 +270,8 @@ class Ctx {
     const { replaced } = await linkIdentity(db, userId, 'telegram', externalId, name, this.now);
     if (replaced) this.say(replaced.externalId, MOVED);
     await cancelLinking(db, 'telegram', externalId);
+    // With a coach it says hello (and starts the setup for a new account); without one, the person is told what the bot does.
+    if (!this.deps.ai) return this.say(externalId, HELP_NO_AI);
     await this.deps.enqueue(userId, { kind: 'message', channel: 'telegram', externalId, blocks: [{ type: 'text', text: JUST_CONNECTED }], receivedAt: this.now });
   }
 }

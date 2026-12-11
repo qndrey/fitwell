@@ -7,6 +7,7 @@
 // A person is never handled twice at once: process() does not start while another one runs, and what arrives meanwhile waits in storage.
 import { runTurn, declinePending, type PendingConfirm, type TurnDeps, type TurnInput, type TurnResult } from './loop';
 import { addUsage, costOrWorstCase, noUsage } from './pricing';
+import { AI_OFF_REPLY } from './ai';
 import { chooseTier, nextRouteState, type RouteState, type Tier } from './router';
 import type { Block, ModelErrorKind, Msg, Usage } from './types';
 import { MediaError, type Channel, type ChannelSender, type CoachReply, type MediaRef, type Recipient } from '../channels/types';
@@ -64,6 +65,8 @@ export interface ConversationParts {
   store: ConversationStore;
   /** `tier`: which model and tool set the turn runs on (T10). */
   startTurn(channel: Channel, tier: Tier): Promise<TurnRuntime>;
+  /** False when the AI is switched off (COACH_AI): a message that reaches the conversation anyway gets a fixed reply and no model is called. Default on. */
+  enabled?: boolean;
   /** False when only one model is set up: everything then runs on the smart tier. */
   routing?: boolean;
   sender(channel: Channel): ChannelSender | undefined;
@@ -171,6 +174,12 @@ export class Conversation {
     let state = await store.load();
     // Gone quiet for two days: a fresh start (a waiting confirmation is long stale too).
     if (state.updatedAt && this.now() - state.updatedAt > HISTORY_IDLE_MS) state = emptyState();
+
+    // The AI is off: nothing is read, nothing is sent to a model, and the person is told what the bot can do.
+    if (this.parts.enabled === false) {
+      await this.reply(g.to, { type: 'text', text: AI_OFF_REPLY });
+      return;
+    }
 
     // The day's allowance is used up: said once per message, and nothing is spent on it (not the model, not a photo's download, not a transcript).
     const limited = await this.parts.limitReply?.();

@@ -10,9 +10,9 @@ export function registerChatTools(server: McpServer, deps: { db: D1Database; use
     {
       title: 'Connect a chat app',
       description:
-        'Gives a link that connects the person\'s Fitwell account to a chat app, so they can also talk to their coach there (log food, ask for today\'s plan, get reminders). ' +
+        'Gives a link that connects the person\'s Fitwell account to a chat app, so Fitwell can send them reminders and summaries there and show their day, week and charts with a tap. ' +
         'Right now only Telegram. Show the link and tell them to open it on the phone where Telegram is installed, and press Start in the chat. The link works once for 15 minutes; call this again for a new one. ' +
-        'Say if a Telegram chat is already connected (alreadyConnected). Never open or paraphrase the link as if it were their data: it is theirs alone, so do not post it anywhere else.',
+        'Say if a Telegram chat is already connected (alreadyConnected). The link is theirs alone, so do not post it anywhere else.',
       inputSchema: z.object({ channel: z.enum(['telegram']).describe('The chat app') }),
       // Makes a one-time code; changes nothing they have.
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },

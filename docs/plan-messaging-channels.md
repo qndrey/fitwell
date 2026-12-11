@@ -4,6 +4,8 @@
 
 Paths are relative to `apps/mcp/`.
 
+**Where this stands (11 Dec 2026): the chat AI is off by default (T12).** The bot is a companion: reminders, summaries, your data on request, no model. Everything about the AI coach (T1, T2, T5, T9, T10, the limits and evals in T8) is built and tested but dormant until `COACH_AI=on`. Read T12 first.
+
 **Why do this:**
 - The coach can **text first**: morning plans, "you haven't logged lunch", a streak at risk. Claude chat can't do that.
 - Logging gets faster: snap a meal photo, send a voice note.
@@ -378,6 +380,29 @@ The views also appear inline in a Claude chat, in a frame that is only so tall. 
 **To try:** ask Claude on the phone for the dashboard. If a "Full screen" button shows above it, press it. If not, Claude's phone app does not offer the mode (yet), and the next step is the only way to get more room.
 
 **Step 2, not built: "Open in the phone's browser".** A view asks the host to open a link (`openLink`) and the browser shows the same view on a whole page. It needs a one-time link (about 15 minutes, used once) that starts a short session for that person's own data, reaching only the same 17 view tools as the Mini App. The link is a bearer token: anyone who gets it in that window sees that view. About 1 to 2 days with the security care that needs, and it partly reverses "web app retired", for the person's own views only (decision 1 allowed signed links). Build it only if step 1 finds no full screen on the phone, and for the views worth it (dashboard and weekly review first).
+
+---
+
+### PR T12. No AI in the chat apps, by default
+
+**The decision (after T1 to T11 were built):** the chat coach is switched off. The people the bot was meant for do not use Claude, ChatGPT or Telegram, the AI chat costs money per message and brings API keys, billing, tax, health data sent to an AI provider outside the EU and a safety burden, and nobody has said they would use or pay for it. The bot stays, as a companion for people who already use Fitwell through Claude or ChatGPT.
+
+**What the bot does with no AI** (`COACH_AI` is `off` in `wrangler.jsonc`, and anything other than exactly `on` is off):
+- **Sends** the reminders and summaries a person asks for: the weekly summary, the nudge after quiet days, the morning check-in, assigned-workout reminders, the coach summary. All of them are filled in by code from the person's data (T6), so there is no model and no cost.
+- **Shows** their own data: `/today`, `/week`, `/streak`, `/water`, "same as yesterday", and Mini App buttons for the dashboard, the weekly review, the meal plan, the muscle map and lift progress (T7, T10 plain commands).
+- **Does not** read free text, photos or voice notes. Any of them gets one fixed reply that says what the bot does and points to Claude or ChatGPT. `/help` and `/start` say it is not an AI.
+- **Linking** works as before, including for a friend who never signed in through Claude, but the consent step now says the true thing: there is no AI in the chat and nothing written there goes to one. After linking, the person is told what the bot does instead of a coach saying hello.
+- **A backstop:** if a message reaches the conversation anyway, it gets the fixed reply and no model is called.
+
+**What is off, and costs nothing while it is:** the model, `ANTHROPIC_API_KEY` (not needed), the daily limits and the cost line (nothing to count), the evals (nothing to test), routing (T10) and own API keys (T9). The code stays, tested, and `COACH_AI=on` turns it back on (then it needs the key and the two models).
+
+**The privacy notice and the terms follow the switch** (`/privacy` and `/terms` are built per request): with it off they say that nothing written to the bot goes to an AI model or provider, that the bot is not an AI, and that if an AI coach is ever switched on this notice will say so first. With it on, they describe the AI as before. A test checks both, through the real Worker.
+
+**The bot's profile** (`npm run telegram:setup`, with `COACH_AI` left unset) describes a companion, not a coach.
+
+**Still to decide, and not built:** a `/workout` command that lists the saved workouts as buttons and opens the player in the Mini App. It needs the player's tools allowed in the Mini App (more write tools than the views have now) and a check that a saved workout can be started without an AI.
+
+**Beta runbook with no AI:** 1. create the bot; 2. secrets: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME` (no Anthropic key); 3. apply migrations `0036` to `0040` and deploy; 4. `npm run telegram:setup -w @fitwell/mcp`; 5. read the privacy notice and the terms; 6. link yourself and try each command, the buttons and a reminder (run the digests by hand or wait for the hour); 7. only then invite friends who already use Fitwell in Claude or ChatGPT. The cost to watch is Cloudflare's, which is small. Steps about evals, models and cost per user apply only if the AI is switched on.
 
 ---
 

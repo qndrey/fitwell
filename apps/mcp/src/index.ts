@@ -15,6 +15,7 @@ import { cachedOff } from './data/offCache';
 import { deleteUser, findUser, inviteUser, recordLogin, type User } from './data/users';
 import { offClient } from './off';
 import { handleApp } from './app/routes';
+import { aiOn } from './coach/ai';
 import { runPlain } from './channels/plain';
 import { handleTelegram, TelegramApi, type TelegramEnv } from './channels/telegram';
 import { conversationFor } from './coach/conversationObject';
@@ -86,9 +87,9 @@ const site = {
     }
     if (url.pathname === '/unsubscribe') return handleUnsubscribe(request, { db: env.DB });
     if (url.pathname === '/import' || url.pathname === '/import/chunk' || url.pathname === '/import/finish') return handleImport(request, { db: env.DB });
-    if (url.pathname === '/privacy') return page('Fitwell privacy notice', privacyBody(env.CONTACT_EMAIL));
+    if (url.pathname === '/privacy') return page('Fitwell privacy notice', privacyBody(env.CONTACT_EMAIL, aiOn(env)));
     if (url.pathname === '/support') return page('Fitwell support', supportBody(env.CONTACT_EMAIL));
-    if (url.pathname === '/terms') return page('Fitwell terms of service', termsBody(env.CONTACT_EMAIL));
+    if (url.pathname === '/terms') return page('Fitwell terms of service', termsBody(env.CONTACT_EMAIL, aiOn(env)));
     // OpenAI's plugin portal proves we own the server's host: it gives a token, we answer it as plain text (only while the secret is set).
     if (url.pathname === '/.well-known/openai-apps-challenge' && env.OPENAI_APPS_CHALLENGE) {
       return new Response(env.OPENAI_APPS_CHALLENGE.trim(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
@@ -150,6 +151,7 @@ export default {
         secret,
         api: new TelegramApi(token),
         mailer: mailerFor(env as EnvWithOAuth),
+        ai: aiOn(env),
         publicUrl: env.PUBLIC_URL,
         plain: (userId, command) => runPlain({ db: env.DB, serverDeps: (user) => ({ off: cachedOff(env.DB, offClient()), db: env.DB, publicUrl: env.PUBLIC_URL, user, deleteAccount: async () => { throw new Error('Not available here.'); } }) }, userId, command),
         enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),

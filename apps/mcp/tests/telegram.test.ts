@@ -138,7 +138,7 @@ async function harness() {
   const forgotten: string[] = [];
   const background: Promise<unknown>[] = [];
   let n = 100;
-  const deps: TelegramDeps = { db: env.DB, secret: SECRET, api: tg.api, mailer: { send: async (m) => void mails.push(m) }, publicUrl: 'https://mcp.fitwell.test', forget: async (id) => void forgotten.push(id), enqueue: async (userId, item) => void queued.push({ userId, item }), waitUntil: (p) => void background.push(p), now: () => 1_700_000_000_000 };
+  const deps: TelegramDeps = { db: env.DB, secret: SECRET, api: tg.api, mailer: { send: async (m) => void mails.push(m) }, ai: true, publicUrl: 'https://mcp.fitwell.test', forget: async (id) => void forgotten.push(id), enqueue: async (userId, item) => void queued.push({ userId, item }), waitUntil: (p) => void background.push(p), now: () => 1_700_000_000_000 };
   const post = async (update: object, headers: Record<string, string> = { 'X-Telegram-Bot-Api-Secret-Token': SECRET }) => {
     const res = await handleTelegram(new Request('https://mcp.fitwell.test/channels/telegram', { method: 'POST', headers, body: JSON.stringify({ update_id: ++n, ...update }) }), deps);
     await Promise.all(background.splice(0));

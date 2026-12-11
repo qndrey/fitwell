@@ -27,7 +27,10 @@ export const TOO_MANY = 'That is too many codes for now. Try again in an hour.';
 export const EXPIRED = 'That took too long. Send /start to begin again.';
 export const CANCELLED = 'Cancelled.';
 export const LINKED = 'You are connected to Fitwell.';
-export const consentAsk = (publicUrl: string) => `One more thing before I connect you. Please read the terms of service (${publicUrl}/terms) and the privacy notice (${publicUrl}/privacy). In short: I am an AI, I can be wrong, and what you write here, with the Fitwell data I need to answer, is sent to an AI model outside the EU. Reply AGREE to accept, or /cancel.`;
+export const consentAsk = (publicUrl: string, ai: boolean) =>
+  `One more thing before I connect you. Please read the terms of service (${publicUrl}/terms) and the privacy notice (${publicUrl}/privacy). In short: ${
+    ai ? 'I am an AI, I can be wrong, and what you write here, with the Fitwell data I need to answer, is sent to an AI model outside the EU.' : 'I send you reminders and summaries and show you your own Fitwell data here. There is no AI in this chat, and nothing you write here goes to one.'
+  } Reply AGREE to accept, or /cancel.`;
 export const CONSENT_AGAIN = 'To connect, reply AGREE to accept the terms and the privacy notice, or /cancel.';
 export const wrongCode = (left: number) => (left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes. Send /start to begin again.');
 
@@ -43,6 +46,8 @@ export interface LinkingDeps {
   mailer: Mailer;
   /** The server's public address: where the terms and the privacy notice are. */
   publicUrl: string;
+  /** Whether there is an AI in the chat: what the consent text says goes where. */
+  ai: boolean;
   now?: () => number;
   log?: (event: string, detail: Record<string, unknown>) => void;
 }
@@ -133,7 +138,7 @@ async function askedCode(deps: LinkingDeps, channel: Channel, externalId: string
   // Someone who has not accepted the terms yet (never signed in through Claude) does so here, before anything is connected.
   if (!isConsented(user)) {
     const moved = await deps.db.prepare("UPDATE link_attempts SET step = 'consent', code_hash = NULL, attempts = 0, expires_at = ? WHERE channel = ? AND external_id = ? AND step = 'code'").bind(now + CODE_TTL_MS, channel, externalId).run();
-    return (moved.meta.changes ?? 0) === 0 ? { text: EXPIRED } : { text: consentAsk(deps.publicUrl) };
+    return (moved.meta.changes ?? 0) === 0 ? { text: EXPIRED } : { text: consentAsk(deps.publicUrl, deps.ai) };
   }
   return finish(deps, channel, externalId, a);
 }

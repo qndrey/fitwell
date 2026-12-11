@@ -154,7 +154,7 @@ describe('in the chat', () => {
     const background: Promise<unknown>[] = [];
     let plainCalls = 0;
     const deps: TelegramDeps = {
-      db: p.env.DB, secret: 'secret', api, mailer: { send: async () => {} }, publicUrl: 'https://mcp.fitwell.test', forget: async () => {},
+      db: p.env.DB, secret: 'secret', api, mailer: { send: async () => {} }, ai: true, publicUrl: 'https://mcp.fitwell.test', forget: async () => {},
       plain: async (userId, cmd) => (plainCalls++, runPlain(p.deps, userId, cmd)),
       enqueue: async (_u, item) => void queued.push(item), waitUntil: (x) => void background.push(x),
     };
@@ -205,7 +205,7 @@ describe('in the chat', () => {
     const calls: string[] = [];
     const api = new TelegramApi('T', (async (_url: string, init: { body: string }) => (calls.push(String(JSON.parse(init.body).text)), new Response(JSON.stringify({ ok: true, result: { message_id: 1 } })))) as unknown as typeof fetch);
     const bg: Promise<unknown>[] = [];
-    await handleTelegram(new Request('https://x', { method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': 'secret' }, body: JSON.stringify({ update_id: 99, message: { message_id: 1, from: { id: 1001 }, chat: { id: 1001, type: 'private' }, text: '/week' } }) }), { db: c.env.DB, secret: 'secret', api, mailer: { send: async () => {} }, publicUrl: 'https://x', forget: async () => {}, plain: fail, enqueue: async () => {}, waitUntil: (x) => void bg.push(x) });
+    await handleTelegram(new Request('https://x', { method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': 'secret' }, body: JSON.stringify({ update_id: 99, message: { message_id: 1, from: { id: 1001 }, chat: { id: 1001, type: 'private' }, text: '/week' } }) }), { db: c.env.DB, secret: 'secret', api, mailer: { send: async () => {} }, ai: true, publicUrl: 'https://x', forget: async () => {}, plain: fail, enqueue: async () => {}, waitUntil: (x) => void bg.push(x) });
     await Promise.all(bg);
     expect(calls).toEqual(['That did not work. Try again, or tell me in words.']);
   });

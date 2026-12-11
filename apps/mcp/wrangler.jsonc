@@ -31,6 +31,9 @@
     // The coach's models in chat apps (the secret ANTHROPIC_API_KEY pays for them), routed per message (src/coach/router.ts, T10): the fast one for everyday
     // messages with a short list of tools, the smart one for photos, plans, injuries and the harder questions. Set COACH_MODEL_FAST to "" to turn routing off
     // (everything then runs on the smart model with every tool). The old single COACH_MODEL still works when these two are not set.
+    // The AI in chat apps is OFF (T12): the Telegram bot sends reminders and summaries, shows your data and runs a few commands, with no model and no API key.
+    // "on" turns the coach back on (it then needs ANTHROPIC_API_KEY, and the two models below).
+    "COACH_AI": "off",
     "COACH_MODEL_FAST": "claude-haiku-5-5",
     "COACH_MODEL_SMART": "claude-sonnet-5-5"
   },

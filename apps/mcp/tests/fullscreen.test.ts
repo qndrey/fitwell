@@ -88,3 +88,39 @@ describe('the button', () => {
     await expect.poll(() => v.frame.locator('html').getAttribute('data-theme')).toBe('dark');
   }, 30_000);
 });
+
+describe('keeping clear of the host\'s own controls in full screen', () => {
+  const PHONE = { availableDisplayModes: ['inline', 'fullscreen'], platform: 'mobile' };
+  const open = (hostContext: Record<string, unknown>) => openView(dashboardHtml, empty, { hostContext });
+  const send = (v: Awaited<ReturnType<typeof open>>, params: Record<string, unknown>) => v.page.evaluate((m) => (globalThis as unknown as { window: { __send(x: unknown): void } }).window.__send(m), { jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params });
+  const padding = (v: Awaited<ReturnType<typeof open>>) => v.frame.locator('body').evaluate((el) => {
+      const cs = (globalThis as unknown as { getComputedStyle(e: Element): { paddingTop: string; paddingBottom: string } }).getComputedStyle(el);
+      return { top: cs.paddingTop, bottom: cs.paddingBottom };
+    });
+
+  it('pads the page by the insets the host reports, only while the view is full screen', async () => {
+    const v = await open(PHONE);
+    await v.frame.locator('body').waitFor();
+    expect((await padding(v)).top).toBe('0px');
+    await send(v, { displayMode: 'fullscreen', safeAreaInsets: { top: 110, right: 0, bottom: 90, left: 0 } });
+    await expect.poll(async () => (await padding(v)).top).toBe('110px');
+    expect((await padding(v)).bottom).toBe('90px');
+    await send(v, { displayMode: 'inline' });
+    await expect.poll(async () => (await padding(v)).top).toBe('0px');
+    expect((await padding(v)).bottom).toBe('0px');
+  }, 30_000);
+
+  it('a phone that reports nothing gets the default, and a frame that is not a phone gets none', async () => {
+    const phone = await open(PHONE);
+    await phone.frame.locator('body').waitFor();
+    await send(phone, { displayMode: 'fullscreen' });
+    await expect.poll(async () => (await padding(phone)).top).toBe('104px');
+    expect((await padding(phone)).bottom).toBe('96px');
+    const desk = await open(FULL);
+    await desk.frame.locator('body').waitFor();
+    await send(desk, { displayMode: 'fullscreen' });
+    await desk.page.waitForTimeout(300);
+    expect((await padding(desk)).top).toBe('0px');
+  }, 30_000);
+});
+

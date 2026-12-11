@@ -73,6 +73,7 @@ const SUPPORT: { name: string; kind: string; url: string }[] = [
 const supportLinks = SUPPORT.filter((s) => s.url !== "");
 const EMAIL = "hello@fitwell.fyi";
 const MCP_URL = "https://mcp.fitwell.fyi/mcp";
+const CHATGPT_URL = "https://chatgpt.com/plugins/plugin_asdk_app_6ae08dda0428819197d312b4f55c23e9";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -977,6 +978,13 @@ function Index() {
                 </p>
                 <CopyBox value={MCP_URL} label="connector URL" />
                 <p className="mt-3">It then shows up in the app on your phone too.</p>
+                <p className="mt-3">
+                  Using ChatGPT? Fitwell is listed there, so you can{" "}
+                  <a href={CHATGPT_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline underline-offset-4">
+                    add it from ChatGPT
+                  </a>{" "}
+                  instead of pasting the URL.
+                </p>
               </Step>
               <Step n={2} title="Sign in">
                 <p>Your assistant opens the sign-in page. Enter your email, tick the consent box and type the 6-digit code we email you. New here? Your account is created when you type it.</p>

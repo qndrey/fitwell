@@ -26,8 +26,8 @@ export const STAGES: { id: StageId; label: string; sub: string; blurb: string }[
   {
     id: "then",
     label: "Then",
-    sub: "Your data and ChatGPT",
-    blurb: "Less typing: bring in steps, sleep, runs and your history from other apps, and check how Fitwell works in ChatGPT.",
+    sub: "Your data",
+    blurb: "Less typing: bring in steps, sleep, runs and your history from other apps.",
   },
   {
     id: "after",
@@ -365,13 +365,12 @@ export const ITEMS: RoadmapItem[] = [
   },
   {
     id: "chatgpt",
-    stage: "then",
+    stage: "shipped",
     theme: "hosts",
-    status: "exploring",
-    title: "ChatGPT",
-    summary: "Testing first, no promises until it works properly.",
-    detail:
-      "Fitwell is a standard connector, so it may work in ChatGPT, but the workout player and some plans' limits are unproven. Results will be published here once tested.",
+    status: "shipped",
+    title: "Works in ChatGPT",
+    summary: "Fitwell is listed in ChatGPT and tested there.",
+    detail: "Add it from ChatGPT's directory instead of pasting the connector address. It stays invite-only.",
   },
 
   // After
@@ -484,9 +483,9 @@ export const ITEMS: RoadmapItem[] = [
     stage: "later",
     theme: "hosts",
     status: "exploring",
-    title: "ChatGPT listing and Gemini",
-    summary: "Listed in other chats' directories once Fitwell works well there.",
-    detail: "Fitwell is submitted to OpenAI's app directory and waiting for review. Gemini does not support these interactive views yet, so only text answers would work there.",
+    title: "Gemini",
+    summary: "Waiting until Gemini supports these views.",
+    detail: "Gemini does not support these interactive views yet, so only text answers would work there.",
   },
 ];
 

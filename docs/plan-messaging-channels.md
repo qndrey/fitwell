@@ -38,7 +38,7 @@ src/coach/loop.ts ── Claude API (Messages, manual tool loop)
         │  tool calls
         ▼
 src/coach/tools.ts ── MCP client connected in-process to createServer(user)
-        │                (the same 116 tools Claude uses, filtered for chat)
+        │                (the tools Claude uses, filtered for chat: 94 of the server's)
         ▼
 D1 (unchanged data model)                    src/coach/render.ts ── one reply → each app's own format
 ```
@@ -283,13 +283,13 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 **Goal:** bring the cost per active user from about $15 a month (Sonnet only) to about $2 to $5, by using a different model for different work, without changing what the coach can do.
 
-**Where the cost comes from.** Reading the numbers before changing anything: the coach sends its whole tool list and instructions with every turn, about 34,000 tokens today (116 tools, about 30,000, plus about 4,000 of instructions). That part is cached, but a cache lasts only 5 minutes, and a person logging meals hours apart almost always finds it cold. So most messages pay to write the whole thing again (1.25 times the input price), and the answer itself is a small part of the bill. For a person who logs 4 to 5 meals a day, goes to the gym 3 times a week and asks one other question a day (about 240 messages a month, assuming about 60% find a cold cache):
+**Where the cost comes from.** Reading the numbers before changing anything: the coach sends its whole tool list and instructions with every turn, about 33,000 tokens today (94 tools, about 28,000, plus about 5,000 of instructions; measured as 101,000 and 19,000 characters). That part is cached, but a cache lasts only 5 minutes, and a person logging meals hours apart almost always finds it cold. So most messages pay to write the whole thing again (1.25 times the input price), and the answer itself is a small part of the bill. For a person who logs 4 to 5 meals a day, goes to the gym 3 times a week and asks one other question a day (about 240 messages a month, assuming about 60% find a cold cache):
 
 | | Cold turn | Warm turn | Per month |
 |---|---|---|---|
-| Sonnet 5.5, all 34,000 tokens | about $0.095 | about $0.01 | about $15 |
-| Haiku 5.5, all 34,000 tokens | about $0.005 | about $0.001 | about $1 |
-| Haiku 5.5, a 25-tool set (about 12,000 tokens) | about $0.002 | under $0.001 | under $0.50 |
+| Sonnet 5.5, all 33,000 tokens | about $0.095 | about $0.01 | about $15 |
+| Haiku 5.5, all 33,000 tokens | about $0.005 | about $0.001 | about $1 |
+| Haiku 5.5, the 26-tool set (about 14,000 tokens, measured: 33,000 characters of tools plus the same 19,000 of instructions) | about $0.002 | under $0.001 | under $0.50 |
 
 These figures are my arithmetic from the price list (Sonnet $2 per million input tokens, Haiku $0.10, a cache write 1.25 times, a cache read 0.1 times), and they agree with the reference numbers below. **They are estimates until the beta shows the real split of cached and uncached tokens in `coach_usage`.** Two things follow: choosing the model matters, and so does making the part that is sent smaller. The smaller tool set helps on both tiers, so it is not an optional extra.
 
@@ -334,7 +334,7 @@ The state that routing needs (`stayOnSmart`, `failedFast`) is two optional field
 - progress: `get_progress`, `get_streaks`, `set_streak_freeze`, `show_today`.
 The list is checked against the real tools, and the pinned list of tools that ask first (`tests/coach-loop.test.ts`) is checked for both tiers: every tool in `FAST_TOOLS` that needs a yes is still marked, so a confirmation cannot be lost by moving to the cheaper tier. The tool lists are sorted and fixed per tier, so each tier has its own stable cache prefix (two caches instead of one; the numbers above already assume this).
 
-A shorter instruction text for the fast tier (about 1,000 tokens instead of about 4,000) is possible later. It is not part of this PR: measure first.
+A shorter instruction text for the fast tier is possible later, and worth more than the first estimate: measured, the instructions are 19,000 characters against 33,000 for the fast tier's tools, so they are over a third of what the fast model reads. Cutting them to a quarter would take the fast prompt from about 14,000 to about 10,000 tokens. It is not part of this PR: measure the beta first.
 
 **4. Memory:** the stored history stays at 40 messages (it is shared between tiers, and has no model-specific parts: the provider keeps only text and tool calls, so a conversation can change model at any turn). The fast tier is sent only the last 15, cut so that it never starts on a tool result whose call was dropped; the smart tier is sent all 40. Done only if the fast-tier evals still pass with it.
 

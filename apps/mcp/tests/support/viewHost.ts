@@ -12,6 +12,10 @@ export interface OpenedView {
   frame: FrameLocator;
   /** Tool calls the view made, in order. */
   calls: { name: string; args: Record<string, unknown> }[];
+  /** The display modes the view asked for (ui/request-display-mode), in order. */
+  displayRequests: string[];
+  /** What the view told the host it can do, when it said hello. */
+  appCapabilities(): Record<string, unknown> | undefined;
 }
 
 let browser: Browser | null = null;
@@ -27,13 +31,23 @@ export async function closeAll() {
   browser = null;
 }
 
-export async function openView(html: string, result: unknown, o: { theme?: 'light' | 'dark'; width?: number; tools?: (name: string, args: Record<string, unknown>) => unknown; hostCapabilities?: Record<string, unknown>; scale?: number } = {}): Promise<OpenedView> {
+export async function openView(html: string, result: unknown, o: { theme?: 'light' | 'dark'; width?: number; tools?: (name: string, args: Record<string, unknown>) => unknown; hostCapabilities?: Record<string, unknown>; /** More for the host context, e.g. availableDisplayModes. */ hostContext?: Record<string, unknown>; /** The mode the host sets when asked (default: the one asked for). */ displayModeAnswer?: (asked: string) => string; scale?: number } = {}): Promise<OpenedView> {
   const context = await browser!.newContext({ viewport: { width: o.width ?? 398, height: 1000 }, deviceScaleFactor: o.scale ?? 1 });
   contexts.push(context);
   const page = await context.newPage();
   const calls: OpenedView['calls'] = [];
+  const displayRequests: string[] = [];
+  let appCapabilities: Record<string, unknown> | undefined;
   await page.exposeFunction('__toHost', async (msg: { id?: number; method: string; params?: Record<string, unknown> }) => {
-    if (msg.method === 'ui/initialize') return { jsonrpc: '2.0', id: msg.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: o.hostCapabilities ?? {}, hostContext: { theme: o.theme ?? 'light', displayMode: 'inline', platform: 'web' } } };
+    if (msg.method === 'ui/initialize') {
+      appCapabilities = (msg.params?.appCapabilities ?? undefined) as Record<string, unknown> | undefined;
+      return { jsonrpc: '2.0', id: msg.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: o.hostCapabilities ?? {}, hostContext: { theme: o.theme ?? 'light', displayMode: 'inline', platform: 'web', ...o.hostContext } } };
+    }
+    if (msg.method === 'ui/request-display-mode') {
+      const asked = String(msg.params?.mode);
+      displayRequests.push(asked);
+      return { jsonrpc: '2.0', id: msg.id, result: { mode: o.displayModeAnswer?.(asked) ?? asked } };
+    }
     if (msg.method === 'ui/notifications/initialized') {
       setTimeout(() => void page.evaluate((r) => (globalThis as unknown as HostWindow).window.__send({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: r }), result), 0);
       return null;
@@ -64,5 +78,5 @@ export async function openView(html: string, result: unknown, o: { theme?: 'ligh
     const el = (globalThis as unknown as HostWindow).document.getElementById('v');
     if (el) el.srcdoc = h;
   }, html);
-  return { page, frame: page.frameLocator('#v'), calls };
+  return { page, frame: page.frameLocator('#v'), calls, displayRequests, appCapabilities: () => appCapabilities };
 }

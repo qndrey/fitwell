@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { WeekReview } from '../../src/analytics/reviewTypes';
 import { h, type Child } from '../shared/dom';
 import { fmtDay, monthStrip, weekStrip } from '../shared/chart';
@@ -19,7 +20,7 @@ const lastWeekOf = (r: WeekReview) => (r.period === 'month' ? addDays(r.weekStar
 const COMPARES: readonly CardKey[] = ['food', 'training', 'muscles', 'body'];
 
 const root = document.getElementById('app')!;
-const app = new App({ name: 'Fitwell weekly review', version: '0.1.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell weekly review', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 let pager: CardPager | null = null;
 /** What the live region adds to a card's name when it settles: the card's big number. */
 const spoken = new Map<string, string>();
@@ -320,5 +321,6 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 await app.connect();
+installFullscreen(app);
 applyHost(app.getHostContext());
 render();

@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { CrewConsistency, CrewFeed, CrewPerson, CrewWorkout } from '../../src/analytics/crewTypes';
 import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
@@ -7,7 +8,7 @@ import { textButton } from '../shared/icons';
 const state = { feed: null as CrewFeed | null, error: '', busy: new Set<string>() };
 
 const root = document.getElementById('app')!;
-const app = new App({ name: 'Fitwell crew', version: '0.1.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell crew', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 
 const name = (p: CrewPerson) => p.nickname ?? p.email ?? '';
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -140,5 +141,6 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 await app.connect();
+installFullscreen(app);
 applyHost(app.getHostContext());
 render();

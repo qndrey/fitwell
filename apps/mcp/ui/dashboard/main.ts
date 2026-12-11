@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { Progress } from '../../src/analytics/types';
 import { barChart, consistencyCalendar, crossesYear, fmtDay, lineChart, num, rangeLabel, stackedWeekBars, weekBars } from '../shared/chart';
 import { weekMidpoint } from '../shared/chartMath';
@@ -15,7 +16,7 @@ type CardKey = 'weight' | 'nutrition' | 'energy' | 'training' | 'volume' | 'stre
 const state = { progress: null as Progress | null, days: 90 as number, loading: false, error: '', cardKey: 'weight' as CardKey, openLift: '', measure: '', habit: 'sleep' as 'sleep' | 'steps' | 'water', volume: 'sets' as 'sets' | 'volume' };
 
 const root = document.getElementById('app')!;
-const app = new App({ name: 'Fitwell dashboard', version: '0.1.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell dashboard', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 let pager: CardPager | null = null;
 /** What the live region adds to a card's name when it settles: the card's big number. */
 const spoken = new Map<string, string>();
@@ -450,5 +451,6 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 await app.connect();
+installFullscreen(app);
 applyHost(app.getHostContext());
 render();

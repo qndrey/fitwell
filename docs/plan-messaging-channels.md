@@ -362,6 +362,23 @@ A shorter instruction text for the fast tier is possible later, and worth more t
 
 ---
 
+### PR T11. Full screen for the views, in Claude's apps
+
+The views also appear inline in a Claude chat, in a frame that is only so tall. This is about giving them the whole screen there (on the phone, mainly). It is separate from the chat apps above, but it is the same views.
+
+**Step 1, built:** a "Full screen" button (`ui/shared/fullscreen.ts`), the MCP Apps way of asking the host for the whole screen (`ui/request-display-mode`). It is in ten views: dashboard, weekly review, Today, meal plan, lift progress, exercise and muscle map, shopping list, food log, coaching and crew (not the workout player or the short milestone card).
+- A host offers a mode only if the view says it supports it, so each view now declares `availableDisplayModes: ['inline', 'fullscreen']`.
+- The button is on the page but hidden until the host's context lists `fullscreen`. **On a host that does not, nothing shows and nothing moves.** That is also the test: if Claude's phone app offers full screen, the button appears there.
+- It follows the host's answer, not the request (a host that stays inline leaves the button as it was), and follows the host's own changes (its own button, a swipe down). It listens with `addEventListener`, so each view's own theme handling is untouched.
+- The Telegram Mini App does not offer it (the page is already full height there).
+- Tested in a real Chromium for all ten views: hidden without host support, visible with it, the request and the answer, a refusing host, a host that changes the mode itself, and the theme still following the host.
+
+**To try:** ask Claude on the phone for the dashboard. If a "Full screen" button shows above it, press it. If not, Claude's phone app does not offer the mode (yet), and the next step is the only way to get more room.
+
+**Step 2, not built: "Open in the phone's browser".** A view asks the host to open a link (`openLink`) and the browser shows the same view on a whole page. It needs a one-time link (about 15 minutes, used once) that starts a short session for that person's own data, reaching only the same 17 view tools as the Mini App. The link is a bearer token: anyone who gets it in that window sees that view. About 1 to 2 days with the security care that needs, and it partly reverses "web app retired", for the person's own views only (decision 1 allowed signed links). Build it only if step 1 finds no full screen on the phone, and for the views worth it (dashboard and weekly review first).
+
+---
+
 ### PR T9. Bring your own API key (decision 7)
 
 People with their own API key pay for their own model use, and the daily limit doesn't apply to them.

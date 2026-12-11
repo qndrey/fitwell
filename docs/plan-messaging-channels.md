@@ -180,7 +180,9 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
   2. The person sends the address. If it is a Fitwell account that has signed in before (so it accepted the terms), a 6-digit code is emailed. The answer is the same for every address, so the chat can't be used to find out who has an account.
   3. The person types the code and the chat is linked.
 - Same limits as the web sign-in: 5 tries per code, 10 minutes, at most 3 codes per address and 5 per chat each hour. Codes are stored hashed and work once.
-- Migration `0037_link_attempts.sql`: `link_attempts` (one open attempt per chat account) and `link_sends` (for the hourly limits). This moves the T9 migration to `0038`.
+- Migration `0037_link_attempts.sql`: `link_attempts` (one open attempt per chat account) and `link_sends` (for the hourly limits).
+
+**Someone who never signed in through Claude** (a friend who does not use it): they can be invited like anyone, and are sent the code. After the code, the chat shows the terms and the privacy notice and connects them when they reply AGREE, which records the same consent a first sign-in does (migration `0039_link_consent.sql`: the attempt gets a third step). Without this, only people who already use Claude could ever connect, which defeats the point. An invitation unused for 30 days behaves as never invited.
 
 **In the chat:**
 - `/stop` pauses nudges for that chat, `/resume` turns them back on.
@@ -218,7 +220,7 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 **New morning check-in (opt-in, chat only):** goals, planned meals and the training waiting (an assigned workout first, else the saved workout that has waited longest), from the same data as the Today view, in the local morning (07:00 to 10:59). Nothing is sent or recorded for someone without a chat, so connecting later still gets it. Off until asked for (`chat_reminders.morning_checkin`); the coach is told it may offer it, once, after a few uses.
 
-**Migration `0038_chat_digests.sql`:** `profiles.digest_morning`, `profiles.digest_via`, and `digest_log` accepts the `morning` kind. This moves the own-keys migration (T9) to `0039`.
+**Migration `0038_chat_digests.sql`:** `profiles.digest_morning`, `profiles.digest_via`, and `digest_log` accepts the `morning` kind.
 
 *Done when:* the existing digest tests pass unchanged, and new tests cover chat delivery, `/stop`, the fallback, quiet hours and the morning check-in. (Done: `tests/digests-chat.test.ts`.)
 
@@ -245,27 +247,35 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 ### PR T8. Guardrails and the friends beta
 
-**Limits (decision 3):** enforced before the model call, using `coach_usage`. The owner's admin email gets a daily cost line in the logs.
+**Limits (decision 3), `src/coach/limits.ts`:**
+- 60 messages and $1 a day for each person, counted from `coach_usage`, checked before anything is sent to the model, a photo is fetched or a voice note is transcribed, so the refusal costs nothing. `COACH_DAILY_MESSAGES` and `COACH_DAILY_USD` override them. A value that is not a positive number is ignored, never read as "no limit".
+- Counted by the **UTC date**, not the person's local day, so changing time zone gives no fresh allowance.
+- Every message of a burst counts, though it is answered as one turn; at most 6 photos or voice notes are read in one turn; at most 50 messages can wait for a turn.
+- What the model was paid is recorded even when the turn then fails (a failure is not a free retry), and a model missing from the price table counts as the dearest known one, so the cost limit cannot be made unreachable.
+- Someone on their own key (T9) will not be limited: it is their money.
+- **For the owner:** one log line a day (06:00 UTC), `coach_cost`: people, messages, cost and the most one person used, to tune the limits from.
 
-**Bot profile:** name "Fitwell Coach", the logo as avatar, description and short description, and a privacy-policy link in BotFather.
+**Forgetting:** the conversation is erased 2 days after the last message (an alarm in the Durable Object), at once on `/unlink` or when the account is deleted. This is what the privacy notice promises, and a test keeps the two in step.
 
-**Privacy notice and terms (decision 6):** `src/auth/pages.ts`.
+**Privacy notice and terms (decision 6), `src/auth/pages.ts`:** new paragraphs, in the existing style, for what is kept, where a chat goes (Anthropic, outside the EU, with the health data the coach reads; Telegram, not end-to-end encrypted; Cloudflare Workers AI for voice), how long, and the consent given by connecting. The terms say the chat coach is an AI that can be wrong and has a daily limit. `/privacy` in the bot gives the notice to anyone, connected or not. **This is legal text in the owner's name: read it before deploying.**
 
-**Landing site:**
-- A "Talk to the coach in Telegram" button (`t.me/<bot>`) on the Claude page, as a secondary option.
-- The Lovable sync rules apply (`apps/landing/site`).
+**Bot profile:** `npm run telegram:setup` sets the name, description and commands. The picture is set in BotFather (`/setuserpic`); its privacy policy is the `/privacy` command.
 
-**Evals (`tests/coach-evals/`):** about 30 scripted conversations run against the real model by hand, not in CI. They cover:
-- logging a meal from text and from a photo;
-- a restaurant estimate;
-- an allergy warning;
-- planning a workout;
-- an off-topic question being turned down;
-- a destructive action asking first.
+**Evals (`tests/coach-evals/`), run by hand, never in CI:** 36 scripted conversations against the real model, checked by plain rules on what the coach did (which tools ran, whether it asked first) more than on its wording: logging from text, voice and photo, a restaurant estimate, allergies, targets, workouts, changes that need a yes, off-topic questions, medical and crash-diet safety, instructions hidden in data, views, brevity. `npm run coach:eval -w @fitwell/mcp` is a dry run (arranges every scenario, calls no model, costs nothing); `-- --run` spends real money (the report says how much) and writes `results/<model>-<date>.md`. Two photo scenarios are skipped until a photo is put in `tests/coach-evals/fixtures/` (`meal.jpg`, `barcode.jpg`). The harness itself is tested in CI with a fake model, and so is every scenario's setup against the real tools.
 
-Each run records the cost per conversation.
+**Landing site: not done.** A "Talk to the coach in Telegram" button needs the bot's name, which does not exist yet, and `apps/landing/site` is synced from Lovable. When the bot exists: add the button (`https://t.me/<bot>`) and move `connect_chat_app` from `UNLISTED_TOOLS` to the Tools page.
 
-**Beta:** 5–10 friends for two weeks. Afterwards, decide the model (decision 2) and the limits from real `coach_usage` numbers.
+**Beta runbook:**
+1. Create the bot with @BotFather; set its picture.
+2. Secrets (`wrangler secret put`): `ANTHROPIC_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (24 or more characters of `A-Za-z0-9_-`), `TELEGRAM_BOT_USERNAME` (without the `@`).
+3. Apply the migrations `0036` to `0039` to the remote database; the Durable Object migration runs on deploy.
+4. Deploy, then `npm run telegram:setup -w @fitwell/mcp`.
+5. Run the evals on the model chosen for the beta (`-- --run`), read the failures, and commit the report.
+6. Read the privacy notice and the terms.
+7. Invite 5 to 10 friends in the usual way. They connect with `/start` in the bot (they accept the terms there), or with `connect_chat_app` from Claude.
+8. Try by hand what tests cannot: a real voice note (Whisper may not accept Telegram's OGG/Opus), the Mini App buttons on iOS and Android, a photo of a meal and of a barcode.
+9. Watch for two weeks: the `coach_cost` line, and `SELECT day, COUNT(*), SUM(messages), SUM(cost_micros)/1e6 AS usd FROM coach_usage GROUP BY day` for the spread.
+10. Afterwards decide the model (decision 2) and the limits from the real numbers.
 
 *Done when:* the beta has run a week, cost per active user is known, and no conversation has broken a guardrail.
 
@@ -313,7 +323,7 @@ Most of the work after T9a is evals, not code. Each new model must pass them bef
 - Results are written to `tests/coach-evals/results/<model>.md`.
 - **When a provider changes the model:** re-run the evals. A model that fails is hidden from the page; people already using it get a message asking them to pick another.
 
-**Storage (migration `0039_coach_keys.sql`):**
+**Storage (migration `0040_coach_keys.sql`):**
 - Table `coach_keys`: `user_id` (primary key, deleted with the user; one active key per person), `provider` (`anthropic | openrouter | openai | gemini`), `ciphertext`, `iv`, `last4`, `model` (must be on the tested list), `created_at`, `last_ok_at`, `last_error`.
 - **Encryption:** AES-GCM with WebCrypto, using a new secret `KEY_ENCRYPTION_KEY` (32 random bytes, base64).
 - The key is decrypted only inside the turn that uses it. It is never logged, never in history and never in an error message.
@@ -515,6 +525,6 @@ A reply re-opens the window, and the coach takes over from there.
 | 2 WhatsApp | W1–W4 | ~1 week of code, plus Meta's approval time | W1 paperwork during the Telegram beta |
 | 3 iMessage | I1–I4 | ~1 week | After the Telegram beta settles the model and limits |
 
-T1–T4 are the minimum for a usable Telegram beta. T5–T7 can follow in any order.
+T1–T4 and T8 are the minimum for a Telegram beta (T8 is the limits and the privacy notice, which a beta must not go without). T5–T7 can follow in any order, and have been built.
 
 T9a needs T1 (the coach loop it puts behind `ModelProvider`) and T8 (the limit and the evals it relies on). Build the `ModelProvider` interface into T1 from the start if T9 is certain, so the loop isn't rewritten later. All of T9 works for WhatsApp and iMessage too, because the pasted-key guard sits in the shared connector path.

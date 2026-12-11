@@ -26,8 +26,11 @@
     "MAIL_FROM": "login@fitwell.fyi",
     // Contact on the privacy notice (/privacy).
     "CONTACT_EMAIL": "hello@fitwell.fyi",
-    // Comma-separated: these people also get the owner's invitation tools (list, approve, add or remove invitations from Claude).
-    "ADMIN_EMAILS": "qndrey@proton.me"
+    // Comma-separated: these people also get the owner's invitation tools (list, add or remove invitations from Claude).
+    "ADMIN_EMAILS": "qndrey@proton.me",
+    // Cloudflare Turnstile (robot check on the sign-in email step). The site key is public; the secret is set with
+    // `wrangler secret put TURNSTILE_SECRET`. The check is on only when both are present.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGqe31IADacLO96a"
   },
   // Created with --jurisdiction eu on 2026-10-13 (data stays in the EU). Local dev uses a local SQLite copy.
   "d1_databases": [{ "binding": "DB", "database_name": "fitwell", "database_id": "5cc25386-c8a7-480d-9f79-155155abb62c", "migrations_dir": "migrations" }],

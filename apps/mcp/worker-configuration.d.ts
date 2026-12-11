@@ -8,7 +8,6 @@ interface __BaseEnv_Env {
 	AI: Ai;
 	MAIL_FROM: "login@fitwell.fyi";
 	CONTACT_EMAIL: "hello@fitwell.fyi";
-	ADMIN_EMAILS: "qndrey@proton.me";
 	TURNSTILE_SITE_KEY: "0x4AAAAAAGqe31IADacLO96a";
 	COACH_AI: "off";
 	COACH_MODEL_FAST: "claude-haiku-5-5";
@@ -29,7 +28,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "MAIL_FROM" | "CONTACT_EMAIL" | "ADMIN_EMAILS" | "TURNSTILE_SITE_KEY" | "COACH_AI" | "COACH_MODEL_FAST" | "COACH_MODEL_SMART" | "DEV_UNAUTHENTICATED" | "PUBLIC_URL">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "MAIL_FROM" | "CONTACT_EMAIL" | "TURNSTILE_SITE_KEY" | "COACH_AI" | "COACH_MODEL_FAST" | "COACH_MODEL_SMART" | "DEV_UNAUTHENTICATED" | "PUBLIC_URL">> {}
 }
 declare module "*.md" {
 	const value: string;

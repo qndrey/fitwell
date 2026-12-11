@@ -444,9 +444,9 @@ describe('directory reviewer sign-in (REVIEW_LOGIN)', () => {
     expect((await (await enterEmail(REVIEW)).code(CODE)).status).toBe(400);
   });
 
-  it('is off when the secret is malformed or names an admin', async () => {
-    for (const [secret, extra] of [[`${REVIEW}:12345`, {}], [REVIEW, {}], [`${REVIEW}:${CODE}`, { ADMIN_EMAILS: `owner@example.com, ${REVIEW}` }]] as const) {
-      await withReviewLogin(secret, extra as Partial<Env>);
+  it('is off when the secret is malformed', async () => {
+    for (const secret of [`${REVIEW}:12345`, REVIEW]) {
+      await withReviewLogin(secret);
       const { code } = await enterEmail(REVIEW);
       expect(sent.map((m) => m.to)).toEqual([REVIEW]); // back to an emailed random code
       if (codeIn(sent[0]!) !== CODE) expect((await code(CODE)).status).toBe(400);

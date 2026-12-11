@@ -552,15 +552,4 @@ describe('linking for someone who never signed in through Claude', () => {
     await h.post(h.msg('agree', 4242));
     expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
   });
-
-  it('is not sent a code for an invitation that nobody used for 30 days, which behaves as never invited', async () => {
-    const h = await harness();
-    const inviter = await signedInUser(h.env, 'inviter@example.com');
-    const friend = await inviteUser(h.env.DB, 'late@example.com');
-    await h.env.DB.prepare('UPDATE users SET invited_by = ?, created_at = 1 WHERE id = ?').bind(inviter.id, friend.id).run();
-    await h.env.DB.prepare('INSERT INTO member_invites (id, inviter_id, email, created_at) VALUES (?, ?, ?, 1)').bind(crypto.randomUUID(), inviter.id, 'late@example.com').run();
-    await h.post(h.msg('/start', 4242));
-    await h.post(h.msg('late@example.com', 4242));
-    expect(h.mails).toEqual([]);
-  });
 });

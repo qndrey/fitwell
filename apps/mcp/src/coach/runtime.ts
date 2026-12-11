@@ -2,7 +2,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { CAPABILITIES } from '../channels/registry';
 import type { Channel } from '../data/channels';
-import { mailerFor } from '../auth/mailer';
 import { cachedOff } from '../data/offCache';
 import { UserData } from '../data/userData';
 import { findUser } from '../data/users';
@@ -50,8 +49,6 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
       db: env.DB,
       publicUrl: env.PUBLIC_URL,
       user,
-      mailer: mailerFor(env),
-      contact: env.CONTACT_EMAIL,
       chatApps: true,
       // Not offered to the coach (CHAT_EXCLUDED): removing an account is for Claude or the support email.
       deleteAccount: async () => {

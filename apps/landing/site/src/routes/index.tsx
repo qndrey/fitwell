@@ -638,8 +638,8 @@ const faqs = [
     a: "Generic foods come from the Danish national food database (Frida), with English names. Packaged products come from Open Food Facts.",
   },
   {
-    q: "Can I invite a friend?",
-    a: "If you already use Fitwell regularly, yes: ask your assistant to invite a friend by email address. Your friend gets one email saying you invited them and how to connect. There are a few invitations each month, so it is not for everyone at once.",
+    q: "Can I bring a friend?",
+    a: "Yes. Tell them to add Fitwell from this page and sign up with their own email address. Once they are in, ask your assistant to send them a friend request, and you choose what each of you shares.",
   },
   {
     q: "Can I do a challenge with friends?",

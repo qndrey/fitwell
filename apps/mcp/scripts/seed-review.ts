@@ -11,7 +11,7 @@
 // rows: the account is invited if it doesn't exist and keeps its id if it does (its sign-ins stay valid), so
 // running it again before each review resets the demo. Dates are relative to today, so the dashboard, the
 // weekly review and the meal plan always show the current weeks. Sign-in for this address is REVIEW_LOGIN
-// (see REVIEW.md); the account must not be in ADMIN_EMAILS.
+// (see REVIEW.md).
 import { addDays, dayDiff } from '@fitwell/core/domain/dates';
 import { friendlyFoodName } from '@fitwell/core/domain/foodNames';
 import { execFileSync } from 'node:child_process';

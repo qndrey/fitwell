@@ -8,7 +8,6 @@
 // The same limits as the web sign-in: five tries per code, ten minutes, and a few codes per address and chat per hour.
 import { linkCodeMail, type Mailer } from '../auth/mailer';
 import { randomCode, sameDigest, sha256 } from '../auth/secrets';
-import { pruneExpiredInvitations } from '../data/memberInvites';
 import { findUserByEmail, findUser, normalizeEmail, recordLogin, type User } from '../data/users';
 import type { Channel } from '../data/channels';
 
@@ -97,9 +96,8 @@ async function askedEmail(deps: LinkingDeps, channel: Channel, externalId: strin
   const count = async (k: string) => (await deps.db.prepare('SELECT COUNT(*) AS n FROM link_sends WHERE key = ? AND sent_at > ?').bind(k, hourAgo).first<number>('n'))!;
   if ((await count(keys[0]!)) > PER_EMAIL_PER_HOUR || (await count(keys[1]!)) > PER_CHAT_PER_HOUR) return { text: TOO_MANY };
 
-  // Only someone who has an account (invited, or signed in before) is sent a code; anyone else gets the same answer and no email. An invitation that
-  // nobody used in 30 days is gone, so it behaves as an address that was never invited.
-  await pruneExpiredInvitations(deps.db, now);
+  // Only someone who already has an account (made when they first signed in from Claude or ChatGPT) is sent a code; anyone else gets the same
+  // answer and no email.
   const eligible = await findUserByEmail(deps.db, email);
   const code = randomCode();
   await deps.db

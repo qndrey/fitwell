@@ -62,7 +62,7 @@ describe('the coach toolbox', () => {
   it('asks for a yes on tools that act on another person, not only on the destructive ones', async () => {
     const { toolbox } = await setup();
     const need = (n: string) => toolbox.tools.find((t) => t.name === n)?.needsConfirmation;
-    for (const name of ['send_to_friend', 'accept_friend', 'invite_to_household', 'offer_coaching', 'assign_workout', 'set_sharing', 'create_challenge', 'send_friend_invite']) {
+    for (const name of ['send_to_friend', 'accept_friend', 'invite_to_household', 'offer_coaching', 'assign_workout', 'set_sharing', 'create_challenge']) {
       expect(toolbox.tools.some((t) => t.name === name), `${name} is a real tool`).toBe(true);
       expect(need(name), name).toBe(true);
     }
@@ -85,7 +85,6 @@ describe('the coach toolbox', () => {
       'assign_program',
       'assign_workout',
       'cancel_challenge',
-      'cancel_friend_invite',
       'create_challenge',
       'create_program',
       'decline_challenge',
@@ -112,7 +111,6 @@ describe('the coach toolbox', () => {
       'save_meal_plan',
       'save_recipe',
       'save_workout_template',
-      'send_friend_invite',
       'send_to_friend',
       'set_coaching_sharing',
       'set_goals',

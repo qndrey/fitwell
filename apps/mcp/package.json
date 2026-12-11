@@ -10,7 +10,6 @@
     "dev:host": "tsx scripts/dev-host.ts",
     "deploy": "wrangler deploy",
     "db:migrate": "wrangler d1 migrations apply fitwell --local",
-    "invite": "tsx scripts/invite.ts",
     "telegram:setup": "tsx scripts/telegram-setup.ts",
     "coach:eval": "esbuild tests/coach-evals/run.ts --bundle --platform=node --format=esm --target=node22 --loader:.md=text --loader:.gz=binary --log-level=warning --outfile=.wrangler/eval/run.mjs && node .wrangler/eval/run.mjs",
     "package:openai": "tsx scripts/package-openai.ts",

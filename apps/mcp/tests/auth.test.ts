@@ -1,8 +1,9 @@
 // The whole sign-in as Claude does it: register the client, /authorize, email code or link, token, MCP call.
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mail } from '../src/auth/mailer';
 import { findUserByEmail, inviteUser } from '../src/data/users';
+import { MAX_NEW_ACCOUNTS_PER_DAY } from '../src/auth/login';
 import worker from '../src/index';
 import { createTestEnv, ctx } from './support/env';
 
@@ -149,18 +150,79 @@ describe('email sign-in', () => {
     expect(await res.json()).toEqual({ waiting: true });
   });
 
-  it('sends nothing to an address that is not invited, and shows the same page', async () => {
+  it('signs up a new address only once it has typed the emailed code', async () => {
+    const clientId = await registerClient();
+    const { b, verifier, html } = await startSignIn(clientId);
+    const page = await (await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: 'New@Example.com', consent: 'yes' }))).text();
+    // The same page and the same kind of email as for someone with an account.
+    expect(page).toContain('Check your email');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe('new@example.com');
+    // Asking for a code makes no account: an address nobody confirms never becomes one.
+    expect(await findUserByEmail(env.DB, 'new@example.com')).toBeNull();
+    const wrong = await b('/authorize', form({ step: 'code', handle: hidden(page, 'handle'), login: hidden(page, 'login'), code: '000000' }));
+    expect(wrong.status).toBe(400);
+    expect(await findUserByEmail(env.DB, 'new@example.com')).toBeNull();
+    const done = await b('/authorize', form({ step: 'code', handle: hidden(page, 'handle'), login: hidden(page, 'login'), code: codeIn(sent[0]!) }));
+    expect(done.status).toBe(302);
+    const user = await findUserByEmail(env.DB, 'new@example.com');
+    expect(user).toMatchObject({ status: 'active', invited_by: null });
+    expect(user!.consented_at).toBeGreaterThan(0);
+    const client = await mcpAs((await exchange(clientId, done.headers.get('Location')!, verifier)).access_token);
+    expect(((await client.callTool({ name: 'get_profile', arguments: {} })).structuredContent as { email: string }).email).toBe('new@example.com');
+  });
+
+  it("does not make an account when the emailed link is opened in someone else's browser", async () => {
+    const clientId = await registerClient();
+    const { b: attacker, html } = await startSignIn(clientId, browser('198.51.100.66'));
+    const page = await (await attacker('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: 'victim@example.com', consent: 'yes' }))).text();
+    const link = linkIn(sent[0]!);
+    expect((await browser('203.0.113.7')(link.pathname + link.search)).status).toBe(403);
+    expect(await (await attacker('/authorize', form({ step: 'poll', handle: hidden(page, 'handle'), login: hidden(page, 'login') }))).json()).toEqual({ waiting: true });
+    expect(await findUserByEmail(env.DB, 'victim@example.com')).toBeNull();
+  });
+
+  it('limits new addresses per IP, so a stranger cannot be flooded from one place', async () => {
+    const clientId = await registerClient();
+    const statuses: number[] = [];
+    for (let n = 0; n < 5; n++) {
+      const { b, html } = await startSignIn(clientId, browser('198.51.100.9'));
+      statuses.push((await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: `fresh${n}@example.com`, consent: 'yes' }))).status);
+    }
+    expect(statuses).toEqual([200, 200, 200, 429, 429]);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('stops creating accounts for the day at the ceiling, but still signs existing people in', async () => {
+    const t = Date.now();
+    await env.DB.batch(Array.from({ length: MAX_NEW_ACCOUNTS_PER_DAY }, (_, n) => env.DB.prepare("INSERT INTO users (id, email, status, created_at) VALUES (?, ?, 'active', ?)").bind(`u${n}`, `u${n}@example.com`, t)));
     const clientId = await registerClient();
     const { b, html } = await startSignIn(clientId);
-    const page = await (await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: 'stranger@example.com', consent: 'yes' }))).text();
-    expect(page).toContain('Check your email');
+    const res = await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: 'late@example.com', consent: 'yes' }));
+    expect(res.status).toBe(503);
     expect(sent).toHaveLength(0);
-    // Both pages say where to ask for an invite, the same for everyone.
-    expect(html).toContain('<a href="/request-access">Ask for an invite</a>');
-    expect(page).toContain('<a href="/request-access">Ask for an invite</a>');
-    // No code can work for it.
-    const res = await b('/authorize', form({ step: 'code', handle: hidden(page, 'handle'), login: hidden(page, 'login'), code: '123456' }));
-    expect(res.status).toBe(400);
+    const again = await startSignIn(clientId);
+    const ok = await again.b('/authorize', form({ step: 'email', handle: hidden(again.html, 'handle'), email: 'ana@example.com', consent: 'yes' }));
+    expect(ok.status).toBe(200);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('with sign-up closed, an unknown address gets the same page, no email and no way in', async () => {
+    const closed = { ...env, SIGNUPS_CLOSED: '1' } as unknown as Env;
+    const open = env;
+    env = closed;
+    try {
+      const clientId = await registerClient();
+      const { b, html } = await startSignIn(clientId);
+      const page = await (await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: 'stranger@example.com', consent: 'yes' }))).text();
+      expect(page).toContain('Check your email');
+      expect(sent).toHaveLength(0);
+      const res = await b('/authorize', form({ step: 'code', handle: hidden(page, 'handle'), login: hidden(page, 'login'), code: '123456' }));
+      expect(res.status).toBe(400);
+      expect(await findUserByEmail(env.DB, 'stranger@example.com')).toBeNull();
+    } finally {
+      env = open;
+    }
   });
 
   it('needs the consent box', async () => {
@@ -260,7 +322,7 @@ describe('email sign-in', () => {
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).toContain('privacy@fitwell.test');
-    expect(text).toContain('/request-access');
+    expect(text).not.toContain('/request-access');
   });
 
   it("answers OpenAI's domain challenge only while the secret is set", async () => {
@@ -362,11 +424,13 @@ describe('directory reviewer sign-in (REVIEW_LOGIN)', () => {
     expect((await open[0]!.code(CODE)).status).toBe(302);
   });
 
-  it('does nothing for an address that is not invited', async () => {
+  it('signs the reviewer up like anyone new, with the fixed code and no email, unless sign-up is closed', async () => {
     ({ env, sent } = createTestEnv({ REVIEW_LOGIN: `${REVIEW}:${CODE}` } as Partial<Env>));
     const { code } = await enterEmail(REVIEW);
     expect(sent).toHaveLength(0);
-    expect((await code(CODE)).status).toBe(400);
+    expect((await code(CODE)).status).toBe(302);
+    ({ env, sent } = createTestEnv({ REVIEW_LOGIN: `${REVIEW}:${CODE}`, SIGNUPS_CLOSED: '1' } as Partial<Env>));
+    expect((await (await enterEmail(REVIEW)).code(CODE)).status).toBe(400);
   });
 
   it('is off when the secret is malformed or names an admin', async () => {
@@ -389,5 +453,76 @@ describe('icon', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe(type);
     expect([...new Uint8Array(await res.arrayBuffer()).slice(0, 4)]).toEqual(magic);
+  });
+});
+
+describe('robot check (Turnstile)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Cloudflare's answer, by token: "good" passes, anything else fails; "down" is an unreachable service. */
+  function stubVerify() {
+    const calls: URLSearchParams[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      expect(url).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify');
+      const body = init!.body as URLSearchParams;
+      calls.push(body);
+      if (body.get('response') === 'down') throw new Error('unreachable');
+      return Response.json({ success: body.get('response') === 'good' });
+    });
+    return calls;
+  }
+
+  const withCheck = () => {
+    env = { ...env, TURNSTILE_SITE_KEY: '0xSITE', TURNSTILE_SECRET: 'secret' } as unknown as Env;
+  };
+  const ask = async (token: string | undefined, email = 'ana@example.com') => {
+    const { b, html } = await startSignIn(await registerClient());
+    const fields: Record<string, string> = { step: 'email', handle: hidden(html, 'handle'), email, consent: 'yes' };
+    if (token !== undefined) fields['cf-turnstile-response'] = token;
+    return b('/authorize', form(fields));
+  };
+
+  it('shows the widget, and lets Cloudflare load, only on the form that has it', async () => {
+    withCheck();
+    const withIt = await startSignIn(await registerClient());
+    expect(withIt.html).toContain('class="cf-turnstile" data-sitekey="0xSITE"');
+    expect(withIt.html).toContain('https://challenges.cloudflare.com/turnstile/v0/api.js');
+    expect(withIt.csp).toContain('script-src');
+    expect(withIt.csp).toContain('frame-src https://challenges.cloudflare.com');
+    env = { ...env, TURNSTILE_SECRET: '' } as unknown as Env; // half configured: off
+    const off = await startSignIn(await registerClient());
+    expect(off.html).not.toContain('cf-turnstile');
+    expect(off.csp).not.toContain('challenges.cloudflare.com');
+  });
+
+  it('sends the code when the check passes, and tells Cloudflare the secret and the IP', async () => {
+    withCheck();
+    const calls = stubVerify();
+    expect((await ask('good')).status).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect(calls[0]!.get('secret')).toBe('secret');
+    expect(calls[0]!.get('remoteip')).toBe('203.0.113.7');
+  });
+
+  it.each([['a missing token', undefined], ['an empty one', ''], ['a bad one', 'bad'], ['an oversized one', 'x'.repeat(3000)]])('stores nothing and sends nothing with %s', async (_n, token) => {
+    withCheck();
+    stubVerify();
+    const res = await ask(token, 'robot@example.com');
+    expect(res.status).toBe(403);
+    expect(sent).toHaveLength(0);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM login_requests').first<number>('n')).toBe(0);
+  });
+
+  it('fails closed when Cloudflare cannot be reached', async () => {
+    withCheck();
+    stubVerify();
+    expect((await ask('down')).status).toBe(403);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('is off, with no check and no call to Cloudflare, until both keys are set', async () => {
+    const calls = stubVerify();
+    expect((await ask(undefined)).status).toBe(200);
+    expect(calls).toHaveLength(0);
   });
 });

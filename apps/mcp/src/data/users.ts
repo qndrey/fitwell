@@ -13,6 +13,9 @@ export interface User {
   invited_by: string | null;
 }
 
+/** The strict shape an address must have before we mail it or store it. */
+export const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
+
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export function findUserByEmail(db: D1Database, email: string): Promise<User | null> {
@@ -30,6 +33,17 @@ export async function inviteUser(db: D1Database, email: string, name?: string, n
   const id = crypto.randomUUID();
   await db.prepare('INSERT INTO users (id, email, name, status, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, normalizeEmail(email), name ?? null, 'invited', now).run();
   return (await findUser(db, id))!;
+}
+
+/** Creates the account for an address that proved it owns it by typing the emailed code (or opening the link). Returns the existing person if one appeared meanwhile. */
+export async function signUpUser(db: D1Database, email: string, now = Date.now()): Promise<User> {
+  await db.prepare("INSERT OR IGNORE INTO users (id, email, name, status, created_at) VALUES (?, ?, NULL, 'invited', ?)").bind(crypto.randomUUID(), normalizeEmail(email), now).run();
+  return (await findUserByEmail(db, email))!;
+}
+
+/** Accounts made since `since` that nobody invited (open sign-ups), for the daily ceiling. */
+export async function countNewAccounts(db: D1Database, since: number): Promise<number> {
+  return (await db.prepare('SELECT COUNT(*) AS n FROM users WHERE invited_by IS NULL AND created_at > ?').bind(since).first<number>('n')) ?? 0;
 }
 
 /** After a successful sign-in with the consent box ticked. Creates the profile row on first sign-in. */

@@ -56,7 +56,7 @@ const SIZES: Record<string, [number, number]> = {
 
 const TITLE = "Fitwell";
 const DESC =
-  "A fitness and nutrition coach inside your AI assistant. Log food, plan meals, run workouts and see your progress by talking to your assistant. Invite-only, data stored in the EU.";
+  "A fitness and nutrition coach inside your AI assistant. Log food, plan meals, run workouts and see your progress by talking to your assistant. Data stored in the EU.";
 const OG_IMAGE = "https://fitwell.fyi/og.png";
 const OG_ALT = "Fitwell: train smarter and get stronger by talking to your assistant";
 const PRIVACY_URL = "https://mcp.fitwell.fyi/privacy";
@@ -73,8 +73,6 @@ const SUPPORT: { name: string; kind: string; url: string }[] = [
 const supportLinks = SUPPORT.filter((s) => s.url !== "");
 const EMAIL = "hello@fitwell.fyi";
 const MCP_URL = "https://mcp.fitwell.fyi/mcp";
-/** The invite form posts here with fetch and reads a JSON answer (the server allows this page's origins). */
-const REQUEST_ACCESS_URL = "https://mcp.fitwell.fyi/request-access";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -668,7 +666,7 @@ const faqs = [
   },
   {
     q: "What does it cost?",
-    a: "Fitwell is free while it is invite-only.",
+    a: "Fitwell is free during early access.",
   },
   {
     q: "Which devices does it work on?",
@@ -680,7 +678,7 @@ const troubles: { q: string; a: string | string[] }[] = [
   {
     q: "I didn't get a sign-in email",
     a: [
-      "Only invited addresses get one. If you haven't been invited yet, ask for one with the form in How to join, above.",
+      "Check that you typed the address you want to use. Emails are limited to a few per hour per address, so wait a little before asking again.",
       "The code comes from login@fitwell.fyi, so check your spam folder too. It lasts 10 minutes; after that, start signing in again from your assistant.",
     ],
   },
@@ -744,7 +742,7 @@ function Index() {
       </a>
       <SiteHeader>
         <a href="#join" className="whitespace-nowrap rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          Ask for an invite
+          How to join
         </a>
         <ThemeToggle />
       </SiteHeader>
@@ -765,7 +763,7 @@ function Index() {
               </p>
               <div className="mt-9 flex flex-wrap items-center gap-5">
                 <a href="#join" className="group inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 font-semibold text-primary-foreground shadow-phone transition-transform hover:-translate-y-0.5">
-                  Ask for an invite
+                  Get started
                   <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
                 </a>
                 <a href="#features" className="font-semibold text-foreground underline-offset-4 hover:underline">
@@ -773,13 +771,13 @@ function Index() {
                 </a>
               </div>
               <p className="mt-4 text-sm text-muted-foreground">
-                Already invited?{" "}
+                Ready now?{" "}
                 <a href="#connect" className="font-semibold text-foreground underline underline-offset-4">
                   Connect it to your assistant
                 </a>
               </p>
               <ul className="mt-10 flex flex-wrap gap-2 text-sm">
-                {["Invite-only", "Your Fitwell records stored in the EU", "Works in Claude, ChatGPT and Cursor"].map((f) => (
+                {["Free during early access", "Your Fitwell records stored in the EU", "Works in Claude, ChatGPT and Cursor"].map((f) => (
                   <li key={f} className="flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-muted-foreground backdrop-blur">
                     <span className="size-1.5 rounded-full bg-amber" aria-hidden />
                     {f}
@@ -934,7 +932,7 @@ function Index() {
               <h2 className="text-3xl sm:text-4xl">Support Fitwell</h2>
             </div>
             <p className="mt-6 max-w-2xl leading-relaxed text-muted-foreground">
-              Fitwell is free while it is invite-only. If it is useful to you and you would like to help keep it running, you
+              Fitwell is free during early access. If it is useful to you and you would like to help keep it running, you
               can chip in towards the running costs: hosting and the database, sign-in emails and the domain. It is entirely
               optional and changes nothing about what you can use.
             </p>
@@ -965,21 +963,14 @@ function Index() {
         <section id="join" className="scroll-mt-4 border-y bg-card/50">
           <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 md:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
             <div className="lg:sticky lg:top-28 lg:self-start">
-              <p className="text-sm font-semibold uppercase tracking-wide text-amber">Four steps, a few minutes</p>
+              <p className="text-sm font-semibold uppercase tracking-wide text-amber">Three steps, a few minutes</p>
               <h2 className="mt-3 text-3xl sm:text-5xl">How to join</h2>
               <p className="mt-5 max-w-sm leading-relaxed text-muted-foreground">
-                Ask for an invite, add the connector, sign in with a code and say hello.
+                Add the connector, sign in with a code and say hello. No waiting list: your account is made when you sign in.
               </p>
             </div>
             <ol className="space-y-8">
-              <Step n={1} title="Ask for an invite">
-                <p>Leave the email address you want to sign in with. We look at each request, and once yours is approved we email you how to connect.</p>
-                <InviteForm />
-                <p className="mt-4 text-sm">Know someone who already uses Fitwell? They can invite you from their assistant instead.</p>
-                <p className="mt-4 text-sm">Prefer email? Write to us from that address:</p>
-                <CopyBox value={EMAIL} label="email address" />
-              </Step>
-              <Step n={2} id="connect" title="Add the connector">
+              <Step n={1} id="connect" title="Add the connector">
                 <p>
                   Go to <strong className="text-foreground">Settings</strong>, then <strong className="text-foreground">Connectors</strong>,
                   then <strong className="text-foreground">Add custom connector</strong>, and paste:
@@ -987,10 +978,10 @@ function Index() {
                 <CopyBox value={MCP_URL} label="connector URL" />
                 <p className="mt-3">It then shows up in the app on your phone too.</p>
               </Step>
-              <Step n={3} title="Sign in">
-                <p>Your assistant opens the sign-in page. Enter your email, tick the consent box and type the 6-digit code.</p>
+              <Step n={2} title="Sign in">
+                <p>Your assistant opens the sign-in page. Enter your email, tick the consent box and type the 6-digit code we email you. New here? Your account is created when you type it.</p>
               </Step>
-              <Step n={4} title="Start talking" last>
+              <Step n={3} title="Start talking" last>
                 <p>
                   A good first message is <span className="font-semibold text-foreground">"Set up my Fitwell profile"</span>.
                 </p>
@@ -1052,93 +1043,6 @@ function Index() {
       </footer>
       <BackToTop />
     </div>
-  );
-}
-
-/**
- * The invite request, sent from this page so the visitor never leaves it. The fields match the form at
- * mcp.fitwell.fyi/request-access (apps/mcp/src/auth/requestAccess.ts), which answers this page in JSON.
- */
-function InviteForm() {
-  const [state, setState] = useState<{ kind: "idle" | "sending" } | { kind: "done"; message: string } | { kind: "error"; message: string }>({ kind: "idle" });
-  const field = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-
-  if (state.kind === "done") {
-    return (
-      <div role="status" className="mt-4 flex gap-3 rounded-xl border bg-card p-4 text-foreground">
-        <Check className="mt-0.5 size-5 shrink-0 text-amber" aria-hidden />
-        <p>
-          <strong>Thanks.</strong> {state.message}
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <form
-      className="mt-4 space-y-4"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setState({ kind: "sending" });
-        try {
-          const res = await fetch(REQUEST_ACCESS_URL, {
-            method: "POST",
-            headers: { Accept: "application/json" },
-            body: new FormData(e.currentTarget),
-          });
-          const data = (await res.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string } | null;
-          if (res.ok && data?.ok) setState({ kind: "done", message: data.message ?? "" });
-          else setState({ kind: "error", message: data?.error ?? `Something went wrong. Try again, or write to ${EMAIL}.` });
-        } catch {
-          setState({ kind: "error", message: `Could not reach Fitwell. Check your connection and try again, or write to ${EMAIL}.` });
-        }
-      }}
-    >
-      <div>
-        <label htmlFor="invite-email" className="text-sm font-semibold text-foreground">
-          Your email
-        </label>
-        <input id="invite-email" type="email" name="email" autoComplete="email" required maxLength={254} className={field} />
-      </div>
-      <div>
-        <label htmlFor="invite-platform" className="text-sm font-semibold text-foreground">
-          Where you will use it <span className="font-normal text-muted-foreground">(optional)</span>
-        </label>
-        <select id="invite-platform" name="platform" defaultValue="" className={field}>
-          <option value="">Not sure yet</option>
-          <option value="desktop">A desktop app</option>
-          <option value="web">A website</option>
-          <option value="iphone">iPhone</option>
-        </select>
-      </div>
-      {/* A person never sees this field; the server quietly drops a request that fills it. */}
-      <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
-        <label>
-          Leave this empty <input type="text" name="website" tabIndex={-1} autoComplete="off" />
-        </label>
-      </div>
-      <div className="flex items-start gap-2.5">
-        <input id="invite-consent" type="checkbox" name="consent" value="yes" required className="mt-1 size-4 shrink-0 accent-primary" />
-        <label htmlFor="invite-consent" className="text-sm">
-          Keep my email address until you have answered (at most 30 days) so you can approve or decline it.{" "}
-          <a href={PRIVACY_URL} className="font-semibold text-foreground underline underline-offset-4">
-            Privacy notice
-          </a>
-        </label>
-      </div>
-      {state.kind === "error" && (
-        <p role="alert" className="flex gap-2 text-sm text-destructive">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {state.message}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={state.kind === "sending"}
-        className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
-      >
-        <Mail className="size-4" aria-hidden /> {state.kind === "sending" ? "Sending…" : "Ask for an invite"}
-      </button>
-    </form>
   );
 }
 

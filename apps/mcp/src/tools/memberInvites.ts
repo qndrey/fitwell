@@ -16,8 +16,7 @@ import {
   reserveInvite,
   standing,
 } from '../data/memberInvites';
-import { deleteInviteRequest, EMAIL } from '../data/inviteRequests';
-import { findUser, findUserByEmail, normalizeEmail } from '../data/users';
+import { EMAIL, findUser, findUserByEmail, normalizeEmail } from '../data/users';
 import { json, toolError } from './result';
 
 export interface MemberInviteDeps {
@@ -142,9 +141,8 @@ export function registerMemberInviteTools(server: McpServer, deps: MemberInviteD
         console.log('member invite', JSON.stringify({ inviter: me.id, outcome: 'mail_failed' }));
         await deps.db.prepare('DELETE FROM users WHERE id = ?').bind(personId).run();
         await releaseInvite(deps.db, logId);
-        return toolError('I could not send the email, so nothing was invited. Try again, or tell them yourself to ask for an invite at fitwell.fyi.');
+        return toolError('I could not send the email, so nothing was invited. Try again, or tell them yourself to add Fitwell from fitwell.fyi.');
       }
-      await deleteInviteRequest(deps.db, to);
       console.log('member invite', JSON.stringify({ inviter: me.id, outcome: 'sent' }));
       return json(answer);
     },

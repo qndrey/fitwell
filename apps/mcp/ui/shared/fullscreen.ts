@@ -1,4 +1,4 @@
-// A "Full screen" button for the views that are better with room (dashboard, review, plans, the workout player): the MCP Apps way of asking the host
+// A full screen icon for the views that are better with room (dashboard, review, plans, the workout player): the MCP Apps way of asking the host
 // for the whole screen (ui/request-display-mode). It appears only when the host says it can (availableDisplayModes lists "fullscreen"): on a host that
 // cannot, nothing shows and nothing changes. Which hosts can is theirs to say, so this is also how to find out whether Claude's phone app does.
 import type { App } from '@modelcontextprotocol/ext-apps';
@@ -37,16 +37,15 @@ export function insetsFor(ctx: { displayMode?: string; safeAreaInsets?: Partial<
 }
 
 const STYLE = `
-.fs-row{display:flex;justify-content:flex-end;padding:6px 10px 0;margin:0}
-.fs-row[hidden]{display:none}
-.fs-toggle{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border:1px solid var(--color-border-primary,rgba(128,128,128,.4));border-radius:999px;background:var(--color-background-secondary,transparent);color:var(--color-text-secondary,inherit);font:inherit;font-size:13px;cursor:pointer}
-.fs-toggle:focus-visible{outline:2px solid var(--color-ring-primary,currentColor);outline-offset:2px}
-.fs-toggle svg,.fs-icon svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fs-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;margin:-6px -6px -6px 0;padding:0;border:0;border-radius:999px;background:transparent;color:inherit;cursor:pointer}
 .fs-icon[hidden]{display:none}
+.fs-icon:focus-visible{outline:2px solid var(--color-ring-primary,currentColor);outline-offset:-2px}
+.fs-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+/* A page without a header line of its own: the icon floats in the corner and takes no room. */
+.fs-icon.fs-float{position:absolute;top:calc(var(--hi-t,0px) + 4px);right:calc(var(--hi-r,0px) + 4px);margin:0;z-index:5}
 /* Full screen on a host that lays its own controls over the view: keep clear of them. The player (html.fullscreen) pads its own frame, the pages their body. */
 html.host-fs:not(.fullscreen) body{box-sizing:border-box;padding:var(--hi-t,0px) var(--hi-r,0px) var(--hi-b,0px) var(--hi-l,0px)}
 html.host-fs.fullscreen #app{box-sizing:border-box;padding:var(--hi-t,0px) var(--hi-r,0px) var(--hi-b,0px) var(--hi-l,0px)}
-.fs-icon svg{width:20px;height:20px;stroke-width:1.75}
 `;
 
 // Corners pointing out (enter) and in (leave), as path data.
@@ -92,13 +91,11 @@ export interface FullscreenControl {
 }
 
 export interface FullscreenOptions {
-  /** Only the icon, with the words as its accessible name: for a title bar. The default is a labelled pill. */
-  compact?: boolean;
   /** The mode the view is in now, told at the start and on every change (the host's own controls too): where a view makes room for it. */
   onMode?(mode: DisplayMode): void;
-  /** `className` of the button when compact (a title-bar button of the view's own, so it looks like its neighbours). */
+  /** An extra `className` for the button (a title-bar button of the view's own, so it looks like its neighbours). */
   buttonClass?: string;
-  /** The view's icon class, for the SVG inside a compact button. */
+  /** The view's icon class, for the SVG inside the button. */
   iconClass?: string;
 }
 
@@ -110,7 +107,7 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
   addStyle(doc);
   const button = doc.createElement('button');
   button.type = 'button';
-  button.className = opts.compact ? `fs-icon ${opts.buttonClass ?? ''}`.trim() : 'fs-toggle';
+  button.className = `fs-icon ${opts.buttonClass ?? ''}`.trim();
   button.hidden = true;
 
   let mode: DisplayMode = 'inline';
@@ -121,12 +118,7 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
     const full = mode === 'fullscreen';
     const svg = icon(doc, full ? LEAVE : ENTER);
     if (opts.iconClass) svg.setAttribute('class', opts.iconClass);
-    if (opts.compact) button.replaceChildren(svg);
-    else {
-      const label = doc.createElement('span');
-      label.textContent = full ? 'Exit full screen' : 'Full screen';
-      button.replaceChildren(svg, label);
-    }
+    button.replaceChildren(svg);
     button.setAttribute('aria-label', full ? 'Exit full screen' : 'Show this full screen');
     button.title = full ? 'Exit full screen' : 'Full screen';
     applyInsets(doc, insetsFor(ctx, mode));
@@ -163,19 +155,25 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
   return { element: button, sync };
 }
 
+/** Where a page's icon goes: an empty `.titleextra` slot of a card title bar, else the end of its first header line or title row, else (nothing like it) it floats in the corner. */
+const HOMES = ['#app .titleextra', '#app header', '#app .titlebar', '#app .top'];
+
 /**
- * The labelled button on a row at the top of the page, for the views that are plain pages. The row is there but hidden until the host offers full
- * screen. Call once, after `app.connect()`.
+ * The icon for the views that are plain pages, placed in the header line the page already has so it takes no row of its own, and kept there when the
+ * page draws itself again (it redraws by replacing its content). A page without a header line gets it floating in the corner. Hidden until the host
+ * offers full screen. Call once, after `app.connect()`.
  */
 export function installFullscreen(app: App, doc: Document = document): void {
-  const row = doc.createElement('div');
-  row.className = 'fs-row';
   const control = fullscreenControl(app, {}, doc);
-  row.append(control.element);
-  doc.body.prepend(row);
-  // The row follows the button's own hidden state.
-  const follow = () => (row.hidden = control.element.hidden);
-  new MutationObserver(follow).observe(control.element, { attributes: true, attributeFilter: ['hidden'] });
+  const button = control.element;
+  const place = () => {
+    const home = HOMES.map((q) => doc.querySelector(q)).find((el): el is Element => el !== null);
+    const target = home ?? doc.body;
+    button.classList.toggle('fs-float', !home);
+    button.classList.toggle('navbtn', home?.classList.contains('titleextra') === true);
+    if (button.parentElement !== target || target.lastElementChild !== button) target.append(button);
+  };
+  place();
+  new MutationObserver(place).observe(doc.body, { childList: true, subtree: true });
   control.sync();
-  follow();
 }

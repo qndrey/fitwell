@@ -11,6 +11,8 @@ import mealplanHtml from '../src/ui/generated/mealplan';
 import reviewHtml from '../src/ui/generated/review';
 import shoppingHtml from '../src/ui/generated/shopping';
 import todayHtml from '../src/ui/generated/today';
+import { createTestEnv } from './support/env';
+import { call, connectAs, signedInUser } from './support/mcp';
 import { closeAll, launch, openView } from './support/viewHost';
 
 beforeAll(launch, 60_000);
@@ -27,8 +29,8 @@ describe('every view that has the button', () => {
       await v.frame.locator('body').waitFor();
       await v.page.waitForTimeout(300);
       expect(v.appCapabilities()?.availableDisplayModes).toEqual(['inline', 'fullscreen']);
-      // The host did not offer full screen: the row is there but hidden, so nothing shows and nothing moves.
-      expect(await v.frame.locator('.fs-row').isHidden()).toBe(true);
+      // The host did not offer full screen: the icon is there but hidden, so nothing shows and nothing moves.
+      expect(await v.frame.locator('.fs-icon').isHidden()).toBe(true);
       expect(await v.frame.getByRole('button', { name: /full screen/i }).count()).toBe(0);
     }, 30_000);
   }
@@ -69,7 +71,7 @@ describe('the button', () => {
     const v = await open({ hostContext: { availableDisplayModes: ['inline'] } });
     await v.frame.locator('body').waitFor();
     await v.page.waitForTimeout(300);
-    expect(await v.frame.locator('.fs-row').isHidden()).toBe(true);
+    expect(await v.frame.locator('.fs-icon').isHidden()).toBe(true);
   }, 30_000);
 
   it('notices when the host changes the mode itself (its own button, a swipe down)', async () => {
@@ -121,6 +123,46 @@ describe('keeping clear of the host\'s own controls in full screen', () => {
     await send(desk, { displayMode: 'fullscreen' });
     await desk.page.waitForTimeout(300);
     expect((await padding(desk)).top).toBe('0px');
+  }, 30_000);
+});
+
+describe('the icon is in the page\'s own header, without a row or words', () => {
+  const places: [string, string][] = Object.keys(VIEWS).map((n): [string, string] => [n, n]);
+  for (const [name] of places) {
+    it(`${name}: an icon with no text, inside the header line or floating, never a row of its own`, async () => {
+      const v = await openView(VIEWS[name]!, empty, { hostContext: FULL });
+      const icon = v.frame.getByRole('button', { name: 'Show this full screen' });
+      await expect.poll(() => icon.isVisible(), { timeout: 15_000 }).toBe(true);
+      expect((await icon.textContent())?.trim()).toBe('');
+      expect(await v.frame.locator('.fs-row').count()).toBe(0);
+      // The first thing on the page is not the button: nothing was added above the page's own content.
+      expect(await v.frame.locator('body').evaluate((b) => b.firstElementChild?.classList.contains('fs-icon') ?? false)).toBe(false);
+      const b = (await icon.boundingBox())!;
+      expect(b.width).toBeGreaterThanOrEqual(40);
+      expect(b.height).toBeGreaterThanOrEqual(40);
+    }, 30_000);
+  }
+
+  it('the dashboard has it in the title bar, beside the counter, as the workout player does', async () => {
+    // The dashboard draws its title bar once it has the person's progress, so it is fed what the server really computes.
+    const env = createTestEnv().env;
+    const client = await connectAs(env, await signedInUser(env, 'ana@example.com'));
+    const progress = (await call(client, 'get_dashboard_data', { days: 90 })).data.progress;
+    const v = await openView(dashboardHtml, { content: [{ type: 'text', text: 'ok' }], structuredContent: { progress } }, { hostContext: FULL });
+    await expect.poll(() => v.frame.locator('.titlebar .titleextra').getByRole('button', { name: 'Show this full screen' }).count(), { timeout: 15_000 }).toBe(1);
+    // ...and before that, or without data, it floats in the corner and takes no room.
+    const lone = await openView(dashboardHtml, empty, { hostContext: FULL });
+    await expect.poll(() => lone.frame.locator('.fs-icon.fs-float').count(), { timeout: 15_000 }).toBe(1);
+  }, 60_000);
+
+  it('adds no height: the page is as tall with the icon as without it', async () => {
+    const height = async (host: Record<string, unknown> | undefined) => {
+      const v = await openView(todayHtml, empty, host ? { hostContext: host } : {});
+      await v.frame.locator('body').waitFor();
+      await v.page.waitForTimeout(500);
+      return v.frame.locator('body').evaluate((b) => b.scrollHeight);
+    };
+    expect(Math.abs((await height(FULL)) - (await height(undefined)))).toBeLessThanOrEqual(2);
   }, 30_000);
 });
 

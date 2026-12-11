@@ -241,6 +241,8 @@ function draw() {
   if (!pager) {
     pager = createCardPager({
       title: 'Weekly review',
+      // An empty slot in the title bar, between the counter and ›: the full screen icon is put there (ui/shared/fullscreen.ts).
+      titleExtra: h('span', { className: 'titleextra' }),
       cards: infos,
       labelRow: true,
       trackLabel: 'Review cards',

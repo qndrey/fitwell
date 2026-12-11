@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import { h } from '../shared/dom';
 import { icon } from '../shared/icons';
 import { extrasLine, macroText, NO_LIMITS, subline, type ExtraKey } from './copy';
@@ -34,7 +35,7 @@ interface Logged {
 }
 
 const root = document.getElementById('app')!;
-const app = new App({ name: 'Fitwell food log', version: '0.1.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell food log', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 let state: Logged | null = null;
 let error = '';
 
@@ -171,5 +172,6 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 await app.connect();
+installFullscreen(app);
 applyHost(app.getHostContext());
 render();

@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { LiftProgress } from '../../src/analytics/types';
 import { crossesYear, fmtDay, lineChart, num } from '../shared/chart';
 import { dayNum } from '../shared/chartMath';
@@ -11,7 +12,7 @@ const SESSIONS_SHOWN = 10;
 const state = { lift: null as LiftProgress | null, period: 365 as number, error: '' };
 
 const root = document.getElementById('app')!;
-const app = new App({ name: 'Fitwell lift progress', version: '0.1.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell lift progress', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 
 /** The sessions inside the chosen period (0 = all). */
 const inPeriod = (l: LiftProgress) => (state.period === 0 ? l.sessions : l.sessions.filter((s) => dayNum(s.day) > dayNum(l.to) - state.period));
@@ -133,5 +134,6 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 await app.connect();
+installFullscreen(app);
 applyHost(app.getHostContext());
 render();

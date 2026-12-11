@@ -30,12 +30,26 @@
     "ADMIN_EMAILS": "qndrey@proton.me",
     // Cloudflare Turnstile (robot check on the sign-in email step). The site key is public; the secret is set with
     // `wrangler secret put TURNSTILE_SECRET`. The check is on only when both are present.
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAGqe31IADacLO96a"
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGqe31IADacLO96a",
+    // The AI in chat apps is OFF (T12): the Telegram bot sends reminders and summaries, shows your data and runs a few commands, with no model and no API key.
+    // "on" turns the coach back on (it then needs ANTHROPIC_API_KEY, and the two models below).
+    "COACH_AI": "off",
+    // The coach's models in chat apps (the secret ANTHROPIC_API_KEY pays for them), routed per message (src/coach/router.ts, T10): the fast one for everyday
+    // messages with a short list of tools, the smart one for photos, plans, injuries and the harder questions. Set COACH_MODEL_FAST to "" to turn routing off
+    // (everything then runs on the smart model with every tool). The old single COACH_MODEL still works when these two are not set.
+    "COACH_MODEL_FAST": "claude-haiku-5-5",
+    "COACH_MODEL_SMART": "claude-sonnet-5-5"
   },
   // Created with --jurisdiction eu on 2026-10-13 (data stays in the EU). Local dev uses a local SQLite copy.
   "d1_databases": [{ "binding": "DB", "database_name": "fitwell", "database_id": "5cc25386-c8a7-480d-9f79-155155abb62c", "migrations_dir": "migrations" }],
   // OAuth clients, grants and tokens (stored hashed/encrypted by the library).
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "1caef8faebdb4c3081d4dfef8602773c" }],
+  // One conversation per person (src/coach/conversationObject.ts): chat history and the messages waiting for the next turn. Always created
+  // in the EU jurisdiction (conversationFor), like D1.
+  "durable_objects": { "bindings": [{ "name": "CONVERSATIONS", "class_name": "ConversationObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ConversationObject"] }],
+  // Speech to text for voice notes in chat apps (Whisper); the audio stays on Cloudflare.
+  "ai": { "binding": "AI" },
   // Fallback sender when RESEND_API_KEY is not set (local development). On the free plan only verified destination addresses can receive these.
   "send_email": [{ "name": "EMAIL" }]
 }

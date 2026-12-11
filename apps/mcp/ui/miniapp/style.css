@@ -1,0 +1,7 @@
+:root { color-scheme: light dark; --bg: #f4f1ec; --fg: #1f1d1a; --muted: #6b655d; }
+[data-theme='dark'] { --bg: #151413; --fg: #ece8e1; --muted: #9a948b; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+.status { margin: 0; padding: 32px 20px; text-align: center; color: var(--muted); }
+.status.error { color: var(--fg); }
+iframe { display: block; width: 100%; height: 100vh; border: 0; background: transparent; }
+iframe[hidden] { display: none; }

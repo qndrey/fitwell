@@ -82,6 +82,8 @@ export interface Opened {
   messages: string[];
   /** Texts the view shared with `updateModelContext`, in order. */
   contexts: string[];
+  /** The display modes the view asked for, in order. */
+  displayRequests: string[];
   sendResult(result: Record<string, unknown>): Promise<void>;
   /** Runs code inside the view's frame. */
   inView<T>(fn: () => T): Promise<T>;
@@ -98,6 +100,10 @@ export interface HostOptions {
   tools?: (name: string, args: Record<string, unknown>) => Record<string, unknown> | undefined;
   /** How long (ms) a tool call waits before the host answers it, by tool name: to see what the view shows meanwhile. */
   delay?: (name: string) => number;
+  /** More for the host context, e.g. availableDisplayModes: what makes the full screen button appear. */
+  hostContext?: Record<string, unknown>;
+  /** The mode the host sets when asked for one (default: the one asked for). */
+  displayModeAnswer?: (asked: string) => string;
   /** The browser has no WebGL (the figure is left out). */
   noWebGL?: boolean;
   /** The first tool result the host sends the view instead of the plan (a `finish_workout` summary, an unexpected result). */
@@ -164,6 +170,7 @@ export async function openView(p: WorkoutPlan | 'error', o: HostOptions = {}): P
   const calls: Opened['calls'] = [];
   const messages: string[] = [];
   const contexts: string[] = [];
+  const displayRequests: string[] = [];
   const stored = p === 'error' ? undefined : p;
   const summary = (w: WorkoutPlan) => ({
     content: [{ type: 'text', text: 'Finished.' }],
@@ -175,7 +182,7 @@ export async function openView(p: WorkoutPlan | 'error', o: HostOptions = {}): P
       return {
         jsonrpc: '2.0',
         id: msg.id,
-        result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: {}, hostContext: { theme: o.theme ?? 'light', displayMode: 'inline', platform: 'web' } },
+        result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: {}, hostContext: { theme: o.theme ?? 'light', displayMode: 'inline', platform: 'web', ...o.hostContext } },
       };
     }
     if (msg.method === 'ui/notifications/initialized') {
@@ -194,6 +201,11 @@ export async function openView(p: WorkoutPlan | 'error', o: HostOptions = {}): P
       if (name === 'get_workout' && stored) return { jsonrpc: '2.0', id: msg.id, result: planResult(stored) };
       if (name === 'finish_workout') return { jsonrpc: '2.0', id: msg.id, result: o.finish === 'error' || !stored ? { content: [{ type: 'text', text: 'failed' }], isError: true } : summary(stored) };
       return { jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: 'ok' }] } };
+    }
+    if (msg.method === 'ui/request-display-mode') {
+      const asked = String(msg.params?.mode);
+      displayRequests.push(asked);
+      return { jsonrpc: '2.0', id: msg.id, result: { mode: o.displayModeAnswer?.(asked) ?? asked } };
     }
     if (msg.method === 'ui/message') {
       const content = (msg.params?.content ?? []) as { text?: string }[];
@@ -233,6 +245,7 @@ export async function openView(p: WorkoutPlan | 'error', o: HostOptions = {}): P
     calls,
     messages,
     contexts,
+    displayRequests,
     sendResult: async (result) => {
       await page.evaluate((r) => (globalThis as unknown as Dom).window.__send({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: r }), result);
     },

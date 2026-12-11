@@ -4,6 +4,7 @@ import { EFFORT_LABELS, type PlannedCardio, type PlannedExercise, type PlannedSe
 import { muscleLabel, recordCue, backTarget, compareToLast, loggedTotals, openGroups, sendPreview, buildOverview, nextSet, cardPosition, cardioClosed, cardioText, muscleSetsText, drainQueue, draftFor, finishState, firstOpenStep, supersetRound, formatLastTime, formatSets, formatSetSummary, isFresh, lastTimeForSet, nextPlatesText, kg, nextTarget, openingCard, stepName, stepOpen, stepsOf, supersetHandoff, workingCounts, WEIGHT_STEP, plateText as plateTextFor, setName, setValues, type Draft, type PagerIntent, type Rest, type Step } from './cards';
 import { h, type Child } from '../shared/dom';
 import { createCardPager, type CardPager, type StripState } from '../shared/cardPager';
+import { APP_CAPABILITIES, fullscreenControl, type DisplayMode } from '../shared/fullscreen';
 import { renderGuide } from '../shared/guide';
 import { icon, type IconName } from '../shared/icons';
 import { createMotionPlayer, isDarkTheme, type MotionPlayer } from '../shared/motionView';
@@ -134,7 +135,22 @@ const statusEl = document.getElementById('status');
 /** Created the first time "How to do it" opens (a WebGL context is not free on a phone); null when the device has none. */
 let motion: MotionPlayer | null | undefined;
 let motionFor = '';
-const app = new App({ name: 'Fitwell workout', version: '0.3.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell workout', version: '0.3.0' }, APP_CAPABILITIES, { autoResize: true });
+
+// Full screen, where the host offers it: an icon beside the clock in the title bar. Inline, the player grows with its card and the chat scrolls it. Full
+// screen has a frame of its own: the header stays at the top, each card scrolls by itself under it, and the dock sticks to the bottom of the screen
+// (see html.fullscreen in style.css). All of that is CSS, switched on by this class.
+function fitFullScreen(on: boolean) {
+  document.documentElement.classList.toggle('fullscreen', on);
+}
+const fullscreen = fullscreenControl(app, {
+  compact: true,
+  buttonClass: 'navbtn',
+  iconClass: 'icon',
+  onMode: (mode: DisplayMode) => {
+    fitFullScreen(mode === 'fullscreen');
+  },
+});
 
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -1292,7 +1308,7 @@ function buildShell() {
     bar: stripBar,
     onStrip: () => goTo(0, { focus: true }),
     stripLabel: (pos, count) => `Card ${pos + 1} of ${count}. Show the overview.`,
-    titleExtra: clock,
+    titleExtra: h('span', { className: 'titleextra' }, clock, fullscreen.element),
     getPos: () => state.pos,
     onSettle: (pos, auto) => {
       if (!auto && state.intent) state.intent.cancelled = true;
@@ -2544,4 +2560,5 @@ document.addEventListener('visibilitychange', () => {
 
 await app.connect();
 applyHost(app.getHostContext());
+fullscreen.sync();
 render();

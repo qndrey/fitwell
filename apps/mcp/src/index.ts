@@ -5,6 +5,8 @@ import { handleAuthorize, parseReviewLogin, SCOPE } from './auth/login';
 import { mailerFor } from './auth/mailer';
 import { page, privacyBody, supportBody, termsBody } from './auth/pages';
 import { runChallenges } from './digests/challenges';
+import { costReport } from './data/channels';
+import { chatDelivery } from './digests/chat';
 import { runDigests } from './digests/run';
 import { handleUnsubscribe } from './digests/unsubscribe';
 import { ICONS } from './icons';
@@ -12,7 +14,14 @@ import { handleImport } from './import/routes';
 import { cachedOff } from './data/offCache';
 import { deleteUser, findUser, inviteUser, recordLogin, type User } from './data/users';
 import { offClient } from './off';
+import { handleApp } from './app/routes';
+import { aiOn } from './coach/ai';
+import { runPlain } from './channels/plain';
+import { handleTelegram, TelegramApi, type TelegramEnv } from './channels/telegram';
+import { conversationFor } from './coach/conversationObject';
 import { createServer } from './server';
+
+export { ConversationObject } from './coach/conversationObject';
 
 /** What completeAuthorization() stored for the token: the signed-in person. */
 interface Props {
@@ -49,10 +58,14 @@ async function serveMcp(request: Request, env: Env & OptionalSecrets & { REVIEW_
         isReviewer: parseReviewLogin(env.REVIEW_LOGIN)?.email === user.email.toLowerCase(),
         mailer: mailerFor(env),
         contact: env.CONTACT_EMAIL,
+        telegramBot: (env as TelegramEnv).TELEGRAM_BOT_USERNAME,
         deleteAccount: async () => {
           // Sign out everywhere first, then erase the data.
           if (oauth) for (const g of (await oauth.listUserGrants(user.id)).items) await oauth.revokeGrant(g.id, user.id);
           await deleteUser(env.DB, user);
+          // The chat history and anything waiting for the coach go too.
+          // (Absent only in the test environment, which has no Durable Objects.)
+          if (env.CONVERSATIONS) await conversationFor(env, user.id).erase();
         },
       }),
     { onerror: (e) => console.error('mcp', e.message) },
@@ -70,9 +83,9 @@ const site = {
     }
     if (url.pathname === '/unsubscribe') return handleUnsubscribe(request, { db: env.DB });
     if (url.pathname === '/import' || url.pathname === '/import/chunk' || url.pathname === '/import/finish') return handleImport(request, { db: env.DB });
-    if (url.pathname === '/privacy') return page('Fitwell privacy notice', privacyBody(env.CONTACT_EMAIL));
+    if (url.pathname === '/privacy') return page('Fitwell privacy notice', privacyBody(env.CONTACT_EMAIL, aiOn(env)));
     if (url.pathname === '/support') return page('Fitwell support', supportBody(env.CONTACT_EMAIL));
-    if (url.pathname === '/terms') return page('Fitwell terms of service', termsBody(env.CONTACT_EMAIL));
+    if (url.pathname === '/terms') return page('Fitwell terms of service', termsBody(env.CONTACT_EMAIL, aiOn(env)));
     // OpenAI's plugin portal proves we own the server's host: it gives a token, we answer it as plain text (only while the secret is set).
     if (url.pathname === '/.well-known/openai-apps-challenge' && env.OPENAI_APPS_CHALLENGE) {
       return new Response(env.OPENAI_APPS_CHALLENGE.trim(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
@@ -125,20 +138,64 @@ export default {
       if (!user.last_login_at) await recordLogin(env.DB, user.id);
       return serveMcp(request, env, user);
     }
+    // Telegram delivers messages here, authenticated by the secret it was given with the webhook (not by OAuth). Absent until the bot is set up.
+    if (url.pathname === '/channels/telegram') {
+      const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_WEBHOOK_SECRET: secret } = env as TelegramEnv;
+      if (!token || !secret) return new Response('Not found', { status: 404 });
+      return handleTelegram(request, {
+        db: env.DB,
+        secret,
+        api: new TelegramApi(token),
+        mailer: mailerFor(env as EnvWithOAuth),
+        ai: aiOn(env),
+        publicUrl: env.PUBLIC_URL,
+        plain: (userId, command) => runPlain({ db: env.DB, serverDeps: (user) => ({ off: cachedOff(env.DB, offClient()), db: env.DB, publicUrl: env.PUBLIC_URL, user, deleteAccount: async () => { throw new Error('Not available here.'); } }) }, userId, command),
+        enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),
+        forget: (userId) => conversationFor(env, userId).erase(),
+        waitUntil: (p) => ctx.waitUntil(p),
+      });
+    }
+    // The Telegram Mini App: its page and the person's data for it, authenticated by what Telegram signed (src/app). Absent until the bot is set up.
+    if (url.pathname === '/app/view' || url.pathname === '/app/mcp') {
+      const token = (env as TelegramEnv).TELEGRAM_BOT_TOKEN;
+      if (!token) return new Response('Not found', { status: 404 });
+      return handleApp(request, {
+        db: env.DB,
+        botToken: token,
+        serverDeps: (user) => ({
+          off: cachedOff(env.DB, offClient()),
+          db: env.DB,
+          publicUrl: env.PUBLIC_URL,
+          user,
+          deleteAccount: async () => {
+            throw new Error('Not available here.');
+          },
+        }),
+      });
+    }
     return oauthProvider(env).fetch(request, env, ctx);
   },
   // The hourly cron (wrangler.jsonc triggers): sends the email digests that are due in each person's own local time.
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const reviewEmail = parseReviewLogin((env as EnvWithOAuth).REVIEW_LOGIN)?.email;
     const skip = (email: string) => email === DEV_EMAIL || email.toLowerCase() === reviewEmail;
+    // Once a day, at 06:00 UTC: what the coach cost yesterday, as one log line for the owner (the limits are tuned from it).
+    if (new Date().getUTCHours() === 6) {
+      ctx.waitUntil(
+        costReport(env.DB, new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)).then(
+          (r) => r.messages && console.log('coach_cost', JSON.stringify({ ...r, costUsd: r.costMicros / 1e6, topCostUsd: r.topCostMicros / 1e6 })),
+          (e) => console.error('coach_cost', e instanceof Error ? e.message : String(e)),
+        ),
+      );
+    }
     ctx.waitUntil(
       runChallenges({ db: env.DB, mailer: mailerFor(env as EnvWithOAuth), publicUrl: env.PUBLIC_URL, skip }).then((r) => {
         if (r.closed || r.emailed || r.failed) console.log('challenges', JSON.stringify(r));
       }),
     );
     ctx.waitUntil(
-      runDigests({ db: env.DB, mailer: mailerFor(env as EnvWithOAuth), publicUrl: env.PUBLIC_URL, skip: (email) => email === DEV_EMAIL || email.toLowerCase() === reviewEmail }).then((r) => {
-        if (r.weekly || r.nudge || r.assigned || r.coach || r.failed) console.log('digests', JSON.stringify(r));
+      runDigests({ db: env.DB, mailer: mailerFor(env as EnvWithOAuth), publicUrl: env.PUBLIC_URL, chat: chatDelivery(env.DB, env), skip: (email) => email === DEV_EMAIL || email.toLowerCase() === reviewEmail }).then((r) => {
+        if (r.weekly || r.nudge || r.assigned || r.coach || r.morning || r.failed) console.log('digests', JSON.stringify(r));
       }),
     );
   },

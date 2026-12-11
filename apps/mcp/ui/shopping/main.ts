@@ -1,4 +1,5 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { ShoppingData } from '../../src/planning/shoppingTypes';
 import { h, type Child } from '../shared/dom';
 import { icon, iconButton, textButton } from '../shared/icons';
@@ -11,7 +12,7 @@ const notice = document.getElementById('notice')!;
 /** How long "Ticks cleared. Undo" stays up. */
 const UNDO_MS = 8000;
 let undo: { weekStart: string; keys: string[]; timer: ReturnType<typeof setTimeout> } | null = null;
-const app = new App({ name: 'Fitwell shopping list', version: '0.1.0' }, {}, { autoResize: true });
+const app = new App({ name: 'Fitwell shopping list', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 
 const fmtDay = (d: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 
@@ -168,5 +169,6 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 await app.connect();
+installFullscreen(app);
 applyHost(app.getHostContext());
 render();

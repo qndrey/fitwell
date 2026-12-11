@@ -45,7 +45,7 @@ const STYLE = `
 .fs-icon.fs-float{position:absolute;top:calc(var(--hi-t,0px) + 4px);right:calc(var(--hi-r,0px) + 4px);margin:0;z-index:5}
 /* Full screen on a host that lays its own controls over the view: keep clear of them. The player (html.fullscreen) pads its own frame, the pages their body. */
 html.host-fs:not(.fullscreen) body{box-sizing:border-box;padding:var(--hi-t,0px) var(--hi-r,0px) var(--hi-b,0px) var(--hi-l,0px)}
-html.host-fs.fullscreen #app{box-sizing:border-box;padding:var(--hi-t,0px) var(--hi-r,0px) var(--hi-b,0px) var(--hi-l,0px)}
+html.host-fs.fullscreen #app{box-sizing:border-box;padding:var(--hi-t,0px) max(var(--hi-r,0px),var(--fs-side,0px)) var(--hi-b,0px) max(var(--hi-l,0px),var(--fs-side,0px))}
 `;
 
 // Corners pointing out (enter) and in (leave), as path data.

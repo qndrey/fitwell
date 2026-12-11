@@ -41,7 +41,7 @@ beforeEach(async () => {
     },
   }));
   ana = await signedInUser(env, 'ana@example.com');
-  anaC = await connectAs(env, ana);
+  anaC = await connectAs(env, ana, undefined, { telegramBot: 'fitwell_coach_bot' });
 });
 
 const run = (now: number) => runDigests({ db: env.DB, mailer, publicUrl: 'https://mcp.fitwell.test', now: () => now, chat: chatDelivery(env.DB, env) });

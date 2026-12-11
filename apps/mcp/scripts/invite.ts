@@ -1,8 +1,7 @@
-// Adds an address to the invite list. Usage (from the repo root):
+// Creates an account ahead of time (anyone can also sign up on their own). Usage (from the repo root):
 //   npm run invite -w @fitwell/mcp -- someone@example.com            (local dev database)
 //   npm run invite -w @fitwell/mcp -- someone@example.com --remote   (the deployed database)
-// No email is sent to them: tell them to add the connector in Claude. (From Claude, approve_invite_request invites a waiting
-// request and emails them the instructions.)
+// No email is sent to them: tell them to add the connector in Claude. 
 import { execFileSync } from 'node:child_process';
 
 const args = process.argv.slice(2);

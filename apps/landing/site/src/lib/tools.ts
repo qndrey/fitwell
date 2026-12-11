@@ -564,7 +564,7 @@ export const CATEGORIES: Category[] = [
         name: "send_friend_invite",
         kind: "saves",
         asks: true,
-        what: "Invites someone who is not on Fitwell yet, by email. Fitwell is invite-only, so each member has a few invitations a month.",
+        what: "Invites someone who is not on Fitwell yet, by email. Each member has a few invitations a month.",
         ask: "Invite my friend at sam@example.com.",
       },
       {
@@ -745,10 +745,7 @@ export const UNLISTED_TOOLS: string[] = [
   "plan_repeat_day",
   "plan_eat_meal",
   // For the owner of the service only.
-  "list_invite_requests",
   "list_invitations",
-  "approve_invite_request",
-  "decline_invite_request",
   "add_invitation",
   "remove_invitation",
 ];

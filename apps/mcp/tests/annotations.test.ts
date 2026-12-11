@@ -22,7 +22,6 @@ const DESTRUCTIVE = [
   'cancel_challenge', // deletes the challenge and every score in it
   'log_body', // a value logged for a day replaces the one already there
   'send_friend_invite', // emails someone, which cannot be unsent
-  'approve_invite_request', // the same, and deletes the request
   'cancel_friend_invite', // takes back an invitation
   'decline_friend', // deletes a friend request
   'remove_friend', // ends a connection and everything shared through it
@@ -34,7 +33,6 @@ const DESTRUCTIVE = [
   'assign_program', // a newer assigned program replaces (deletes) one still waiting
   'propose_targets', // a new proposal replaces the one still waiting
   'answer_coach_targets', // accepting replaces the person's calorie and macro goals, and either answer discards the proposal
-  'decline_invite_request', // deletes a request
   'remove_invitation', // takes back an invitation
   'save_meal_plan', // saving a week again replaces its plan
   'save_recipe', // saving under an existing name replaces it
@@ -50,7 +48,7 @@ const DESTRUCTIVE = [
 ];
 
 /** Tools that reach outside Fitwell: Open Food Facts, a web page, or an email to someone else. */
-const OPEN_WORLD = ['search_foods', 'lookup_barcode', 'import_recipe', 'send_friend_invite', 'approve_invite_request'];
+const OPEN_WORLD = ['search_foods', 'lookup_barcode', 'import_recipe', 'send_friend_invite'];
 
 async function listTools(isAdmin: boolean) {
   const { env } = createTestEnv();
@@ -60,7 +58,7 @@ async function listTools(isAdmin: boolean) {
 
 describe('tool annotations', () => {
   it('covers the admin-only tool too', async () => {
-    expect((await listTools(true)).map((t) => t.name)).toContain('approve_invite_request');
+    expect((await listTools(true)).map((t) => t.name)).toContain('list_invitations');
   });
 
   it.each([false, true])('every tool has a title and explicit hints (admin: %s)', async (isAdmin) => {

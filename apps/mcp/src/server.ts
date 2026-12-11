@@ -77,13 +77,13 @@ export interface ServerDeps {
   deleteAccount: () => Promise<void>;
   /** Opens recipe web pages; the global fetch in the Worker. */
   fetch?: typeof fetch;
-  /** The owner of this server also gets the owner's invitation tools (list_invitations, approve_invite_request and the rest). */
+  /** The owner of this server also gets the owner's invitation tools (list_invitations, add_invitation, remove_invitation). */
   isAdmin?: boolean;
   /** The directory reviewers' demo account, which may not send invitations (send_friend_invite). */
   isReviewer?: boolean;
-  /** Sends the owner's approval emails (approve_invite_request). */
+  /** Sends the invitation emails of send_friend_invite. */
   mailer?: Mailer;
-  /** Where people can reach the owner; named in the approval email. */
+  /** Where people can reach the owner; named in the invitation email. */
   contact?: string;
   /** Only these tools are registered (the Mini App endpoint, src/app): a page opened from a chat reaches nothing else. */
   onlyTools?: ReadonlySet<string>;
@@ -148,6 +148,6 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerCrewTools(server, { data, crew });
   registerChatTools(server, { db: deps.db, userId: deps.user.id, telegramBot: deps.telegramBot });
   registerMemberInviteTools(server, { db: deps.db, userId: deps.user.id, isAdmin: deps.isAdmin === true, isReviewer: deps.isReviewer, publicUrl: deps.publicUrl, mailer: deps.mailer, contact: deps.contact });
-  if (deps.isAdmin) registerInviteTools(server, { db: deps.db, ownEmail: deps.user.email, publicUrl: deps.publicUrl, mailer: deps.mailer, contact: deps.contact });
+  if (deps.isAdmin) registerInviteTools(server, { db: deps.db, ownEmail: deps.user.email });
   return mcp;
 }

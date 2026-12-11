@@ -26,8 +26,8 @@ export const STAGES: { id: StageId; label: string; sub: string; blurb: string }[
   {
     id: "then",
     label: "Then",
-    sub: "Your data and ChatGPT",
-    blurb: "Less typing: bring in steps, sleep, runs and your history from other apps, and check how Fitwell works in ChatGPT.",
+    sub: "Your data",
+    blurb: "Less typing: bring in steps, sleep, runs and your history from other apps.",
   },
   {
     id: "after",
@@ -199,9 +199,9 @@ export const ITEMS: RoadmapItem[] = [
     stage: "shipped",
     theme: "start",
     status: "shipped",
-    title: "Ask for an invite",
-    summary: "Request access on this page and get step-by-step instructions by email.",
-    detail: "Fitwell is still invite-only. Requests are kept for 30 days at most and deleted once answered.",
+    title: "Open sign-up",
+    summary: "No waiting list: add the connector and sign in, and your account is made.",
+    detail: "You prove the email address is yours with a code we send, and only then is an account created. Members can still invite friends.",
   },
   {
     id: "friendinvite",
@@ -222,7 +222,7 @@ export const ITEMS: RoadmapItem[] = [
     status: "next",
     title: "Find Fitwell in Claude",
     summary: "A listing in Claude's connector directory, submitted and waiting for review.",
-    detail: "So adding Fitwell is a click instead of a pasted address. It stays invite-only.",
+    detail: "So adding Fitwell is a click instead of a pasted address.",
   },
   {
     id: "friends",
@@ -365,13 +365,12 @@ export const ITEMS: RoadmapItem[] = [
   },
   {
     id: "chatgpt",
-    stage: "then",
+    stage: "shipped",
     theme: "hosts",
-    status: "exploring",
-    title: "ChatGPT",
-    summary: "Testing first, no promises until it works properly.",
-    detail:
-      "Fitwell is a standard connector, so it may work in ChatGPT, but the workout player and some plans' limits are unproven. Results will be published here once tested.",
+    status: "shipped",
+    title: "Works in ChatGPT",
+    summary: "Fitwell is listed in ChatGPT and tested there.",
+    detail: "Add it from ChatGPT's directory instead of pasting the connector address. It stays invite-only.",
   },
 
   // After
@@ -484,9 +483,9 @@ export const ITEMS: RoadmapItem[] = [
     stage: "later",
     theme: "hosts",
     status: "exploring",
-    title: "ChatGPT listing and Gemini",
-    summary: "Listed in other chats' directories once Fitwell works well there.",
-    detail: "Fitwell is submitted to OpenAI's app directory and waiting for review. Gemini does not support these interactive views yet, so only text answers would work there.",
+    title: "Gemini",
+    summary: "Waiting until Gemini supports these views.",
+    detail: "Gemini does not support these interactive views yet, so only text answers would work there.",
   },
 ];
 

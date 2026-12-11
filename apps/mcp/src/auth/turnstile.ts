@@ -27,8 +27,14 @@ export async function verifyTurnstile(t: Turnstile, token: string, ip: string): 
     const body = new URLSearchParams({ secret: t.secret, response: token });
     if (ip !== 'unknown') body.set('remoteip', ip);
     const res = await (t.fetch ?? fetch)(TURNSTILE_VERIFY_URL, { method: 'POST', body });
-    if (!res.ok) return false;
-    return ((await res.json()) as { success?: boolean }).success === true;
+    if (!res.ok) {
+      console.error('turnstile siteverify http', res.status);
+      return false;
+    }
+    const out = (await res.json()) as { success?: boolean; 'error-codes'?: string[]; hostname?: string };
+    // Cloudflare's reason codes (e.g. invalid-input-secret = the secret is not this widget's) go to the log, never to the visitor.
+    if (out.success !== true) console.error('turnstile refused', (out['error-codes'] ?? []).join(',') || 'no codes', out.hostname ?? '');
+    return out.success === true;
   } catch (e) {
     console.error('turnstile check failed', e instanceof Error ? e.message : e);
     return false;

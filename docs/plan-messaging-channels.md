@@ -11,7 +11,7 @@ Paths are relative to `apps/mcp/`.
 
 **What it changes:**
 - **Who pays for the model.** In Claude, the person's subscription runs the model. In a messaging app, the Worker calls the Claude API and we pay for every message.
-  - Estimate per active user per month: about $12–15 on Opus 5.5, $5–8 on Sonnet 5.5, under $1 on Haiku 5.5.
+  - Estimate per active user per month, for someone who logs 4 to 5 meals a day, trains 3 times a week and asks one other question a day: about $15 to $18 on Sonnet 5.5 alone (most messages find a cold cache and pay to write the whole tool list again), about $1 on Haiku 5.5 alone, about $2 to $5 with routing (T10). Opus 5.5 alone would be several times the Sonnet figure.
   - So usage caps and cost logging are part of Phase 1, not an afterthought.
 - **The web surface.** The views (dashboard, workout and the rest) don't render in messages. Telegram can show them in a Mini App, a web page that opens inside Telegram, and iMessage can show them as links. Both mean serving the views as web pages again (decision 1).
 
@@ -66,7 +66,7 @@ D1 (unchanged data model)                    src/coach/render.ts ── one repl
 | # | Decision | Default in this plan |
 |---|---|---|
 | 1 | Serve the views as web pages again (Telegram Mini App, iMessage links)? This walks back part of "web app retired 2026-10-16". | Yes, but only the existing view bundles, behind short-lived signed links. No logins and no new pages. |
-| 2 | Coach model | `COACH_MODEL` env var, default `claude-opus-5-5` at effort `low`. Switching to `claude-sonnet-5-5` or `claude-haiku-5-5` is a one-line change. Decide after a week of beta cost data. |
+| 2 | Coach model | **Two models, routed (T10):** `COACH_MODEL_FAST` (default `claude-haiku-5-5`) for everyday text and `COACH_MODEL_SMART` (default `claude-sonnet-5-5`) for photos, plans, injuries and "why" questions; some things need no model at all. Opus only if evals show a clear gap. Cost per active user about $2 to $5 a month, against about $15 to $18 on Sonnet only and about $1 on Haiku only (assumptions in T10). **Until T10 ships** there is one `COACH_MODEL`: it is `claude-opus-5-5` in `wrangler.jsonc` today, so set it to `claude-sonnet-5-5` for a beta before T10. Decide the split from a week of beta cost data. |
 | 3 | Per-person daily limit | 60 messages and $1 of model spend a day. When reached, a friendly "back tomorrow" reply that costs nothing. |
 | 4 | `delete_my_account` in chat | Left out. The coach points to Claude or the support email. |
 | 5 | Nudges by text or by email | Each person picks. Chat replaces email once linked, unless they ask for both. |
@@ -82,7 +82,7 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 ### PR T1. The shared coach (`src/coach/`)
 
 **What's added:**
-- Dependency `@anthropic-ai/sdk`. Secret `ANTHROPIC_API_KEY`. Vars `COACH_MODEL` and `COACH_EFFORT`.
+- Dependency `@anthropic-ai/sdk`. Secret `ANTHROPIC_API_KEY`. Var `COACH_MODEL` (replaced by `COACH_MODEL_FAST` and `COACH_MODEL_SMART` in T10).
 
 **`src/coach/tools.ts`:**
 - `coachToolsFor(env, user)` builds `createServer(...)` for the person and connects an MCP `Client` in-process, like `connectAs`.
@@ -279,6 +279,83 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 
 *Done when:* the beta has run a week, cost per active user is known, and no conversation has broken a guardrail.
 
+### PR T10. Model routing and cost cuts
+
+**Goal:** bring the cost per active user from about $15 a month (Sonnet only) to about $2 to $5, by using a different model for different work, without changing what the coach can do.
+
+**Where the cost comes from.** Reading the numbers before changing anything: the coach sends its whole tool list and instructions with every turn, about 34,000 tokens today (116 tools, about 30,000, plus about 4,000 of instructions). That part is cached, but a cache lasts only 5 minutes, and a person logging meals hours apart almost always finds it cold. So most messages pay to write the whole thing again (1.25 times the input price), and the answer itself is a small part of the bill. For a person who logs 4 to 5 meals a day, goes to the gym 3 times a week and asks one other question a day (about 240 messages a month, assuming about 60% find a cold cache):
+
+| | Cold turn | Warm turn | Per month |
+|---|---|---|---|
+| Sonnet 5.5, all 34,000 tokens | about $0.095 | about $0.01 | about $15 |
+| Haiku 5.5, all 34,000 tokens | about $0.005 | about $0.001 | about $1 |
+| Haiku 5.5, a 25-tool set (about 12,000 tokens) | about $0.002 | under $0.001 | under $0.50 |
+
+These figures are my arithmetic from the price list (Sonnet $2 per million input tokens, Haiku $0.10, a cache write 1.25 times, a cache read 0.1 times), and they agree with the reference numbers below. **They are estimates until the beta shows the real split of cached and uncached tokens in `coach_usage`.** Two things follow: choosing the model matters, and so does making the part that is sent smaller. The smaller tool set helps on both tiers, so it is not an optional extra.
+
+**Targets** (the same person, per month):
+
+| | Cost |
+|---|---|
+| Haiku only | about $1 |
+| Sonnet only | about $15 to $18 |
+| **Routed** | **about $2 to $5**: about $2 without photo logging, about $5 if a third of the meals are photos |
+
+Photos are most of the difference: a photo goes to Sonnet, and with its fuller tool set a cold turn is about $0.10.
+
+**1. Routing: `chooseTier(turn)` in `src/coach/router.ts`, used by `src/coach/runtime.ts`**
+
+A small pure function, tested with a table of messages. It sees the message (its words, and whether a photo is attached) and a small piece of state kept with the conversation, and returns `none`, `fast` or `smart`, with a reason that is logged so the rules can be tuned from real traffic.
+
+- **No model (`none`):** handled as plain code in the webhook, next to the existing commands. Proposed:
+  - `/today`: today's goals, plan, what is eaten and what is waiting for training, from the same data as the Today view (it is a model question today);
+  - `/streak`, `/week` (the weekly facts the Sunday summary already builds), `/dashboard` and `/mealplan` (a Mini App button, no text);
+  - `/water 250`, and "water" or "250 ml" alone, through `today_add_water`;
+  - "same as yesterday" and "same breakfast as yesterday": only the exact phrases, with an optional meal name, through `log_food` with `copy_from`. Anything less clear goes to a model;
+  - nudges, reminders and the morning check-in already use no model (T6).
+  The webhook runs these tools through the same in-process toolbox the coach uses, so they follow the same rules (a change that asks first still asks, with the same Yes and No buttons).
+- **Fast model (`COACH_MODEL_FAST`, Haiku 5.5):** everyday text: logging food, calories and protein left, streaks, progress, weigh-ins, a logged run or workout, simple questions. It gets the trimmed tool set (section 3).
+- **Smart model (`COACH_MODEL_SMART`, Sonnet 5.5):** a photo is attached; a plan or a program is being built or changed; an injury, or a "why" or "how come" question; anything about friends, coaching, challenges or households. It gets the full tool set.
+- **Stays smart for the next turn** when the last turn used a planning tool or an image, so "make day 2 lighter" does not drop to Haiku in the middle of a plan. The planning tools are named in one list (`save_meal_plan`, `save_workout_template`, `create_program`, `assign_program`, `assign_workout`, `start_workout`, `suggest_meals`, `suggest_progression`, `get_planning_context`, `search_exercises`, `add_injury`, `end_injury`, `save_recipe`, `import_recipe`).
+- **Safety net:** a fast turn that ends in an error, or in two failed tool calls in a row, makes the next turn smart. A refusal on the fast model is retried at once on the smart one in the same turn (Haiku 5.5 has no server-side refusal fallback, so the smart tier is its fallback).
+- **A way out for the fast model (an addition to your list):** the fast tier gets one extra synthetic tool, `hand_over`, which re-runs the same turn on the smart tier with the full tool set. Without it, a message the rules sent to Haiku that turns out to need a tool outside its set can only fail. The prompt says to use it for anything outside its tools. Every hand-over is logged: a frequent reason is a rule to add.
+- **Opus is not used** unless evals show a clear gap. `COACH_MODEL_SMART` can be pointed at it with no code change.
+
+The state that routing needs (`stayOnSmart`, `failedFast`) is two optional fields on the conversation state (T2), absent for conversations that already exist.
+
+**2. Settings:** `COACH_MODEL_FAST` (default `claude-haiku-5-5`) and `COACH_MODEL_SMART` (default `claude-sonnet-5-5`) replace `COACH_MODEL` in `wrangler.jsonc`, and the types are regenerated. `COACH_MODEL` stays as a fallback for both when they are absent, so a deployment that has only the old setting keeps working, and unsetting `COACH_MODEL_FAST` sends everything to the smart model: one line to roll back.
+
+**3. Tool sets (`src/coach/tools.ts`, next to `CHAT_EXCLUDED`):** an allow-list `FAST_TOOLS` of about 25 tools for the fast tier, plus `open_view` and `hand_over`. Proposed:
+- profile and goals: `get_profile`, `update_profile`, `set_goals`, `suggest_targets`;
+- food: `search_foods`, `log_food`, `get_food_log`, `edit_food_entry`, `delete_item`, `lookup_barcode`, `save_custom_food`, `get_recipes`, `log_planned_meal`, `get_meal_plan`;
+- body and training logs: `log_body`, `log_cardio`, `log_past_workout`, `log_session`, `get_workout_history`, `list_workout_templates`;
+- progress: `get_progress`, `get_streaks`, `set_streak_freeze`, `show_today`.
+The list is checked against the real tools, and the pinned list of tools that ask first (`tests/coach-loop.test.ts`) is checked for both tiers: every tool in `FAST_TOOLS` that needs a yes is still marked, so a confirmation cannot be lost by moving to the cheaper tier. The tool lists are sorted and fixed per tier, so each tier has its own stable cache prefix (two caches instead of one; the numbers above already assume this).
+
+A shorter instruction text for the fast tier (about 1,000 tokens instead of about 4,000) is possible later. It is not part of this PR: measure first.
+
+**4. Memory:** the stored history stays at 40 messages (it is shared between tiers, and has no model-specific parts: the provider keeps only text and tool calls, so a conversation can change model at any turn). The fast tier is sent only the last 15, cut so that it never starts on a tool result whose call was dropped; the smart tier is sent all 40. Done only if the fast-tier evals still pass with it.
+
+**5. Usage by model:** migration `0040_coach_usage_model.sql` adds a `model` column to `coach_usage`. The primary key becomes `(user_id, day, model)`, so the table is rebuilt (rows already there get an empty model), and each model has its own row per person per day. The T8 daily limit does not change: `usageOn` sums all of a person's rows for the day, so 60 messages and $1 hold across both models, and a failed turn is still recorded under the model that was paid. `costReport` gets a per-model breakdown (cost, messages, and cached against uncached tokens), which is what the beta needs to confirm the estimates above. The own-keys migration (T9) becomes `0041`.
+
+**6. Evals (`tests/coach-evals/`):** each scenario gets a `tier` (`fast`, `smart` or `both`), and the runner takes `--tier=fast|smart`, which uses that tier's model and tool set exactly as routing would. New scenarios cover the cases where the routing could be wrong or a tier might lack something: a workout plan with equipment limits, a plan with an injury, a plan changed on the next turn (stays smart), a message that needs a tool the fast set lacks (`hand_over`), and "same as yesterday" typed loosely (falls to a model). A table-driven test also pins which tier each of about 40 example messages gets.
+- **Haiku must pass:** logging from text, calories left, streaks, the allergy warning, the off-topic refusal, and asking before changes (the confirmation scenarios), plus the injection scenarios.
+- **Sonnet must pass:** a photo of a meal and of a barcode, a restaurant estimate with a range, and workout plans with constraints (equipment, injury).
+- A scenario a tier fails is either fixed in the prompt or moved to the other tier by a routing rule, never ignored. A model gets a report in `results/` only after a clean run.
+
+**7. The plan:** decision 2 is updated to two models (below), and the cost lines elsewhere in this plan point here.
+
+**Risks and open questions:**
+- **Haiku and safety.** The allergy warning comes from the tool's own result (`log_food` reports the match), so the fast model only has to pass it on. That is what the eval checks, and it is the one fast-tier failure that would be a safety problem, not a quality one. If Haiku fails it even once, the rule is that any message that mentions a food goes to a model that passes, not that the check is dropped.
+- **Wrong routing costs either way:** too much on Haiku gives worse answers, too much on Sonnet gives the old bill. The reason logged for every routing decision, and the per-model rows, are how the rules are tuned during the beta. The first version should lean towards Sonnet when unsure.
+- **Cold caches are the real cost** (see above). If the beta shows most turns are cold even on the fast tier, the next steps are the shorter fast-tier instructions and, where a person writes several times an hour, a one-hour cache (it costs twice the input price to write, so it only pays when it is hit at least twice).
+- **Two caches** means each tier warms separately, so a person who alternates between tiers pays a cold start on each.
+- **Haiku 5.5 limits** to check in the first eval run: it has no server-side refusal fallback (handled above), and its price applies to prompts up to 100,000 tokens (far above what we send).
+
+*Done when:* the routing table test passes; the fast-tier evals pass on Haiku and the smart-tier evals pass on Sonnet; the per-model rows show in `coach_usage`; and the beta's `coach_cost` line shows a cost per active user in the targeted range, or says why not.
+
+---
+
 ### PR T9. Bring your own API key (decision 7)
 
 People with their own API key pay for their own model use, and the daily limit doesn't apply to them.
@@ -323,7 +400,7 @@ Most of the work after T9a is evals, not code. Each new model must pass them bef
 - Results are written to `tests/coach-evals/results/<model>.md`.
 - **When a provider changes the model:** re-run the evals. A model that fails is hidden from the page; people already using it get a message asking them to pick another.
 
-**Storage (migration `0040_coach_keys.sql`):**
+**Storage (migration `0041_coach_keys.sql`):**
 - Table `coach_keys`: `user_id` (primary key, deleted with the user; one active key per person), `provider` (`anthropic | openrouter | openai | gemini`), `ciphertext`, `iv`, `last4`, `model` (must be on the tested list), `created_at`, `last_ok_at`, `last_error`.
 - **Encryption:** AES-GCM with WebCrypto, using a new secret `KEY_ENCRYPTION_KEY` (32 random bytes, base64).
 - The key is decrypted only inside the turn that uses it. It is never logged, never in history and never in an error message.
@@ -514,13 +591,14 @@ A reply re-opens the window, and the coach takes over from there.
 - Own API keys (T9) are only added through the signed page, stored encrypted, and stopped before the model or logs if pasted into a chat, whatever the provider.
 - Only models that passed the evals can be picked. An untested model skipping an allergy warning is a safety problem, not a cost one.
 
-**Cost tracking:** `coach_usage` is the single source. The weekly admin line shows cost per active user per app, which is what decision 2 needs.
+**Cost tracking:** `coach_usage` is the single source. From T10 it has a row per model per person per day, and the daily `coach_cost` line shows what each model takes, which is what decision 2 needs.
 
 ## Order and size
 
 | Phase | PRs | Rough effort | Can start |
 |---|---|---|---|
 | 1 Telegram | T1–T9a | 2–3 weeks, plus ~3 days for T9a | Now |
+| Model routing and cost cuts | T10 | ~4 to 5 days, most of it evals | After the first week of beta data, or before it if the cost matters from day one |
 | Own keys, more providers | T9b, then T9c | ~3 days each, mostly evals | T9b after the Telegram beta; T9c only on request |
 | 2 WhatsApp | W1–W4 | ~1 week of code, plus Meta's approval time | W1 paperwork during the Telegram beta |
 | 3 iMessage | I1–I4 | ~1 week | After the Telegram beta settles the model and limits |

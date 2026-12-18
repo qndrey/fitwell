@@ -81,16 +81,22 @@ export interface TurnSignals {
 }
 
 /** What a finished turn did, from the messages it added: used to decide how the next one is routed. */
+/** Tools that record a session that already happened. */
+const LOGGING_TOOLS: ReadonlySet<string> = new Set(['log_past_workout', 'log_session']);
+
 export function signalsFrom(added: Msg[]): TurnSignals {
   let usedPlanning = false;
+  let loggedWorkout = false;
   let failedCalls = 0;
   for (const m of added) {
     for (const b of m.content) {
       if (b.type === 'tool_use' && PLANNING_TOOLS.has(b.name)) usedPlanning = true;
+      if (b.type === 'tool_use' && LOGGING_TOOLS.has(b.name)) loggedWorkout = true;
       if (b.type === 'tool_result' && b.isError) failedCalls++;
     }
   }
-  return { usedPlanning, failedCalls };
+  // Looking an exercise up to log a session that was already done is not planning: the next message is not a follow-up on a plan.
+  return { usedPlanning: usedPlanning && !loggedWorkout, failedCalls };
 }
 
 /** Two failed tool calls in one fast turn: it is out of its depth. */

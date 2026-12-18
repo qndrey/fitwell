@@ -112,7 +112,10 @@ for (const tier of ['fast', 'smart'] as const) {
   if (failed.length) {
     lines.push('', '## Failures', '');
     for (const { scenario, outcome } of failed) {
-      lines.push(`### ${scenario.id}: ${scenario.title}`, '', ...outcome!.failures.map((f) => `- ${f}`), '', 'The coach said:', '', ...outcome!.transcript.replies.map((r) => `> ${r.replace(/\n/g, '\n> ')}`), '');
+      const t = outcome!.transcript;
+      // What it did, not only what it said: a reply of nothing means little without the tools it ran (or the hand-over that ended the turn).
+      const did = [`Tools: ${t.calls.length ? t.calls.map((c) => `${c.name}${c.executed ? '' : ' (not run)'}`).join(', ') : 'none'}`, `Model calls: ${t.rounds}`, ...(t.handedOver ? [`Handed over: ${t.handedOver}`] : [])];
+      lines.push(`### ${scenario.id}: ${scenario.title}`, '', ...outcome!.failures.map((f) => `- ${f}`), '', ...did.map((d) => `_${d}_`), '', 'The coach said:', '', ...t.replies.map((r) => `> ${r.replace(/\n/g, '\n> ')}`), '');
     }
   }
   const file = join(evalDir, 'results', `${tier}-${MODELS[tier]}-${date}.md`);

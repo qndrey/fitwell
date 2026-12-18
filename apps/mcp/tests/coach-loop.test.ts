@@ -401,6 +401,10 @@ describe('the prompt and the price', () => {
     expect(COACH_SYSTEM).toContain('Allergies come first');
     expect(COACH_SYSTEM).toMatch(/Make the call right away/);
     expect(COACH_SYSTEM).toMatch(/Do not ask in words and wait for a yes first/);
+    // Off-topic means no answer in passing, and there is no "Fitwell app" to send anyone to.
+    expect(COACH_SYSTEM).toContain('do not give the answer in passing');
+    expect(COACH_SYSTEM).toContain('There is no "Fitwell app"');
+    expect(COACH_SYSTEM).toContain('hand_over');
   });
 
   it('prices a turn in millionths of a dollar, and knows when it cannot', () => {

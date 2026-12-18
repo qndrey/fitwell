@@ -29,7 +29,7 @@ export const FIXED_HOST_READS = new Set(['search_foods', 'lookup_barcode']);
 export const FAST_TOOLS: ReadonlySet<string> = new Set([
   'get_profile', 'update_profile', 'set_goals', 'suggest_targets',
   'search_foods', 'log_food', 'get_food_log', 'edit_food_entry', 'delete_item', 'lookup_barcode', 'save_custom_food', 'get_recipes', 'log_planned_meal', 'get_meal_plan',
-  'log_body', 'log_cardio', 'log_past_workout', 'log_session', 'get_workout_history', 'list_workout_templates',
+  'log_body', 'log_cardio', 'log_past_workout', 'log_session', 'search_exercises', 'get_workout_history', 'list_workout_templates',
   'get_progress', 'get_streaks', 'set_streak_freeze', 'show_today',
 ]);
 

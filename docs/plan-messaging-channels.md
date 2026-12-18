@@ -452,7 +452,7 @@ Most of the work after T9a is evals, not code. Each new model must pass them bef
 - Results are written to `tests/coach-evals/results/<model>.md`.
 - **When a provider changes the model:** re-run the evals. A model that fails is hidden from the page; people already using it get a message asking them to pick another.
 
-**Storage (migration `0042_coach_keys.sql`):**
+**Storage (migration `0043_coach_keys.sql`):**
 - Table `coach_keys`: `user_id` (primary key, deleted with the user; one active key per person), `provider` (`anthropic | openrouter | openai | gemini`), `ciphertext`, `iv`, `last4`, `model` (must be on the tested list), `created_at`, `last_ok_at`, `last_error`.
 - **Encryption:** AES-GCM with WebCrypto, using a new secret `KEY_ENCRYPTION_KEY` (32 random bytes, base64).
 - The key is decrypted only inside the turn that uses it. It is never logged, never in history and never in an error message.
@@ -509,6 +509,16 @@ Most of the work after T9a is evals, not code. Each new model must pass them bef
 - say how keys are stored and that they are used only for that person's coach;
 - say that their usage is billed by the provider to them;
 - give how to remove a key.
+
+**T9a as built (12 Dec 2026), and where it differs from the text above**
+- **Switch:** keys exist only where the server has the secret `KEY_ENCRYPTION_KEY` (`openssl rand -base64 32`). Without it `/key` says so, `/settings/key` is 404 and the privacy notice does not mention keys.
+- **The AI is per person now.** `COACH_AI` still decides whether everyone gets the coach on our key (with the daily allowance). A person with a working key of their own has the coach whatever it says, runs on their own account, and is never limited. The privacy notice, terms and linking consent say so when keys are possible.
+- **Migration `0043_coach_keys.sql`:** `coach_keys` as planned (AES-GCM, the person's id as additional data, `last4`, `model`, `last_error`), plus `key_tokens` for the one-time links. No `provider`/`key_source` columns on `coach_usage`: usage on a key of their own is recorded under the model name prefixed `own:`, with no cost, so it is not part of the daily allowance (`usageOn`) or of our cost line (`costReport`, which reports it separately as `own`).
+- **The page:** `/settings/key?t=` (`src/coach/keyPage.ts`). The link is single use, 15 minutes, and has 5 tries, because each try makes a call to Anthropic. The check is one call of one token to the model they chose (`providers/anthropicKey.ts`), which also shows an empty balance, not only a bad key.
+- **Models:** `Automatic` (our routing, Haiku for everyday messages and Sonnet for photos and plans), `Sonnet for everything`, `Haiku for everything` (`providers/models.ts`). **The evals have not been run on them yet.** Run `npm run coach:eval -- --run --tier=fast` and `--tier=smart` before people use it.
+- **Chat:** `/key` (the link, or the state of their key), `/key remove`. A key pasted into the chat is deleted and never reaches the coach, the history or the logs, in any message or caption, and the person is told to revoke it (`providers/keyPatterns.ts`: Anthropic, OpenRouter, OpenAI, Google). On a refused key (revoked, no credit) the key is put out of use, they get a fix-it link, and until they save it again they are where they were without a key. Their key's errors are never logged with the provider's wording, and our key is never used in the middle of one of their turns.
+- **Not built:** the `manage_api_key` coach tool (the coach never handles keys), OpenRouter and the other providers (T9b, T9c), a retry on their rate limit beyond the SDK's own two.
+- **To switch it on:** set `KEY_ENCRYPTION_KEY`, apply migration `0043`, run `npm run telegram:setup -w @fitwell/mcp` with `COACH_KEYS=on` (adds `/key` to the bot's menu). Their cost estimates on the page are mine, from the price list, not measured.
 
 *T9a done when:* tests cover these cases:
 - a key is saved encrypted and only `last4` can be read back;

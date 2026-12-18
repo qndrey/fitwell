@@ -133,10 +133,10 @@ export async function recordUsage(db: D1Database, userId: string, day: string, u
     .run();
 }
 
-/** What a person used on one day, all models together (what the daily limit counts). */
+/** What a person used of our allowance on one day, all our models together (what the daily limit counts). Use on their own key (`own:` rows) is not part of it. */
 export async function usageOn(db: D1Database, userId: string, day: string): Promise<UsageDay> {
   const r = await db
-    .prepare('SELECT COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(input_tokens), 0) AS input_tokens, COALESCE(SUM(cached_tokens), 0) AS cached_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens, COALESCE(SUM(cost_micros), 0) AS cost_micros FROM coach_usage WHERE user_id = ? AND day = ?')
+    .prepare('SELECT COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(input_tokens), 0) AS input_tokens, COALESCE(SUM(cached_tokens), 0) AS cached_tokens, COALESCE(SUM(output_tokens), 0) AS output_tokens, COALESCE(SUM(cost_micros), 0) AS cost_micros FROM coach_usage WHERE user_id = ? AND day = ? AND model NOT LIKE \'own:%\'')
     .bind(userId, day)
     .first<{ messages: number; input_tokens: number; cached_tokens: number; output_tokens: number; cost_micros: number }>();
   return { messages: r?.messages ?? 0, inputTokens: r?.input_tokens ?? 0, cachedTokens: r?.cached_tokens ?? 0, outputTokens: r?.output_tokens ?? 0, costMicros: r?.cost_micros ?? 0 };
@@ -150,6 +150,8 @@ export interface CostReport {
   costMicros: number;
   /** The most one person used that day, to see whether the limits are about right. */
   topCostMicros: number;
+  /** People who used the coach on their own key that day, and how many messages: not part of the figures above, which are what it cost us. */
+  own: { people: number; messages: number };
   /** What each model took: its share of the cost, and how much of what it read was cached (the part that is cheap). */
   byModel: { model: string; messages: number; costMicros: number; inputTokens: number; cachedTokens: number; outputTokens: number }[];
 }
@@ -157,16 +159,21 @@ export interface CostReport {
 /** What the coach cost on one day, for the owner's daily log line. */
 export async function costReport(db: D1Database, day: string): Promise<CostReport> {
   const total = await db
-    .prepare('SELECT COUNT(DISTINCT user_id) AS people, COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(cost_micros), 0) AS cost FROM coach_usage WHERE day = ?')
+    .prepare('SELECT COUNT(DISTINCT user_id) AS people, COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(cost_micros), 0) AS cost FROM coach_usage WHERE day = ? AND model NOT LIKE \'own:%\'')
     .bind(day)
     .first<{ people: number; messages: number; cost: number }>();
-  const top = await db.prepare('SELECT COALESCE(MAX(c), 0) AS top FROM (SELECT SUM(cost_micros) AS c FROM coach_usage WHERE day = ? GROUP BY user_id)').bind(day).first<{ top: number }>();
+  const top = await db.prepare('SELECT COALESCE(MAX(c), 0) AS top FROM (SELECT SUM(cost_micros) AS c FROM coach_usage WHERE day = ? AND model NOT LIKE \'own:%\' GROUP BY user_id)').bind(day).first<{ top: number }>();
   const { results } = await db
-    .prepare('SELECT model, SUM(messages) AS messages, SUM(cost_micros) AS cost, SUM(input_tokens) AS input, SUM(cached_tokens) AS cached, SUM(output_tokens) AS output FROM coach_usage WHERE day = ? GROUP BY model ORDER BY cost DESC, model')
+    .prepare('SELECT model, SUM(messages) AS messages, SUM(cost_micros) AS cost, SUM(input_tokens) AS input, SUM(cached_tokens) AS cached, SUM(output_tokens) AS output FROM coach_usage WHERE day = ? AND model NOT LIKE \'own:%\' GROUP BY model ORDER BY cost DESC, model')
     .bind(day)
     .all<{ model: string; messages: number; cost: number; input: number; cached: number; output: number }>();
+  const own = await db
+    .prepare("SELECT COUNT(DISTINCT user_id) AS people, COALESCE(SUM(messages), 0) AS messages FROM coach_usage WHERE day = ? AND model LIKE 'own:%'")
+    .bind(day)
+    .first<{ people: number; messages: number }>();
   return {
     day,
+    own: { people: own?.people ?? 0, messages: own?.messages ?? 0 },
     people: total?.people ?? 0,
     messages: total?.messages ?? 0,
     costMicros: total?.cost ?? 0,

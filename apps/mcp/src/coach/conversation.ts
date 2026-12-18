@@ -57,6 +57,8 @@ export interface TurnRuntime {
   deps: TurnDeps;
   /** The person's local day, for the usage row. */
   day: string;
+  /** Whose model is paid for: ours (counted against the person's daily allowance) or the person's own key (their money; never counted against it). Default ours. */
+  source?: 'ours' | 'own';
   classifyError(error: unknown): ModelErrorKind;
   close(): Promise<void>;
 }
@@ -72,11 +74,19 @@ export interface ConversationParts {
   sender(channel: Channel): ChannelSender | undefined;
   /** `messages`: how many of the person's messages this answered (a burst answered as one turn still counts each). */
   recordUsage(day: string, usage: Usage, costMicros: number | null, messages: number, model: string): Promise<void>;
+  /**
+   * The person's own key was refused (revoked, or no credit): marks it as not working and returns what the person is told, with a link to put it right.
+   * Without it the usual 'not available' text is used. Never anything of the key but its last four characters.
+   */
+  onKeyFailure?(kind: 'bad_key' | 'no_credit'): Promise<string>;
   /** The reply to give instead of a turn when the person has used their allowance for the day, else null. Checked before anything is sent to the model. */
   limitReply?(): Promise<string | null>;
   now?(): number;
   log?(event: string, detail: Record<string, unknown>): void;
 }
+
+/** When the model is the person's own, a busy or limited answer is theirs to wait out, and nothing of ours is wrong. */
+const OWN_KEY_BUSY = 'Your API key is rate-limited or busy right now. Try again in a minute.';
 
 const ERROR_TEXT: Record<ModelErrorKind, string> = {
   bad_key: 'The coach is not available right now. This is on my side and I have been told.',
@@ -207,11 +217,16 @@ export class Conversation {
     // What the models were paid for during this turn, by model, kept even if the turn then fails: a failure must not be a free retry.
     const spentBy = new Map<string, Usage>();
     const onUsage = (u: Usage, m: string) => void spentBy.set(m, addUsage(spentBy.get(m) ?? noUsage(), u));
-    const recordSpent = async (day: string) => {
+    const recordSpent = async (day: string, source: 'ours' | 'own') => {
       const entries = [...spentBy];
       spentBy.clear();
-      // The message(s) are counted once, on the model that answered (the last one).
-      for (const [i, [model, usage]] of entries.entries()) await this.parts.recordUsage(day, usage, costOrWorstCase(model, usage), i === entries.length - 1 ? g.count : 0, model);
+      // The message(s) are counted once, on the model that answered (the last one). On the person's own key the row is marked `own:` and costs
+      // us nothing: the tokens are kept, but neither the daily allowance nor our cost line counts them.
+      for (const [i, [model, usage]] of entries.entries()) {
+        const count = i === entries.length - 1 ? g.count : 0;
+        if (source === 'own') await this.parts.recordUsage(day, usage, 0, count, `own:${model}`);
+        else await this.parts.recordUsage(day, usage, costOrWorstCase(model, usage), count, model);
+      }
     };
     let tier: Tier = 'smart';
     const typing = this.startTyping(g.to);
@@ -258,17 +273,22 @@ export class Conversation {
       if (result.type === 'handover') throw new Error('The smart tier cannot hand over.');
       const added = full.slice(history.length);
       await store.save({ history: compact(full), pending: result.type === 'confirm' ? result.pending : null, updatedAt: this.now(), route: nextRouteState(tier, added, hasImage, handedOver) });
-      await recordSpent(rt.day);
+      await recordSpent(rt.day, rt.source ?? 'ours');
       this.parts.log?.('turn', { channel: g.to.channel, tier, rounds: result.rounds, model: result.model, input: result.usage.inputTokens, cached: result.usage.cachedInputTokens, output: result.usage.outputTokens });
       await this.reply(g.to, result.type === 'confirm' ? { type: 'confirm', text: result.text, action: result.action, id: result.pending.toolUseId } : { type: 'text', text: result.text, ...(result.views?.length ? { views: result.views } : {}) });
     } catch (e) {
       const live = runtime as TurnRuntime | undefined; // set inside start(), which the compiler cannot follow
       const kind = live ? live.classifyError(e) : 'other';
-      this.parts.log?.('turn_failed', { channel: g.to.channel, tier, kind, error: e instanceof Error ? e.message : 'unknown' });
-      if (live) await recordSpent(live.day).catch(() => {});
+      const own = live?.source === 'own';
+      // On the person's own key the provider's wording is not logged: an error message could hold part of the key. The kind says what went wrong.
+      this.parts.log?.('turn_failed', { channel: g.to.channel, tier, kind, own, error: own ? kind : e instanceof Error ? e.message : 'unknown' });
+      if (live) await recordSpent(live.day, live.source ?? 'ours').catch(() => {});
       // A fast turn that failed makes the next turn a smart one.
       const route: RouteState | undefined = tier === 'fast' ? { ...(state.route ?? {}), failedFast: true, lastTier: 'fast' } : state.route;
       let text = ERROR_TEXT[kind];
+      if (own && (kind === 'rate_limited' || kind === 'overloaded')) text = OWN_KEY_BUSY;
+      // Their key was refused: they are told which and given the link to put it right. Never a retry on our key, in the middle of a turn or after it.
+      else if (own && (kind === 'bad_key' || kind === 'no_credit') && this.parts.onKeyFailure) text = await this.parts.onKeyFailure(kind).catch(() => text);
       if (g.kind === 'answer') {
         // The change may already have been made before the model failed: it must not wait for a second yes (that would make it twice).
         await store.save({ history: compact(history.slice(0, -1)), pending: null, updatedAt: this.now(), ...(route ? { route } : {}) });

@@ -4,7 +4,7 @@ import { Conversation, emptyState, type ConversationParts, type ConversationStat
 import { COACH_SYSTEM } from '../../src/coach/prompt';
 import type { Tier } from '../../src/coach/router';
 import { FAST_TOOLS, toolboxFor } from '../../src/coach/tools';
-import type { Block, ModelProvider, ModelRequest, ModelResponse } from '../../src/coach/types';
+import type { Block, ModelErrorKind, ModelProvider, ModelRequest, ModelResponse } from '../../src/coach/types';
 import type { CoachReply, MediaRef, Recipient } from '../../src/channels/types';
 import { cachedOff } from '../../src/data/offCache';
 import { createTestEnv } from './env';
@@ -50,7 +50,7 @@ export const tg: Recipient = { channel: 'telegram', externalId: '1001' };
 export const text = (t: string, at = 0): Inbound => ({ kind: 'message', ...tg, blocks: [{ type: 'text', text: t }], receivedAt: at });
 export const answer = (yes: boolean, id?: string): Inbound => ({ kind: 'answer', ...tg, yes, ...(id ? { id } : {}), receivedAt: 0 });
 
-export async function rig(script: (ModelResponse | Error)[], opts: { routing?: boolean; resolve?: (ref: MediaRef) => Promise<Block[]> } = {}) {
+export async function rig(script: (ModelResponse | Error)[], opts: { routing?: boolean; resolve?: (ref: MediaRef) => Promise<Block[]>; source?: 'ours' | 'own'; classify?: ModelErrorKind; onKeyFailure?: (kind: 'bad_key' | 'no_credit') => Promise<string> } = {}) {
   const { env } = createTestEnv();
   const user = await signedInUser(env, 'coach@example.com');
   const requests: ModelRequest[] = [];
@@ -63,7 +63,7 @@ export async function rig(script: (ModelResponse | Error)[], opts: { routing?: b
       if (next instanceof Error) throw next;
       return next;
     },
-    classifyError: () => 'other',
+    classifyError: () => opts.classify ?? 'other',
   };
   const store = new MemoryStore();
   const sent: { to: Recipient; reply: CoachReply }[] = [];
@@ -71,10 +71,11 @@ export async function rig(script: (ModelResponse | Error)[], opts: { routing?: b
   const parts: ConversationParts = {
     store,
     routing: opts.routing,
+    ...(opts.onKeyFailure ? { onKeyFailure: opts.onKeyFailure } : {}),
     startTurn: async (_channel, tier) => {
       started.push(tier);
       const toolbox = await toolboxFor({ off: cachedOff(env.DB, offlineOff), db: env.DB, publicUrl: 'https://mcp.fitwell.test', user, deleteAccount: async () => {} }, tier === 'fast' ? { only: FAST_TOOLS, handOver: true } : {});
-      return { deps: { provider, toolbox, model: tier === 'fast' ? HAIKU : SONNET, system: COACH_SYSTEM, context: 'note' }, day: '2026-12-10', classifyError: provider.classifyError, close: () => toolbox.close() };
+      return { deps: { provider, toolbox, model: tier === 'fast' ? HAIKU : SONNET, system: COACH_SYSTEM, context: 'note' }, day: '2026-12-10', ...(opts.source ? { source: opts.source } : {}), classifyError: provider.classifyError, close: () => toolbox.close() };
     },
     sender: () => ({ send: async (to, reply) => void sent.push({ to, reply }), ...(opts.resolve ? { resolve: opts.resolve } : {}) }),
     recordUsage: async (day, u, cost, messages, model) => void used.push({ day, tokens: u.inputTokens, cost, messages, model }),

@@ -7,6 +7,8 @@
 // A stranger never reaches the model.
 import type { Mailer } from '../../auth/mailer';
 import { sameDigest, sha256 } from '../../auth/secrets';
+import type { KeyInfo } from '../../coach/keys';
+import { keyIn } from '../../coach/providers/keyPatterns';
 import type { Inbound } from '../../coach/conversation';
 import { claimInbound, consumeLinkToken, findIdentity, identitiesOf, linkIdentity, peekLinkToken, setNotify, touchInbound, unlinkIdentity } from '../../data/channels';
 import type { MediaRef } from '../types';
@@ -48,6 +50,16 @@ export interface TelegramDeps {
   ai: boolean;
   /** Answers the messages that are plain commands, by code (T10, src/channels/plain.ts): free, and no model. Without it they go to the coach. */
   plain?(userId: string, command: PlainCommand): Promise<PlainReply>;
+  /**
+   * A person's own API key (T9a), when the server can store one. `link` makes the one-time address of the page where it is added (the key itself never goes
+   * through the chat); `has` is whether they have a working one (then the coach is there for them even when COACH_AI is off).
+   */
+  keys?: {
+    link(userId: string): Promise<string>;
+    info(userId: string): Promise<KeyInfo | null>;
+    remove(userId: string): Promise<boolean>;
+    has(userId: string): Promise<boolean>;
+  };
   /** The server's public address, for the privacy notice link (/privacy). */
   publicUrl: string;
   enqueue(userId: string, item: Inbound): Promise<void>;
@@ -66,6 +78,19 @@ export const HELP_NO_AI =
 export const NO_AI_REPLY = 'I cannot chat or read photos and voice notes. ' + HELP_NO_AI;
 export const CONNECTED_NO_AI = 'You are connected. ' + HELP_NO_AI;
 const helpFor = (ai: boolean) => (ai ? HELP : HELP_NO_AI);
+export const NO_AI_REPLY_KEYS = NO_AI_REPLY + ' To chat with the coach here, you can use your own Anthropic API key: send /key.';
+export const KEYS_OFF = 'Own API keys are not set up on this server.';
+/** What the person is told when a key was pasted into the chat: the message is deleted, and the key must be treated as leaked. */
+export const keyPasted = (provider: string, link?: string) =>
+  `That looks like a ${provider} API key. I deleted your message, but treat the key as leaked: revoke it in your ${provider} console now. ${provider === 'Anthropic' && link ? `To use your own key safely, create a new one and add it on this page (it is not read in the chat): ${link}` : 'Keys are never added in the chat.'}`;
+export const keyStatus = (info: KeyInfo | null, link: string) =>
+  !info
+    ? `You can use your own Anthropic API key: the coach then runs on your account, with no daily limit, and Anthropic bills you. Add one on this page, not in the chat: ${link}`
+    : info.lastError
+      ? `Your Anthropic key (…${info.last4}) stopped working (${info.lastError === 'no_credit' ? 'no credit left' : 'not accepted any more'}). Save a working one here: ${link}`
+      : `Your own Anthropic key (…${info.last4}) is on, with no daily limit. To replace it, use this page: ${link}. /key remove takes it off.`;
+export const KEY_REMOVED = 'Your key is removed from Fitwell. (To make sure nobody else can use it, revoke it in the Anthropic Console too.)';
+export const NO_KEY = 'You have no key saved.';
 export const TEXT_ONLY = 'I can read text, photos and voice notes. That kind of message I cannot read yet.';
 export const JUST_CONNECTED = 'I just connected this chat to my Fitwell account. Say hello in a line. If my account is new, start the setup.';
 export const BAD_LINK = 'That link has expired or was already used. Ask Claude for a new one, or send /start here to connect with a code.';
@@ -149,7 +174,7 @@ class Ctx {
     const c = /^c:([yn]):(.+)$/.exec(q.data ?? '');
     if (!c) return;
     clear();
-    if (!this.deps.ai) return; // no coach, so no question is waiting for a yes
+    if (!(await this.aiFor(identity.userId))) return; // no coach, so no question is waiting for a yes
     await touchInbound(db, 'telegram', identity.externalId, this.now);
     await this.deps.enqueue(identity.userId, { kind: 'answer', channel: 'telegram', externalId: identity.externalId, yes: c[1] === 'y', id: c[2]!, receivedAt: this.now });
   }
@@ -163,6 +188,11 @@ class Ctx {
     const text = msg.text?.trim();
     const cmd = command(text);
 
+    // An API key pasted into the chat: deleted, never read by anyone, and the person is told to revoke it. Before anything else, for everyone (a key
+    // sent to a bot that does not know the person is just as leaked). The model, the history and the logs never see it.
+    const pasted = keyIn(msg.text) ?? keyIn(msg.caption);
+    if (pasted) return this.pasted(msg, externalId, pasted);
+
     // The privacy notice is for everyone, linked or not: it is what someone reads before deciding to connect.
     if (cmd?.name === 'privacy') return this.say(msg.chat.id, privacyText(this.deps.publicUrl));
 
@@ -173,9 +203,11 @@ class Ctx {
     if (!identity) return this.stranger(msg.chat.id, externalId, name, text, cmd?.name);
 
     await touchInbound(db, 'telegram', externalId, this.now);
+    // The coach is there when the server has one (COACH_AI) or the person brought their own key.
+    const ai = await this.aiFor(identity.userId);
     // A photo or voice note goes to the coach as a reference: the file is fetched (and a voice note transcribed) when its turn runs.
     // Without an AI there is nothing to read a photo, a voice note or a sentence: they are told what the bot does instead.
-    if (!this.deps.ai && !text) return this.say(msg.chat.id, NO_AI_REPLY);
+    if (!ai && !text) return this.say(msg.chat.id, this.noAi());
     const media = this.media(msg);
     if (media === 'too_big') return this.say(msg.chat.id, PHOTO_TOO_BIG);
     if (media === 'too_long') return this.say(msg.chat.id, VOICE_TOO_LONG);
@@ -187,22 +219,50 @@ class Ctx {
     switch (cmd?.name) {
       case 'start':
       case 'help':
-        return this.say(msg.chat.id, helpFor(this.deps.ai));
+        return this.say(msg.chat.id, helpFor(ai));
       case 'stop':
         await db.prepare("UPDATE channel_identities SET notify = 0 WHERE channel = 'telegram' AND external_id = ?").bind(externalId).run();
         return this.say(msg.chat.id, STOPPED);
       case 'resume':
         await setNotify(db, identity.userId, 'telegram', true);
         return this.say(msg.chat.id, RESUMED);
+      case 'key':
+        return this.key(identity.userId, msg.chat.id, cmd.arg);
       case 'unlink':
         return this.say(msg.chat.id, ASK_UNLINK, { inline_keyboard: [[{ text: 'Disconnect', callback_data: 'u:y' }, { text: 'Keep', callback_data: 'u:n' }]] });
     }
     // Plain commands and the few exact phrases that always mean the same thing are answered by code: instant and free, no model.
     const plain = this.deps.plain ? parsePlain(text) : null;
     if (plain) return this.plain(identity.userId, msg.chat.id, plain);
-    if (!this.deps.ai) return this.say(msg.chat.id, NO_AI_REPLY);
+    if (!ai) return this.say(msg.chat.id, this.noAi());
     const content = text;
     await this.deps.enqueue(identity.userId, { kind: 'message', channel: 'telegram', externalId, blocks: [{ type: 'text', text: content }], receivedAt: this.now });
+  }
+
+  /** Whether there is a coach for this person: the server's (COACH_AI) or their own key. */
+  private async aiFor(userId: string): Promise<boolean> {
+    return this.deps.ai || (this.deps.keys ? await this.deps.keys.has(userId) : false);
+  }
+
+  private noAi(): string {
+    return this.deps.keys ? NO_AI_REPLY_KEYS : NO_AI_REPLY;
+  }
+
+  /** /key: where to add one, what state it is in, or /key remove. */
+  private async key(userId: string, chatId: number, arg: string | undefined): Promise<void> {
+    const keys = this.deps.keys;
+    if (!keys) return this.say(chatId, KEYS_OFF);
+    if (arg?.toLowerCase() === 'remove') return this.say(chatId, (await keys.remove(userId)) ? KEY_REMOVED : NO_KEY);
+    return this.say(chatId, keyStatus(await keys.info(userId), await keys.link(userId)));
+  }
+
+  /** A key in a message: the message is deleted where the app allows it, and the reply tells the person to revoke the key. Nothing is kept or passed on. */
+  private async pasted(msg: TgMessage, externalId: string, provider: string): Promise<void> {
+    const { api, keys, db } = this.deps;
+    this.deps.waitUntil(api.deleteMessage(String(msg.chat.id), msg.message_id).catch(() => {}));
+    const identity = await findIdentity(db, 'telegram', externalId);
+    const link = identity && keys ? await keys.link(identity.userId) : undefined;
+    return this.say(msg.chat.id, keyPasted(provider, link));
   }
 
   private plain(userId: string, chatId: number, command: PlainCommand): void {
@@ -236,7 +296,7 @@ class Ctx {
     }
     // The email and the code are typed as ordinary messages.
     if (text && !cmd) {
-      const r = await handleLinkingText({ db, mailer: this.deps.mailer, publicUrl: this.deps.publicUrl, ai: this.deps.ai, now: () => this.now, log: (e, d) => console.log('link', e, JSON.stringify(d)) }, 'telegram', externalId, text);
+      const r = await handleLinkingText({ db, mailer: this.deps.mailer, publicUrl: this.deps.publicUrl, ai: this.deps.ai, keys: this.deps.keys !== undefined, now: () => this.now, log: (e, d) => console.log('link', e, JSON.stringify(d)) }, 'telegram', externalId, text);
       if (r) {
         this.say(chatId, r.text);
         if (r.linked) await this.complete(chatId, externalId, r.linked.userId, r.linked.displayName);

@@ -6,7 +6,7 @@ import { recordUsage } from '../data/channels';
 import { BATCH_MS, Conversation, emptyState, HISTORY_IDLE_MS, type ConversationState, type ConversationStore, type Inbound } from './conversation';
 import { aiOn } from './ai';
 import { createKeyToken, keyInfo, keyLink, markKeyError, type KeyInfo } from './keys';
-import { limitReply, routingOn, startTurn, type CoachEnv } from './runtime';
+import { limitReply, OwnKeyUnavailable, routingOn, startTurn, type CoachEnv } from './runtime';
 
 /** Messages waiting for the next turn, at most: a flood is dropped rather than kept (a value in storage is limited to 2 MB, and nobody needs 50 messages answered at once). */
 export const MAX_INBOX = 50;
@@ -46,16 +46,35 @@ export class ConversationObject extends DurableObject<CoachEnv> {
    * `own`: the person's key, when they have one that works (see keys.ts). The chat coach is then there for them whatever COACH_AI says, it runs on their
    * model choice, and their daily allowance does not apply: it is their money.
    */
-  private conversation(userId: string, own: KeyInfo | null): Conversation {
+  private conversation(userId: string, first: KeyInfo | null): Conversation {
+    // One decision for the whole batch, and kept true as it goes: whether the coach is there, whether the daily allowance applies and which key a turn
+    // runs on all follow `own`. When their key is refused (or gone) during the batch, `own` is dropped at once, so the messages after it are handled as
+    // for someone with no key (the coach off, or the allowance), and never quietly on ours without the limit.
+    let own = first;
+    const env = this.env;
     return new Conversation({
       store: this.store,
-      startTurn: (channel, tier) => startTurn(this.env, userId, channel, tier),
-      routing: own ? own.model === 'auto' : routingOn(this.env),
-      enabled: own !== null || aiOn(this.env as { COACH_AI?: string }),
-      sender: (channel) => senderFor(this.env, channel),
-      limitReply: () => (own ? Promise.resolve(null) : limitReply(this.env, userId)),
-      onKeyFailure: (kind) => this.keyFailed(userId, kind),
-      recordUsage: (day, usage, cost, messages, model) => recordUsage(this.env.DB, userId, day, usage, cost, messages, model),
+      startTurn: async (channel, tier) => {
+        try {
+          return await startTurn(env, userId, channel, tier, { use: own ? 'own' : 'ours' });
+        } catch (e) {
+          if (e instanceof OwnKeyUnavailable) own = null;
+          throw e;
+        }
+      },
+      get routing() {
+        return own ? own.model === 'auto' : routingOn(env);
+      },
+      get enabled() {
+        return own !== null || aiOn(env as { COACH_AI?: string });
+      },
+      sender: (channel) => senderFor(env, channel),
+      limitReply: () => (own ? Promise.resolve(null) : limitReply(env, userId)),
+      onKeyFailure: async (kind) => {
+        own = null;
+        return this.keyFailed(userId, kind);
+      },
+      recordUsage: (day, usage, cost, messages, model) => recordUsage(env.DB, userId, day, usage, cost, messages, model),
       log: (event, detail) => console.log('coach', event, JSON.stringify(detail)),
     });
   }

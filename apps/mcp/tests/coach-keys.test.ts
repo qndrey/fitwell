@@ -21,10 +21,11 @@ import {
 import { createTestEnv } from './support/env';
 import { signedInUser } from './support/mcp';
 
+// Every key in these tests is made up, and written in two pieces so that no secret scanner mistakes a test file for a leak.
 // 32 bytes, base64: what `openssl rand -base64 32` makes.
 const SECRET = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i * 7 + 3)));
 const OTHER_SECRET = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i * 5 + 1)));
-const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
+const KEY = 'sk-ant-' + 'api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
 
 async function setup() {
   const { env } = createTestEnv();
@@ -137,10 +138,10 @@ describe('the one-time link', () => {
 describe('recognising a key in a message', () => {
   it('knows the keys of the providers it will meet', () => {
     expect(keyIn(`here: ${KEY}`)).toBe('Anthropic');
-    expect(keyIn('sk-or-v1-0123456789abcdef0123456789abcdef0123456789abcdef')).toBe('OpenRouter');
-    expect(keyIn('sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH')).toBe('OpenAI');
-    expect(keyIn('sk-abcdefghijklmnopqrstuvwxyz0123456789ABCDEF')).toBe('OpenAI');
-    expect(keyIn('AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q')).toBe('Google');
+    expect(keyIn('sk-or-v1-' + '0123456789abcdef0123456789abcdef0123456789abcdef')).toBe('OpenRouter');
+    expect(keyIn('sk-proj-' + 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH')).toBe('OpenAI');
+    expect(keyIn('sk-' + 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEF')).toBe('OpenAI');
+    expect(keyIn('AIza' + 'SyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q')).toBe('Google');
     expect(keyIn('my key is\n' + KEY + '\nplease use it')).toBe('Anthropic');
   });
 

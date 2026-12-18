@@ -47,16 +47,30 @@ export function ownModelsFor(choice: string): { fast: string | null; smart: stri
   return choice === 'auto' ? { fast: DEFAULT_FAST_MODEL, smart: DEFAULT_SMART_MODEL } : { fast: null, smart: choice };
 }
 
+/** The turn was set up for the person's own key and it cannot be used any more (removed or refused since): it must not run on ours instead. */
+export class OwnKeyUnavailable extends Error {
+  constructor() {
+    super('The own key this turn was set up for cannot be used any more.');
+  }
+}
+
 /** `client`: only for tests, which have no network (it makes the Anthropic client for a key). */
 export interface StartOptions {
   now?: Date;
   client?: (apiKey: string) => Anthropic;
+  /**
+   * Whose key the turn must run on, as already decided by the caller (the conversation decides once for the person: whether the coach is there, and
+   * whether the daily allowance applies). 'own' with no working key is an error, never a quiet turn on ours; 'ours' ignores a key of their own.
+   * Left out: their own key when they have a working one, else ours.
+   */
+  use?: 'own' | 'ours';
 }
 
 export async function startTurn(env: CoachEnv, userId: string, channel: Channel, tier: Tier = 'smart', options: StartOptions = {}): Promise<TurnRuntime> {
   const now = options.now ?? new Date();
   // The person's own key, when they have one that works: the turn then runs on their account, with their model choice, and never on ours.
-  const own: ActiveKey | null = await activeKey(env.DB, env.KEY_ENCRYPTION_KEY, userId);
+  const own: ActiveKey | null = options.use === 'ours' ? null : await activeKey(env.DB, env.KEY_ENCRYPTION_KEY, userId);
+  if (options.use === 'own' && !own) throw new OwnKeyUnavailable();
   if (!own && !env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
   const user = await findUser(env.DB, userId);
   if (!user) throw new Error('This Fitwell account no longer exists.');

@@ -8,7 +8,7 @@ import { createTestEnv } from './support/env';
 import { signedInUser } from './support/mcp';
 
 const SECRET = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i * 7 + 3)));
-const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
+const KEY = 'sk-ant-' + 'api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
 
 async function setup(answer: KeyCheck = { ok: true }) {
   const { env } = createTestEnv();
@@ -81,7 +81,7 @@ describe('saving a key', () => {
 
   it('saves the choice "automatic" under that name, and a new key replaces the old one and puts a failed one right', async () => {
     const s = await setup();
-    await saveKey(s.env.DB, SECRET, s.ana.id, { provider: 'anthropic', apiKey: 'sk-ant-old-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-OLD1', model: 'claude-haiku-5-5' });
+    await saveKey(s.env.DB, SECRET, s.ana.id, { provider: 'anthropic', apiKey: 'sk-ant-' + 'old-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-OLD1', model: 'claude-haiku-5-5' });
     await markKeyError(s.env.DB, s.ana.id, 'bad_key');
     expect((await s.post({ t: s.token, key: KEY, model: 'auto' })).status).toBe(200);
     expect(await keyInfo(s.env.DB, s.ana.id)).toEqual({ provider: 'anthropic', last4: 'WXYZ', model: 'auto', lastError: null });
@@ -109,7 +109,7 @@ describe('saving a key', () => {
 
   it('does not call Anthropic at all for something that is not an Anthropic key, a model that is not on the list, or nothing', async () => {
     const s = await setup();
-    const open = await s.post({ t: s.token, key: 'sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH', model: 'auto' });
+    const open = await s.post({ t: s.token, key: 'sk-proj-' + 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH', model: 'auto' });
     expect(open.status).toBe(400);
     expect(await open.text()).toContain('looks like a OpenAI key');
     expect((await s.post({ t: s.token, key: 'hunter2', model: 'auto' })).status).toBe(400);

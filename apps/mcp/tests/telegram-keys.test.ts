@@ -13,8 +13,8 @@ import { signedInUser } from './support/mcp';
 
 const SECRET = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i * 7 + 3)));
 const HOOK = 'hook-secret-hook-secret-1234';
-const KEY = 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
-const OPENAI = 'sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH';
+const KEY = 'sk-ant-' + 'api03-abcdefghijklmnopqrstuvwxyz0123456789-WXYZ';
+const OPENAI = 'sk-proj-' + 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH';
 
 async function harness(opts: { ai?: boolean; keysOn?: boolean } = {}) {
   const { env } = createTestEnv();

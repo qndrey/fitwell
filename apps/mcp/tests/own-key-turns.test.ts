@@ -7,7 +7,7 @@ import { AI_OFF_REPLY } from '../src/coach/ai';
 import { ConversationObject } from '../src/coach/conversationObject';
 import { activeKey, keyInfo, markKeyError, saveKey } from '../src/coach/keys';
 import { LIMIT_REPLY } from '../src/coach/limits';
-import { DEFAULT_FAST_MODEL, DEFAULT_SMART_MODEL, startTurn, type CoachEnv } from '../src/coach/runtime';
+import { DEFAULT_FAST_MODEL, DEFAULT_SMART_MODEL, OwnKeyUnavailable, startTurn, type CoachEnv } from '../src/coach/runtime';
 import type { Inbound } from '../src/coach/conversation';
 import { costReport, recordUsage, usageOn } from '../src/data/channels';
 import { createTestEnv } from './support/env';
@@ -15,8 +15,8 @@ import { rig, say, say1, SONNET } from './support/conversationKit';
 import { signedInUser } from './support/mcp';
 
 const SECRET = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i * 7 + 3)));
-const OWN = 'sk-ant-api03-ownkeyownkeyownkeyownkeyownkey-OWN1';
-const OURS = 'sk-ant-api03-ourkeyourkeyourkeyourkeyourkey-OUR1';
+const OWN = 'sk-ant-' + 'api03-ownkeyownkeyownkeyownkeyownkey-OWN1';
+const OURS = 'sk-ant-' + 'api03-ourkeyourkeyourkeyourkeyourkey-OUR1';
 const usage = { inputTokens: 100, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 20 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -293,3 +293,91 @@ describe('the conversation object, per person', () => {
     log.mockRestore();
   });
 });
+
+describe('the decision about their key holds through a batch of messages', () => {
+  const messageAt = (t: string, n: number): Inbound => ({ kind: 'message', channel: 'telegram', externalId: '1001', blocks: [{ type: 'text', text: t }], receivedAt: n });
+  const noAnswer: Inbound = { kind: 'answer', channel: 'telegram', externalId: '1001', yes: false, receivedAt: 1 };
+  function make(env: Env) {
+    const data = new Map<string, unknown>();
+    const storage = {
+      get: async (k: string) => structuredClone(data.get(k)),
+      put: async (k: string, v: unknown) => void data.set(k, structuredClone(v)),
+      delete: async (k: string) => data.delete(k),
+      deleteAll: async () => data.clear(),
+      getAlarm: async () => null,
+      setAlarm: async () => {},
+      deleteAlarm: async () => {},
+    };
+    return { data, obj: new ConversationObject({ storage } as unknown as DurableObjectState, env as never) };
+  }
+  /** Anthropic refusing every key, and which keys it was asked with. */
+  const refusing = () => {
+    const keys: string[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { headers: Record<string, string> | Headers }) => {
+      const h = new Headers(init.headers);
+      keys.push(h.get('x-api-key') ?? h.get('authorization')?.replace(/^Bearer /, '') ?? '');
+      return new Response(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }), { status: 401, headers: { 'content-type': 'application/json' } });
+    });
+    return keys;
+  };
+  const listen = () => {
+    const sent: string[] = [];
+    registerConnector('telegram', () => ({ send: async (_to, reply) => void sent.push(reply.text) }));
+    return sent;
+  };
+  const enqueueAll = async (obj: ConversationObject, userId: string) => {
+    // A message, an answer to nothing (it stands alone), and another message: three groups in one batch.
+    for (const item of [messageAt('first', 0), noAnswer, messageAt('second', 2)]) await obj.enqueue(userId, item);
+  };
+
+  it('once their key is refused, the messages after it in the same batch are handled as for someone with no key, and never on ours', async () => {
+    const sent = listen();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { env } = createTestEnv({ KEY_ENCRYPTION_KEY: SECRET, ANTHROPIC_API_KEY: OURS } as unknown as Partial<Env>);
+    const ana = await signedInUser(env, 'ana@example.com');
+    await saveKey(env.DB, SECRET, ana.id, { provider: 'anthropic', apiKey: OWN, model: 'auto' });
+    const keys = refusing();
+    const { obj } = make(env);
+    await enqueueAll(obj, ana.id);
+    await obj.alarm();
+    // One call, on their key. The AI is off for everyone, so what follows is the fixed reply, not a turn on our key.
+    expect(keys).toEqual([OWN]);
+    expect(sent[0]).toContain('Your Anthropic key (…OWN1)');
+    expect(sent.slice(1)).toEqual([AI_OFF_REPLY, AI_OFF_REPLY]);
+    log.mockRestore();
+  });
+
+  it('and then the daily allowance applies to them, where the AI is on for everyone', async () => {
+    const sent = listen();
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { env } = createTestEnv({ KEY_ENCRYPTION_KEY: SECRET, ANTHROPIC_API_KEY: OURS, COACH_AI: 'on', COACH_DAILY_MESSAGES: '1' } as unknown as Partial<Env>);
+    const ana = await signedInUser(env, 'ana@example.com');
+    await recordUsage(env.DB, ana.id, new Date().toISOString().slice(0, 10), usage, 1000, 5, 'claude-sonnet-5-5');
+    await saveKey(env.DB, SECRET, ana.id, { provider: 'anthropic', apiKey: OWN, model: 'auto' });
+    const keys = refusing();
+    const { obj } = make(env);
+    await enqueueAll(obj, ana.id);
+    await obj.alarm();
+    // Their one turn ran (their own key has no limit) and failed; the next ones are over the allowance, so nothing more is sent to anyone.
+    expect(keys).toEqual([OWN]);
+    expect(sent.slice(1)).toEqual([LIMIT_REPLY, LIMIT_REPLY]);
+    log.mockRestore();
+  });
+
+  it('a turn set up for their own key does not run on ours when the key is gone, and one set up for ours ignores their key', async () => {
+    const t = createTestEnv({ KEY_ENCRYPTION_KEY: SECRET, ANTHROPIC_API_KEY: OURS } as unknown as Partial<Env>);
+    const ana = await signedInUser(t.env, 'ana@example.com');
+    const e = t.env as CoachEnv;
+    const made: string[] = [];
+    const client = (apiKey: string) => (made.push(apiKey), new Anthropic({ apiKey }));
+    await expect(startTurn(e, ana.id, 'telegram', 'smart', { use: 'own', client })).rejects.toBeInstanceOf(OwnKeyUnavailable);
+    expect(made).toEqual([]);
+    await saveKey(e.DB, SECRET, ana.id, { provider: 'anthropic', apiKey: OWN, model: 'auto' });
+    const ours = await startTurn(e, ana.id, 'telegram', 'smart', { use: 'ours', client });
+    expect([made, ours.source]).toEqual([[OURS], 'ours']);
+    await ours.close();
+    await markKeyError(e.DB, ana.id, 'bad_key');
+    await expect(startTurn(e, ana.id, 'telegram', 'smart', { use: 'own', client })).rejects.toBeInstanceOf(OwnKeyUnavailable);
+  });
+});
+

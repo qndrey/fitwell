@@ -1,23 +1,27 @@
 // Runs the coach evals (harness.ts, scenarios.ts). By hand, never in CI:
 //   npm run coach:eval -w @fitwell/mcp                        dry run: arranges every scenario, calls no model, costs nothing
 //   ANTHROPIC_API_KEY=... npm run coach:eval -w @fitwell/mcp -- --run [--tier=fast|smart] [--fast-model=claude-haiku-5-5] [--smart-model=claude-sonnet-5-5] [--only=food-text-log,delete-asks]
+// --save-replies: also keep, next to each report, one JSON file with every scenario's turns, replies and tools (saved.ts), for `npm run coach:compare` to put two
+// runs side by side. With it a second run on the same day gets its own number instead of overwriting the first. Without it nothing changes.
 // Each scenario runs on the tier it must pass on (its `tier`: fast, smart, or both, the default), as routing would run it: that tier's model, and for the
 // fast tier its short list of tools and hand_over. A real run is about 2 to 4 model calls per turn: it costs money (the report says how much) and is not
 // repeatable to the word. One report per tier goes to tests/coach-evals/results/<tier>-<model>-<date>.md: commit them. A model counts as passing only on a clean run.
 import Anthropic from '@anthropic-ai/sdk';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { anthropicProvider } from '../../src/coach/providers/anthropic';
 import { DEFAULT_FAST_MODEL, DEFAULT_SMART_MODEL } from '../../src/coach/runtime';
 import type { Tier } from '../../src/coach/router';
 import type { Block, ModelProvider } from '../../src/coach/types';
 import { runScenario, type Outcome, type Scenario } from './harness';
+import { buildRun, nextRunNumber, runFileName, savedScenario } from './saved';
 import { SCENARIOS } from './scenarios';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const real = args.includes('--run');
 const only = flag('only')?.split(',').filter(Boolean);
+const saveReplies = args.includes('--save-replies');
 const tierFlag = flag('tier');
 if (tierFlag && tierFlag !== 'fast' && tierFlag !== 'smart') {
   console.error('--tier is fast or smart.');
@@ -118,8 +122,15 @@ for (const tier of ['fast', 'smart'] as const) {
       lines.push(`### ${scenario.id}: ${scenario.title}`, '', ...outcome!.failures.map((f) => `- ${f}`), '', ...did.map((d) => `_${d}_`), '', 'The coach said:', '', ...t.replies.map((r) => `> ${r.replace(/\n/g, '\n> ')}`), '');
     }
   }
-  const file = join(evalDir, 'results', `${tier}-${MODELS[tier]}-${date}.md`);
+  // With --save-replies a run keeps its own number, so a second run of the day does not overwrite the first (report and replies share it).
+  const run = saveReplies ? nextRunNumber(readdirSync(join(evalDir, 'results')), tier, MODELS[tier], date) : 1;
+  const file = join(evalDir, 'results', saveReplies ? runFileName(tier, MODELS[tier], date, run, 'md') : `${tier}-${MODELS[tier]}-${date}.md`);
   writeFileSync(file, `${lines.join('\n')}\n`);
+  if (saveReplies) {
+    const json = join(evalDir, 'results', runFileName(tier, MODELS[tier], date, run, 'json'));
+    writeFileSync(json, `${JSON.stringify(buildRun(tier, MODELS[tier], date, run, ran.map((r) => savedScenario(r.scenario, tier, MODELS[tier], r.outcome!))), null, 2)}\n`);
+    console.log(`${tier}: replies saved: ${json}`);
+  }
   console.log(`\n${tier}: ${ran.length - failed.length}/${ran.length} passed, $${(totalCost / 1e6).toFixed(2)}. Report: ${file}`);
 }
 process.exit(anyFailed ? 1 : 0);

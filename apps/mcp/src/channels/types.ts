@@ -1,5 +1,5 @@
 // What every chat app connector (Telegram, WhatsApp, iMessage) looks like to the coach. The coach never knows which app it is in beyond this.
-import type { MiniAppViewName } from '../app/views';
+import type { MiniAppViewName, WorkoutStart } from '../app/views';
 import type { Block } from '../coach/types';
 import type { Channel } from '../data/channels';
 
@@ -16,6 +16,10 @@ export type CoachReply =
 export interface ViewRequest {
   view: MiniAppViewName;
   query?: string;
+  /** For the workout view: which workout it starts. */
+  start?: WorkoutStart;
+  /** The button's own words, when the view's name is not enough (the name of a workout). */
+  label?: string;
 }
 
 export interface Recipient {

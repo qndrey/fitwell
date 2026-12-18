@@ -3,7 +3,8 @@
 // through the same bridge Claude uses. Adapted from dev-host/host.ts.
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge';
-import { isMiniAppView, LIFT_QUERY_MAX, MINI_APP_VIEWS } from '../../src/app/views';
+import type { McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { isMiniAppView, LIFT_QUERY_MAX, MINI_APP_VIEWS, workoutStartArgs } from '../../src/app/views';
 
 interface TelegramWebApp {
   initData: string;
@@ -12,6 +13,8 @@ interface TelegramWebApp {
   expand(): void;
   onEvent(event: string, handler: () => void): void;
   openLink(url: string): void;
+  /** Bot API 7.7: swiping down no longer closes the app (a workout is full of swipes and scrolling). */
+  disableVerticalSwipes?(): void;
 }
 const tg = (globalThis as unknown as { Telegram?: { WebApp?: TelegramWebApp } }).Telegram?.WebApp;
 
@@ -45,6 +48,19 @@ async function open(): Promise<void> {
     args.query = query;
   }
 
+  // The workout player is a full screen frame (its own scrolling, the buttons at the bottom of the screen); the other views are as tall as their content.
+  const full = name === 'workout';
+  if (full) {
+    const start = workoutStartArgs(params);
+    if (!start) return say('Choose a workout with /workout in the chat.', true);
+    Object.assign(args, start);
+    tg.disableVerticalSwipes?.();
+    iframe.style.height = '100dvh';
+  }
+  // 'web', not 'mobile': Telegram's own bar is outside the view and nothing lies over it, so the view keeps the whole frame (ui/shared/fullscreen.ts).
+  // fitwellChat: false says there is no chat with a model behind this host (the player then leaves out what talks to one).
+  const context = (): McpUiHostContext & { fitwellChat: false } => ({ theme: theme(), platform: 'web', displayMode: full ? 'fullscreen' : 'inline', fitwellChat: false });
+
   const client = new Client({ name: 'fitwell-miniapp', version: '0.1.0' });
   try {
     await client.connect(new StreamableHTTPClientTransport(new URL('/app/mcp', location.origin), { requestInit: { headers: { Authorization: `tma ${tg.initData}` } } }));
@@ -61,11 +77,14 @@ async function open(): Promise<void> {
   statusEl.hidden = true;
   await new Promise((resolve) => iframe.addEventListener('load', resolve, { once: true }));
 
-  const bridge = new AppBridge(client, { name: 'fitwell-miniapp', version: '0.1.0' }, { serverTools: {}, openLinks: {}, logging: {} }, { hostContext: { theme: theme(), platform: 'mobile', displayMode: 'inline' } });
+  const bridge = new AppBridge(client, { name: 'fitwell-miniapp', version: '0.1.0' }, { serverTools: {}, openLinks: {}, logging: {} }, { hostContext: context() });
   // The view is as tall as its content and the page scrolls (Telegram's own scrolling, which keeps its swipe-to-close in step).
   bridge.onsizechange = ({ height }) => {
-    if (height) iframe.style.height = `${height}px`;
+    if (height && !full) iframe.style.height = `${height}px`;
   };
+  // What a view tells "the chat" has nowhere to go here: accepted and dropped, so a view never waits on an answer or shows an error for it.
+  bridge.onmessage = async () => ({});
+  bridge.onupdatemodelcontext = async () => ({});
   bridge.onopenlink = async ({ url }) => {
     tg.openLink(url);
     return {};
@@ -74,7 +93,7 @@ async function open(): Promise<void> {
     void bridge.sendToolInput({ arguments: args });
     void bridge.sendToolResult(result as Parameters<typeof bridge.sendToolResult>[0]);
   };
-  tg.onEvent('themeChanged', () => bridge.setHostContext({ theme: theme(), platform: 'mobile', displayMode: 'inline' }));
+  tg.onEvent('themeChanged', () => bridge.setHostContext(context()));
   await bridge.connect(new PostMessageTransport(iframe.contentWindow as Window, iframe.contentWindow as Window));
 }
 

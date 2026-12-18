@@ -57,11 +57,11 @@ export interface TelegramDeps {
   now?: () => number;
 }
 
-export const HELP = "I am the Fitwell coach, an AI. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today so far, /week and /streak for how you are doing, /dashboard for the charts, /water 250 to add water, /stop to pause reminders, /unlink to disconnect this chat, /privacy for how your data is used.";
+export const HELP = "I am the Fitwell coach, an AI. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today so far, /week and /streak for how you are doing, /dashboard for the charts, /workout to start a workout here, /water 250 to add water, /stop to pause reminders, /unlink to disconnect this chat, /privacy for how your data is used.";
 export const privacyText = (publicUrl: string) => `Fitwell's privacy notice, with what is sent where when you talk to the coach: ${publicUrl}/privacy`;
 export const NOT_A_MEMBER = 'Hi, I am the Fitwell coach. I only talk to people with a Fitwell account. If you have one, send /start to connect this chat (or ask Claude for a link). If not, you can ask for an invitation at https://fitwell.fyi.';
 export const HELP_NO_AI =
-  'I send your reminders and summaries, and I can show you your data. /today for today so far, /week and /streak for how you are doing, /dashboard and /mealplan for the charts and your plan, /water 250 to add water, and "same as yesterday" to repeat a meal. To log or plan anything else, use Fitwell in Claude or ChatGPT. /stop pauses reminders, /unlink disconnects this chat, /privacy shows how your data is used.';
+  'I send your reminders and summaries, and I can show you your data. /today for today so far, /week and /streak for how you are doing, /dashboard and /mealplan for the charts and your plan, /workout to start one of your saved workouts here, /water 250 to add water, and "same as yesterday" to repeat a meal. To log or plan anything else, use Fitwell in Claude or ChatGPT. /stop pauses reminders, /unlink disconnects this chat, /privacy shows how your data is used.';
 export const NO_AI_REPLY = 'I cannot chat or read photos and voice notes. ' + HELP_NO_AI;
 export const CONNECTED_NO_AI = 'You are connected. ' + HELP_NO_AI;
 const helpFor = (ai: boolean) => (ai ? HELP : HELP_NO_AI);

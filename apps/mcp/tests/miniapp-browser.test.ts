@@ -15,6 +15,7 @@ let browser: Browser;
 let server: Server;
 let base = '';
 let env: Env;
+let pushDayId = '';
 
 async function initData(userId: number, token = TOKEN) {
   const fields = { auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: userId, first_name: 'X' }) };
@@ -29,6 +30,8 @@ beforeAll(async () => {
   await linkIdentity(env.DB, bo.id, 'telegram', '1002', 'Bo');
   await call(await connectAs(env, ana), 'set_goals', { kcal: 2000, protein_g: 140 });
   await call(await connectAs(env, bo), 'set_goals', { kcal: 2900, protein_g: 180 });
+  await call(await connectAs(env, ana), 'save_workout_template', { name: 'Push day', exercises: [{ id: 'ex:Barbell_Bench_Press_-_Medium_Grip', sets: 3, reps: 5, weight_kg: 60 }] });
+  pushDayId = (await env.DB.prepare("SELECT id FROM workout_templates WHERE name = 'Push day'").first<{ id: string }>())!.id;
   // The Worker behind a plain HTTP server: what Telegram's web view would reach.
   server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
@@ -56,8 +59,8 @@ async function open(path: string, data: string | null, colorScheme: 'light' | 'd
   await context.route('https://telegram.org/**', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
   await context.addInitScript(
     ({ data, scheme }) => {
-      const g = globalThis as unknown as { Telegram: unknown; __opened?: string };
-      g.Telegram = { WebApp: { initData: data ?? '', colorScheme: scheme, ready() {}, expand() {}, onEvent() {}, openLink(url: string) { g.__opened = url; } } };
+      const g = globalThis as unknown as { Telegram: unknown; __opened?: string; __swipesOff?: boolean };
+      g.Telegram = { WebApp: { initData: data ?? '', colorScheme: scheme, ready() {}, expand() {}, onEvent() {}, openLink(url: string) { g.__opened = url; }, disableVerticalSwipes() { (g as { __swipesOff?: boolean }).__swipesOff = true; } } };
     },
     { data, scheme: colorScheme },
   );
@@ -121,3 +124,59 @@ describe('the Mini App page', () => {
     await lift.page.context().close();
   }, 60_000);
 });
+
+describe('the workout in the Mini App', () => {
+  const frame = (page: Page) => page.frameLocator('#view');
+  const workoutOf = async () => (await env.DB.prepare("SELECT exercises, finished_at FROM workouts WHERE name = 'Push day' ORDER BY created_at DESC").first<{ exercises: string; finished_at: number | null }>())!;
+
+  it('plays the real workout player, full height, with the saved workout in it', async () => {
+    const { page, problems } = await open(`/app/view?v=workout&template=${pushDayId}`, await initData(1001));
+    await expect.poll(() => viewText(page).catch(() => ''), { timeout: 20_000 }).toMatch(/Push day/);
+    expect(await viewText(page)).toMatch(/Barbell Bench Press/i);
+    // The player's full screen layout: it fills the screen and scrolls inside, not as a tall page.
+    await expect.poll(() => frame(page).locator('html.fullscreen').count(), { timeout: 10_000 }).toBe(1);
+    expect(await page.locator('#view').evaluate((el) => el.getBoundingClientRect().height)).toBe(800);
+    expect(await page.evaluate(() => (globalThis as unknown as { __swipesOff?: boolean }).__swipesOff)).toBe(true);
+    // The host has no chat: nothing that would talk to one is offered, and the icon for full screen is not either (the frame already is).
+    expect(await viewText(page)).not.toMatch(/Plan my next workout|in the chat|Ask Claude/);
+    expect(await viewText(page)).toContain('To change the plan, use Fitwell in Claude or ChatGPT.');
+    expect(await frame(page).locator('.fs-icon').count()).toBe(1);
+    expect(await frame(page).locator('.fs-icon').isHidden()).toBe(true);
+    // The player's controls are not laid out under anything: no padding is added for a phone host (Telegram's own bar is outside the view).
+    expect(await frame(page).locator('html.host-fs').count()).toBe(0);
+    expect(problems.filter((p) => /content security policy|refused to/i.test(p))).toEqual([]);
+    await page.context().close();
+  }, 60_000);
+
+  it('logs a set to the person\'s own workout through the page, with nothing sent to a chat', async () => {
+    const { page, problems } = await open(`/app/view?v=workout&template=${pushDayId}`, await initData(1001));
+    await expect.poll(() => viewText(page).catch(() => ''), { timeout: 20_000 }).toMatch(/Push day/);
+    await frame(page).getByRole('button', { name: /^Start: /i }).click();
+    await frame(page).getByRole('button', { name: /^Log set/i }).click();
+    await expect.poll(async () => (JSON.parse((await workoutOf()).exercises) as { sets: { done?: boolean }[] }[])[0]!.sets.filter((s) => s.done).length, { timeout: 15_000 }).toBe(1);
+    // It is Ana's workout, and nobody else has one.
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM workouts w JOIN users u ON u.id = w.user_id WHERE u.email = 'bo@example.com'").first<{ n: number }>())!.n).toBe(0);
+    // (A 405 for the optional GET stream the MCP client tries is normal for every view.)
+    expect(problems.filter((p) => /\b(401|403)\b|unauthori[sz]ed|forbidden|refused to/i.test(p))).toEqual([]);
+    await page.context().close();
+  }, 60_000);
+
+  it('asks to choose a workout when the address names none or a bad one, and starts nothing', async () => {
+    const before = (await env.DB.prepare('SELECT COUNT(*) AS n FROM workouts').first<{ n: number }>())!.n;
+    for (const path of ['/app/view?v=workout', '/app/view?v=workout&template=nonsense', '/app/view?v=workout&program=2']) {
+      const { page } = await open(path, await initData(1001));
+      await expect.poll(() => page.locator('#status').innerText(), { timeout: 20_000 }).toMatch(/Choose a workout with \/workout/);
+      expect(await page.locator('#view').isHidden()).toBe(true);
+      await page.context().close();
+    }
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM workouts').first<{ n: number }>())!.n).toBe(before);
+  }, 60_000);
+
+  it('cannot start someone else\'s saved workout', async () => {
+    const { page } = await open(`/app/view?v=workout&template=${pushDayId}`, await initData(1002));
+    await expect.poll(() => page.locator('#status').innerText(), { timeout: 20_000 }).toMatch(/No such|not found|saved workout|could not|did not work|exist/i);
+    expect(await page.locator('#view').isHidden()).toBe(true);
+    await page.context().close();
+  }, 60_000);
+});
+

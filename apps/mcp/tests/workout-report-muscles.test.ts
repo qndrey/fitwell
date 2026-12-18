@@ -143,3 +143,23 @@ describe('the rest of the report', () => {
     await pwExpect(card.getByRole('button', { name: 'Plan my next workout' })).toBeVisible();
   });
 });
+
+describe('on a host with no chat behind it (the Telegram Mini App)', () => {
+  const NO_CHAT = { hostContext: { fitwellChat: false } };
+
+  it('leaves out the link that asks for the next workout, and tells no one the finished workout', async () => {
+    const { v, card } = await report({ muscles: PUSH, next: NEXT }, NO_CHAT);
+    await pwExpect(card.locator('.next-line')).toBeVisible();
+    await pwExpect(card.getByRole('button', { name: 'Plan my next workout' })).toHaveCount(0);
+    expect(v.messages).toHaveLength(0);
+  });
+
+  it('says to change the plan in Claude or ChatGPT instead of asking Claude, and keeps the chat link on every other host', async () => {
+    const v = await openView(plan([ex('Bench Press', [closed('1'), closed('2')])]), NO_CHAT);
+    await pwExpect(cardsOf(v).first()).toContainText('To change the plan, use Fitwell in Claude or ChatGPT.');
+    await pwExpect(cardsOf(v).first()).not.toContainText('Ask Claude');
+    const normal = await openView(plan([ex('Bench Press', [closed('1'), closed('2')])]));
+    await pwExpect(cardsOf(normal).first()).toContainText('Ask Claude to change the plan.');
+  });
+});
+

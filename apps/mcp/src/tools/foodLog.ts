@@ -8,7 +8,7 @@ import { perServing, recipeExtras, type PlanData } from '../data/planData';
 import { slotAt, todayIn } from '../data/time';
 import type { FoodEntry, Goals, NewFoodEntry } from '../data/userData';
 import { SLOT_NAMES } from '../planning/check';
-import { checkAllergens } from '../safety/allergens';
+import { checkAllergens, termsIn } from '../safety/allergens';
 import foodHtml from '../ui/generated/food';
 import { FOOD_VIEW_URI } from '../workout/plan';
 import { resolveFood, type FoodDeps } from './foods';
@@ -67,7 +67,7 @@ const extrasFor = (per100g: Extras | undefined, grams: number) => {
 function allergyNotes(name: string, terms: string[], food: { allergens?: string[]; traces?: string[] }): string[] {
   if (!terms.length) return [];
   const out: string[] = [];
-  const byName = terms.filter((t) => name.toLowerCase().includes(t));
+  const byName = termsIn(name, terms);
   const tags = checkAllergens(terms, food);
   const found = [...new Set([...byName, ...tags.contains])];
   if (found.length) out.push(`ALLERGY: ${name} contains ${found.join(', ')}.`);

@@ -5,7 +5,7 @@ import * as z from 'zod';
 import type { PlanData } from '../data/planData';
 import { todayIn } from '../data/time';
 import { rankCookable } from '../planning/cookable';
-import { checkAllergens } from '../safety/allergens';
+import { checkAllergens, termsIn } from '../safety/allergens';
 import type { FoodDeps } from './foods';
 import { json } from './result';
 
@@ -30,7 +30,7 @@ export function registerCookTools(server: McpServer, deps: FoodDeps & { plans: P
       const remaining = goals ? { ...(goals.kcal != null ? { kcal: Math.round(goals.kcal - eaten.kcal) } : {}), ...(goals.proteinG != null ? { protein: Math.round(goals.proteinG - eaten.protein) } : {}) } : null;
       const allergies = profile.diet.allergies.map((a) => a.trim().toLowerCase()).filter(Boolean);
       const recipes = await plans.recipes();
-      const safe = recipes.filter((r) => !r.items.some((i) => allergies.some((a) => i.name.toLowerCase().includes(a)) || checkAllergens(allergies, i).contains.length > 0));
+      const safe = recipes.filter((r) => !r.items.some((i) => termsIn(i.name, allergies).length > 0 || checkAllergens(allergies, i).contains.length > 0));
       const excluded = recipes.length - safe.length;
       const terms = have.map((h) => h.trim().toLowerCase());
       const frequent = (await data.frequentFoods(addDays(t, -60), t, 40)).filter((f) => terms.some((h) => f.name.toLowerCase().includes(h)));

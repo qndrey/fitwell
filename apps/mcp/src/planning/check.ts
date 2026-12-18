@@ -1,7 +1,7 @@
 // Checks a week's plan against the person's goals and food rules, so Claude can fix problems before presenting it.
 // Pure.
 import { sumExtras, type Extras } from '@fitwell/core/domain/nutrition';
-import { checkAllergens } from '../safety/allergens';
+import { checkAllergens, mentionsTerm } from '../safety/allergens';
 import type { Ingredient } from './grocery';
 
 export const SLOT_NAMES = ['breakfast', 'lunch', 'dinner', 'snacks'] as const;
@@ -72,8 +72,8 @@ const r0 = (n: number) => Math.round(n);
 
 /** Names an allergy or dislike could hide in: the item and every ingredient. */
 function matchTerms(item: PlannedItem, terms: string[]): string[] {
-  const names = [item.name, ...item.ingredients.map((i) => i.name)].map((n) => n.toLowerCase());
-  return terms.filter((t) => names.some((n) => n.includes(t)));
+  const names = [item.name, ...item.ingredients.map((i) => i.name)];
+  return terms.filter((t) => names.some((n) => mentionsTerm(n, t)));
 }
 
 /**

@@ -53,3 +53,32 @@ export function checkAllergens(allergies: string[], food: AllergenData): Allerge
     unknown: food.allergens === undefined,
   };
 }
+
+/** "peanuts" → "peanut", "tomatoes" → "tomato", "berries" → "berry"; a word that is not a plural stays as it is. */
+function singular(word: string): string {
+  if (word.length > 4 && word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  if (word.length > 4 && word.endsWith('oes')) return word.slice(0, -2);
+  if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+  return word;
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Whether a food's name mentions one of the person's words (an allergy or a dislike), by name alone. The person writes "peanuts" and the food is
+ * "peanut butter": a plain `name.includes("peanuts")` misses it, so the singular is tried too. A short singular ("egg", "nut") only as a whole word, or
+ * "eggplant" and "coconut" would match; a longer one as part of a word, which keeps compound words ("jordnøddesmør" for "jordnødder") matching as before.
+ */
+export function mentionsTerm(name: string, term: string): boolean {
+  const n = name.toLowerCase();
+  const t = term.trim().toLowerCase();
+  if (!t) return false;
+  if (n.includes(t)) return true;
+  const one = singular(t);
+  if (one === t) return false;
+  if (one.length >= 5) return n.includes(one);
+  return new RegExp(`\\b${escapeRegExp(one)}s?\\b`).test(n);
+}
+
+/** The words (allergies, dislikes) a name mentions. */
+export const termsIn = (name: string, terms: string[]): string[] => terms.filter((t) => mentionsTerm(name, t));

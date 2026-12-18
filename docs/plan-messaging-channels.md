@@ -570,6 +570,26 @@ Before starting: Meta business verification and display-name approval can take d
 
 **Capabilities:** buttons yes (max 3), list yes, Mini App no, texting first only inside the 24-hour window.
 
+**W2 as built (18 Dec 2026), and where it differs from the text above**
+- **Files:** `src/channels/whatsapp/{api,render,media,webhook,index}.ts`, the route `/channels/whatsapp` in `src/index.ts` (404 until all four secrets are set), `npm run whatsapp:check`, `tests/whatsapp.test.ts`.
+- **Handshake and signature:** `GET` answers `hub.challenge` when `hub.verify_token` matches; `POST` is checked with HMAC-SHA256 of the exact body text against `X-Hub-Signature-256`, only deliveries for `WHATSAPP_PHONE_ID` are taken, a repeated message id is handled once, statuses and other objects are ignored. Work after the 200 runs in the background (like Telegram) and a failed send is logged with Meta's own words.
+- **No slash menu in WhatsApp:** a message that is exactly a command word counts as that command (`today`, `week`, `streak`, `water 250`, `stop`, `resume`, `unlink`, `privacy`, `key`, `start`/`connect`, `cancel`); anything longer goes to the coach, or to the linking. The same plain commands, the same fixed "not connected" reply every time, the same pasted-key guard (it cannot delete the message, so it asks the person to), the same own-key rule (a person with a working key has the coach whatever `COACH_AI` says).
+- **Linking:** by phone number, with the emailed code, exactly as in Telegram (`channel_identities.external_id` is the number). The wa.me link from Claude (`connect_chat_app` with `channel: whatsapp`) is not built: it needs the number and changes the tool list.
+- **Views:** there is no Mini App. `dashboard`, `mealplan` and `workout` answer with where they open (Telegram, Claude, ChatGPT). Signed links (T7's plan for WhatsApp and iMessage) are not built.
+- **Sending:** text split under 4,096 characters, `*bold*` and `_italic_` (anything left of `<b>`, `<i>` or `**x**` is converted), a confirmation as the whole action in text and then Yes and No buttons (their text is fixed and short: a button message holds only 1,024 characters). "typing…" is set with the read receipt when a message arrives that a model will answer.
+- **The 24 hours:** every message from the person sets `last_inbound_at`; `canTextFirst` already lets reminders go only within 24 hours (after that they fall back to email until W3's templates), and a free-form send that Meta refuses with 131047 is dropped quietly.
+- **Not built:** templates (W3), the opt-in question for reminders, lists, `wa.me` linking, signed view links, WhatsApp Flows.
+
+**Live test with Meta's test number (no business verification needed, W1 only for production):**
+1. developers.facebook.com: a "Business" app with the WhatsApp product. API Setup shows the test number, its **Phone number ID** and a temporary token (24 hours). Add your own phone as a recipient (up to 5).
+2. The app's **App secret** (Settings, Basic). Choose a **verify token**: any long random string.
+3. `wrangler secret put` for `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_PHONE_ID`, `WHATSAPP_VERIFY_TOKEN` (the route stays 404 until all four are set). `WHATSAPP_TOKEN=... WHATSAPP_PHONE_ID=... npm run whatsapp:check -w @fitwell/mcp` first: it asks Meta whether the token and the number belong together.
+4. In Meta's console, WhatsApp, Configuration: callback URL `https://mcp.fitwell.fyi/channels/whatsapp`, the verify token, and subscribe the **messages** field.
+5. From your phone write "start" to the test number, then your email, then the code. Then "today", "help", a photo and a voice note (with the coach on), "unlink".
+6. A temporary token stops after 24 hours: for more, make a system user token (Business settings) with `whatsapp_business_messaging` and `whatsapp_business_management`.
+7. **Before anyone else is invited:** the privacy notice has a WhatsApp paragraph (it appears once the four secrets are set): read it, it is legal text in your name.
+**Meta's policy:** the plain companion (no AI) is an ordinary business bot. The AI coach on WhatsApp must stay a fitness coaching service for its own customers (see W1); a person on their own key is still the same coach, but check Meta's current AI-provider terms before turning it on for people.
+
 ### PR W3. The 24-hour window and templates
 
 **Tracking:** `channel_identities.last_inbound_at` tracks the window.

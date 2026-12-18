@@ -109,7 +109,8 @@ export async function runPlain(deps: PlainDeps, userId: string, cmd: PlainComman
     case 'week': {
       const progress = await loadProgress({ data, workouts, body }, 7, today);
       const { result } = await loadStreaks({ data, workouts, body });
-      return { text: weeklyFacts(progress, { trainingWeeks: result.training.status === 'ok' ? result.training.streak.current : 0, loggingDays: result.loggingDays.current }).join('\n') };
+      // The numbers in words, and the week's full review (the same view as in Claude) one tap away.
+      return { text: weeklyFacts(progress, { trainingWeeks: result.training.status === 'ok' ? result.training.streak.current : 0, loggingDays: result.loggingDays.current }).join('\n'), views: [{ view: 'review' }] };
     }
     case 'view':
       return { text: 'Here you go.', views: [{ view: cmd.view }] };

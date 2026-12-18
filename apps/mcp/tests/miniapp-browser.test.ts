@@ -99,6 +99,14 @@ describe('the Mini App page', () => {
     await page.context().close();
   }, 60_000);
 
+  it('opens the weekly review too (the button under /week)', async () => {
+    const { page, problems } = await open('/app/view?v=review', await initData(1001));
+    await expect.poll(() => viewText(page).catch(() => ''), { timeout: 20_000 }).not.toBe('');
+    expect(await page.locator('#status').isHidden()).toBe(true);
+    expect(problems.filter((p) => /content security policy|refused to/i.test(p))).toEqual([]);
+    await page.context().close();
+  }, 60_000);
+
   it('refuses data Telegram did not sign, and a Telegram account that is not connected', async () => {
     const forged = await open('/app/view?v=today', await initData(1001, '999:other-bot'));
     await expect.poll(() => forged.page.locator('#status').innerText(), { timeout: 20_000 }).toMatch(/could not open this/);

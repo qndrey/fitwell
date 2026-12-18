@@ -8,6 +8,7 @@ import { slotAt, todayIn } from '../data/time';
 import type { UserData } from '../data/userData';
 import type { WorkoutData } from '../data/workoutData';
 import { SLOT_NAMES } from '../planning/check';
+import { termsIn } from '../safety/allergens';
 import type { TodayMeal, TodayView } from './todayTypes';
 
 export interface TodayDeps {
@@ -51,7 +52,7 @@ export async function buildToday(deps: TodayDeps, now: Date = new Date()): Promi
   // Foods to log again: not for anything that matches an allergy word (by name, as the other quick ways of logging check).
   const allergies = profile.diet.allergies.map((a) => a.trim().toLowerCase()).filter(Boolean);
   const quickAdd = candidates
-    .filter((e) => !allergies.some((a) => e.foodName.toLowerCase().includes(a)))
+    .filter((e) => termsIn(e.foodName, allergies).length === 0)
     .slice(0, QUICK_ADD_SHOWN)
     .map((e) => ({ entryId: e.id, name: e.foodName, grams: r0(e.grams), kcal: r0(e.kcal), protein: r1(e.protein), estimated: e.estimated, ...(e.kcalRange ? { kcalRange: { low: r0(e.kcalRange.low), high: r0(e.kcalRange.high) } } : {}) }));
 

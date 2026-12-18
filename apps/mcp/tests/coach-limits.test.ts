@@ -157,6 +157,8 @@ describe('the cost report', () => {
     await recordUsage(env.DB, bo.id, '2026-12-10', usage, 900_000, 1, 'claude-haiku-5-5');
     expect(await costReport(env.DB, '2026-12-09')).toEqual({
       day: '2026-12-09',
+      // Nobody used their own key that day (those rows are counted apart: see tests/own-key-turns.test.ts).
+      own: { people: 0, messages: 0 },
       people: 2,
       messages: 3,
       costMicros: 600_000,
@@ -167,6 +169,6 @@ describe('the cost report', () => {
         { model: 'claude-sonnet-5-5', messages: 1, costMicros: 300_000, inputTokens: 1, cachedTokens: 0, outputTokens: 1 },
       ],
     });
-    expect(await costReport(env.DB, '2026-01-01')).toEqual({ day: '2026-01-01', people: 0, messages: 0, costMicros: 0, topCostMicros: 0, byModel: [] });
+    expect(await costReport(env.DB, '2026-01-01')).toEqual({ day: '2026-01-01', own: { people: 0, messages: 0 }, people: 0, messages: 0, costMicros: 0, topCostMicros: 0, byModel: [] });
   });
 });

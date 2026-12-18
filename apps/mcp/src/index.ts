@@ -16,6 +16,9 @@ import { deleteUser, findUser, inviteUser, recordLogin, type User } from './data
 import { offClient } from './off';
 import { handleApp } from './app/routes';
 import { aiOn } from './coach/ai';
+import { createKeyToken, hasWorkingKey, keyInfo, keyLink, removeKey } from './coach/keys';
+import { handleKeyPage } from './coach/keyPage';
+import { keysOn } from './coach/runtime';
 import { runPlain } from './channels/plain';
 import { handleTelegram, TelegramApi, type TelegramEnv } from './channels/telegram';
 import { conversationFor } from './coach/conversationObject';
@@ -76,9 +79,9 @@ const site = {
     }
     if (url.pathname === '/unsubscribe') return handleUnsubscribe(request, { db: env.DB });
     if (url.pathname === '/import' || url.pathname === '/import/chunk' || url.pathname === '/import/finish') return handleImport(request, { db: env.DB });
-    if (url.pathname === '/privacy') return page('Fitwell privacy notice', privacyBody(env.CONTACT_EMAIL, aiOn(env)));
+    if (url.pathname === '/privacy') return page('Fitwell privacy notice', privacyBody(env.CONTACT_EMAIL, aiOn(env), keysOn(env as { KEY_ENCRYPTION_KEY?: string })));
     if (url.pathname === '/support') return page('Fitwell support', supportBody(env.CONTACT_EMAIL));
-    if (url.pathname === '/terms') return page('Fitwell terms of service', termsBody(env.CONTACT_EMAIL, aiOn(env)));
+    if (url.pathname === '/terms') return page('Fitwell terms of service', termsBody(env.CONTACT_EMAIL, aiOn(env), keysOn(env as { KEY_ENCRYPTION_KEY?: string })));
     // OpenAI's plugin portal proves we own the server's host: it gives a token, we answer it as plain text (only while the secret is set).
     if (url.pathname === '/.well-known/openai-apps-challenge' && env.OPENAI_APPS_CHALLENGE) {
       return new Response(env.OPENAI_APPS_CHALLENGE.trim(), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
@@ -131,6 +134,12 @@ export default {
       if (!user.last_login_at) await recordLogin(env.DB, user.id);
       return serveMcp(request, env, user);
     }
+    // The page where a person adds their own API key, opened from the one-time link /key gives in a chat app. Absent until KEY_ENCRYPTION_KEY is set.
+    const keySecret = (env as { KEY_ENCRYPTION_KEY?: string }).KEY_ENCRYPTION_KEY;
+    if (url.pathname === '/settings/key') {
+      if (!keySecret) return new Response('Not found', { status: 404 });
+      return handleKeyPage(request, { db: env.DB, secret: keySecret });
+    }
     // Telegram delivers messages here, authenticated by the secret it was given with the webhook (not by OAuth). Absent until the bot is set up.
     if (url.pathname === '/channels/telegram') {
       const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_WEBHOOK_SECRET: secret } = env as TelegramEnv;
@@ -141,6 +150,17 @@ export default {
         api: new TelegramApi(token),
         mailer: mailerFor(env as EnvWithOAuth),
         ai: aiOn(env),
+        // A person's own API key: only where the server can encrypt it (KEY_ENCRYPTION_KEY). The key is added on a page, never in the chat.
+        ...(keySecret
+          ? {
+              keys: {
+                link: async (userId: string) => keyLink(env.PUBLIC_URL, await createKeyToken(env.DB, userId)),
+                info: (userId: string) => keyInfo(env.DB, userId),
+                remove: (userId: string) => removeKey(env.DB, userId),
+                has: (userId: string) => hasWorkingKey(env.DB, keySecret, userId),
+              },
+            }
+          : {}),
         publicUrl: env.PUBLIC_URL,
         plain: (userId, command) => runPlain({ db: env.DB, serverDeps: (user) => ({ off: cachedOff(env.DB, offClient()), db: env.DB, publicUrl: env.PUBLIC_URL, user, deleteAccount: async () => { throw new Error('Not available here.'); } }) }, userId, command),
         enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),
@@ -176,7 +196,7 @@ export default {
     if (new Date().getUTCHours() === 6) {
       ctx.waitUntil(
         costReport(env.DB, new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)).then(
-          (r) => r.messages && console.log('coach_cost', JSON.stringify({ ...r, costUsd: r.costMicros / 1e6, topCostUsd: r.topCostMicros / 1e6 })),
+          (r) => (r.messages || r.own.messages) && console.log('coach_cost', JSON.stringify({ ...r, costUsd: r.costMicros / 1e6, topCostUsd: r.topCostMicros / 1e6 })),
           (e) => console.error('coach_cost', e instanceof Error ? e.message : String(e)),
         ),
       );

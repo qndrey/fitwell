@@ -5,6 +5,7 @@
 //      wrangler secret put TELEGRAM_WEBHOOK_SECRET   (any long random string: openssl rand -hex 32)
 //   3. TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... npm run telegram:setup -w @fitwell/mcp
 // COACH_AI=on in the environment of this script writes the description of a bot with a coach; leave it out for the default (no AI).
+// COACH_KEYS=on adds the /key command (people's own API keys); set it when the Worker has KEY_ENCRYPTION_KEY.
 // Needs a deployed Worker at PUBLIC_URL (default https://mcp.fitwell.fyi): Telegram only calls public https addresses.
 import { TelegramApi } from '../src/channels/telegram/api';
 
@@ -34,6 +35,8 @@ await api.setCommands([
   { command: 'stop', description: 'Pause reminders' },
   { command: 'unlink', description: 'Disconnect this chat' },
   { command: 'privacy', description: 'How your data is used' },
+  // Only when the Worker has KEY_ENCRYPTION_KEY: run this script with COACH_KEYS=on then.
+  ...(process.env.COACH_KEYS === 'on' ? [{ command: 'key', description: 'Use your own Anthropic API key' }] : []),
 ]);
 // What the bot says about itself follows COACH_AI: with it on (and ANTHROPIC_API_KEY set on the Worker) it is a coach you write to; otherwise a companion.
 const ai = (process.env.COACH_AI as string | undefined) === 'on';

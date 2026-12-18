@@ -47,6 +47,10 @@ export class TelegramApi {
   answerCallback(callbackQueryId: string, text?: string) {
     return this.call('answerCallbackQuery', { callback_query_id: callbackQueryId, ...(text ? { text } : {}) });
   }
+  /** Deletes a message of the person's (a bot may in a private chat within 48 hours): for a pasted API key, which must not stay in the chat. */
+  deleteMessage(chatId: string, messageId: number) {
+    return this.call('deleteMessage', { chat_id: chatId, message_id: messageId });
+  }
   /** Takes the buttons off a message (after they were used, so they cannot be tapped twice). */
   clearButtons(chatId: string, messageId: number) {
     return this.call('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });

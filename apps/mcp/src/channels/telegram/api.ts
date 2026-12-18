@@ -28,7 +28,9 @@ export interface InlineKeyboard {
 export class TelegramApi {
   constructor(
     private readonly token: string,
-    private readonly doFetch: typeof fetch = fetch,
+    // Not `= fetch`: the global function stored on an object and called as `this.doFetch(...)` gets the object as its receiver, which the Workers
+    // runtime refuses ("Illegal invocation"). A wrapper calls it the way it must be called. (Tests pass their own, so they cannot see the difference.)
+    private readonly doFetch: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
   async call<T = true>(method: string, body: Record<string, unknown> = {}): Promise<T> {

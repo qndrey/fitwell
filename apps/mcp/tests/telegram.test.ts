@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import { TelegramApi, TelegramError } from '../src/channels/telegram/api';
 import { telegramSender } from '../src/channels/telegram';
@@ -553,3 +553,34 @@ describe('linking for someone who never signed in through Claude', () => {
     expect(await findIdentity(h.env.DB, 'telegram', '4242')).toBeNull();
   });
 });
+
+describe('on the Workers runtime', () => {
+  it('calls the global fetch the way the runtime requires: not as a method of the client, which it refuses ("Illegal invocation")', async () => {
+    const received: unknown[] = [];
+    // What workerd does: the function must be called without an object as its receiver.
+    vi.stubGlobal('fetch', function (this: unknown) {
+      received.push(this);
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation: function called with incorrect `this` reference');
+      return Promise.resolve(new Response(JSON.stringify({ ok: true, result: { id: 1, username: 'fitwell_bot' } })));
+    });
+    try {
+      const api = new TelegramApi('123:ABC');
+      expect(await api.getMe()).toEqual({ id: 1, username: 'fitwell_bot' });
+      expect(received).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('says in the log when an answer could not be sent, since nobody else can see it', async () => {
+    const h = await harness();
+    h.deps.api = fakeTelegram({ sendMessage: { code: 403, description: 'Forbidden: bot was blocked by the user' } }).api;
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await h.post(h.msg('/privacy'));
+    expect(errors.mock.calls.map((c) => c.join(' '))).toEqual([expect.stringContaining('telegram sendMessage failed: Telegram sendMessage failed (403): Forbidden: bot was blocked by the user')]);
+    // Nothing of the bot's token is in what is logged.
+    expect(JSON.stringify(errors.mock.calls)).not.toContain('TOKEN');
+    errors.mockRestore();
+  });
+});
+

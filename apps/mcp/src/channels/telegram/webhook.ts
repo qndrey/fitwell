@@ -79,6 +79,9 @@ export const KEPT = 'Okay, still connected.';
 export const MOVED = 'This chat is no longer connected to your Fitwell account: you connected another Telegram account. Send /start if that was not you.';
 const HOUR = 3_600_000;
 
+/** A send that failed in the background (the answer to Telegram has gone already): said in the log, which is the only place anyone can see it. Telegram's own words, never anything of ours. */
+const failed = (what: string) => (e: unknown) => console.error('telegram', what, 'failed:', e instanceof Error ? e.message : 'unknown');
+
 const command = (text: string | undefined) => {
   const m = /^\/([a-z_]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text ?? '');
   return m ? { name: m[1]!.toLowerCase(), arg: m[2] } : undefined;
@@ -115,16 +118,16 @@ class Ctx {
 
   /** A plain message in the background (the answer to Telegram goes first). */
   private say(chatId: number | string, text: string, markup?: Parameters<TelegramApi['sendMessage']>[2]) {
-    this.deps.waitUntil(this.deps.api.sendMessage(String(chatId), text, markup, false).catch(() => {}));
+    this.deps.waitUntil(this.deps.api.sendMessage(String(chatId), text, markup, false).catch(failed('sendMessage')));
   }
 
   async callback(q: NonNullable<TgUpdate['callback_query']>): Promise<void> {
     const { db, api } = this.deps;
-    this.deps.waitUntil(api.answerCallback(q.id).catch(() => {}));
+    this.deps.waitUntil(api.answerCallback(q.id).catch(failed('answerCallback')));
     if (q.message?.chat.type === 'private') {
       const l = /^l:(?:(y):(.+)|n)$/.exec(q.data ?? '');
       if (l) {
-        this.deps.waitUntil(api.clearButtons(String(q.message.chat.id), q.message.message_id).catch(() => {}));
+        this.deps.waitUntil(api.clearButtons(String(q.message.chat.id), q.message.message_id).catch(failed('clearButtons')));
         if (!l[1]) return this.say(q.message.chat.id, LINK_DECLINED);
         return this.linkWithCode(q.message.chat.id, String(q.from.id), q.from.first_name ?? null, l[2]!, true);
       }
@@ -133,7 +136,7 @@ class Ctx {
     if (!identity || !q.message) return;
     const chatId = q.message.chat.id;
     // Used up whatever the answer turns out to be (the conversation says when it was an old question).
-    const clear = () => this.deps.waitUntil(api.clearButtons(String(chatId), q.message!.message_id).catch(() => {}));
+    const clear = () => this.deps.waitUntil(api.clearButtons(String(chatId), q.message!.message_id).catch(failed('clearButtons')));
 
     const u = /^u:([yn])$/.exec(q.data ?? '');
     if (u) {
@@ -210,7 +213,7 @@ class Ctx {
       this.deps.plain!(userId, command).then(send, (e) => {
         console.error('plain command', command.kind, e instanceof Error ? e.message : String(e));
         return send({ text: 'That did not work. Try again, or tell me in words.' });
-      }).catch(() => {}),
+      }).catch(failed('plain reply')),
     );
   }
 

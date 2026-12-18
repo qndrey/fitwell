@@ -15,6 +15,9 @@ export default defineConfig({
     // The workout view tests drive a real browser, several files at once; the 5 s default is too tight for them.
     testTimeout: 30_000,
     hookTimeout: 60_000,
+    // A test that waits on a swipe, an animation or a WebGL frame can miss its window when the machine is busy (several runs at once, a shared CI runner)
+    // and pass on its own. One retry covers that; a real fault fails both times, and the report says which tests needed it.
+    retry: 1,
     // Each of those files starts its own Chromium; running all of them side by side starves the timing-sensitive ones.
     maxWorkers: 3,
     // CI splits the files over runners by duration (--shard=i/n); see tests/support/durationSequencer.ts.

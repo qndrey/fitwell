@@ -25,7 +25,8 @@ export type PlainCommand =
   | { kind: 'week' }
   | { kind: 'view'; view: 'dashboard' | 'meal_plan' }
   | { kind: 'water'; ml: number }
-  | { kind: 'again'; slot?: Slot };
+  | { kind: 'again'; slot?: Slot }
+  | { kind: 'workout' };
 
 export interface PlainReply {
   text: string;
@@ -52,6 +53,7 @@ export function parsePlain(text: string): PlainCommand | null {
     if (name === 'week' && !arg) return { kind: 'week' };
     if (name === 'dashboard' && !arg) return { kind: 'view', view: 'dashboard' };
     if ((name === 'mealplan' || name === 'meal_plan') && !arg) return { kind: 'view', view: 'meal_plan' };
+    if ((name === 'workout' || name === 'workouts') && !arg) return { kind: 'workout' };
     if (name === 'water') {
       if (!arg) return { kind: 'water', ml: DEFAULT_WATER_ML };
       const ml = /^(\d{2,4})(?: ?ml)?$/.exec(arg)?.[1];
@@ -72,6 +74,12 @@ export function parsePlain(text: string): PlainCommand | null {
 
 /** A glass or a bottle, not a typo or a joke: anything outside it is left to a model (or to the person). */
 const water = (ml: number): PlainCommand | null => (ml >= WATER_RANGE.min && ml <= WATER_RANGE.max ? { kind: 'water', ml } : null);
+
+/** The most buttons /workout shows: the program's next session, a couple of assigned workouts, and the most recent saved ones. */
+export const MAX_ASSIGNED_BUTTONS = 2;
+export const MAX_TEMPLATE_BUTTONS = 5;
+const BUTTON_CHARS = 40;
+const clip = (text: string) => (text.length > BUTTON_CHARS ? `${text.slice(0, BUTTON_CHARS - 1).trimEnd()}…` : text);
 
 export interface PlainDeps {
   db: D1Database;
@@ -101,10 +109,25 @@ export async function runPlain(deps: PlainDeps, userId: string, cmd: PlainComman
     case 'week': {
       const progress = await loadProgress({ data, workouts, body }, 7, today);
       const { result } = await loadStreaks({ data, workouts, body });
-      return { text: weeklyFacts(progress, { trainingWeeks: result.training.status === 'ok' ? result.training.streak.current : 0, loggingDays: result.loggingDays.current }).join('\n') };
+      // The numbers in words, and the week's full review (the same view as in Claude) one tap away.
+      return { text: weeklyFacts(progress, { trainingWeeks: result.training.status === 'ok' ? result.training.streak.current : 0, loggingDays: result.loggingDays.current }).join('\n'), views: [{ view: 'review' }] };
     }
     case 'view':
       return { text: 'Here you go.', views: [{ view: cmd.view }] };
+    case 'workout': {
+      const programs = new ProgramData(deps.db, userId);
+      const coaching = new CoachingData(deps.db, userId, workouts, programs, () => now);
+      const views: ViewRequest[] = [];
+      const program = await programs.active();
+      if (program) {
+        const pos = await programs.position(program);
+        if (!pos.done) views.push({ view: 'workout', start: { program: true }, label: clip(`Next: ${program.name}, ${pos.label}`) });
+      }
+      for (const a of (await coaching.toDo()).slice(0, MAX_ASSIGNED_BUTTONS)) views.push({ view: 'workout', start: { assignment: a.assignmentId }, label: clip(`Assigned: ${a.name}`) });
+      for (const t of (await workouts.templates()).slice(0, MAX_TEMPLATE_BUTTONS)) views.push({ view: 'workout', start: { template: t.id }, label: clip(t.name) });
+      if (!views.length) return { text: 'You have no saved workouts yet. Ask Claude or ChatGPT to plan one and save it, then /workout lists it here.' };
+      return { text: 'Which workout? It opens here, in Telegram.', views };
+    }
     case 'water': {
       await body.setMetrics(today, { addWaterMl: cmd.ml });
       return { text: `Added ${cmd.ml} ml of water.` };

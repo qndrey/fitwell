@@ -29,6 +29,7 @@ await api.setCommands([
   { command: 'week', description: 'How your week is going' },
   { command: 'streak', description: 'Your streaks' },
   { command: 'dashboard', description: 'Progress charts' },
+  { command: 'workout', description: 'Start a saved workout' },
   { command: 'water', description: 'Add water, e.g. /water 250' },
   { command: 'help', description: 'What I can do' },
   { command: 'stop', description: 'Pause reminders' },

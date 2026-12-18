@@ -242,6 +242,11 @@ async function flush() {
 }
 
 const call = async (name: string, args: Record<string, unknown>) => !(await app.callServerTool({ name, arguments: args })).isError;
+/**
+ * Whether the host has a chat with a model behind it. Claude and ChatGPT do: the finished workout is told to it and a few links ask it for something.
+ * The Telegram Mini App says it has none (hostContext fitwellChat: false): there nothing is sent, and those links are not shown.
+ */
+const hasChat = () => (app.getHostContext() as { fitwellChat?: boolean } | undefined)?.fitwellChat !== false;
 
 // ---------- workout logic ----------
 /** The tool result may be a replay (chat reopened): fetch the stored state first, falling back to the result. */
@@ -689,6 +694,7 @@ function summaryFromPlan(): FinishSummary {
 }
 
 async function sendSummary(summary: FinishSummary | null) {
+  if (!hasChat()) return; // nobody to tell here: the workout is saved, and the summary card shows what was done
   const prs = summary?.exercises.filter((e) => e.personalRecord).map((e) => `${e.name}: ${e.personalRecord}`) ?? [];
   const unsaved = failed.size > 0 ? ` ${failed.size} change${failed.size === 1 ? ' was' : 's were'} not saved to Fitwell.` : '';
   const text = summary
@@ -1069,7 +1075,7 @@ function guidePanel(ex: PlannedExercise) {
           )
         : h('p', { className: 'muted small' }, 'Loading…'),
     h('button', { type: 'button', className: 'link', onclick: () => toggleGuide(ex) }, 'Close the guide'),
-    h('button', { type: 'button', className: 'link', 'data-key': 'guide-chat', onclick: () => void askGuide(ex) }, 'Open the full guide in the chat'),
+    hasChat() && h('button', { type: 'button', className: 'link', 'data-key': 'guide-chat', onclick: () => void askGuide(ex) }, 'Open the full guide in the chat'),
   );
 }
 
@@ -1488,7 +1494,7 @@ function overviewBody(): Child[] {
           );
         }),
       ),
-      h('p', { className: 'muted small' }, 'Ask Claude to change the plan.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
+      h('p', { className: 'muted small' }, hasChat() ? 'Ask Claude to change the plan.' : 'To change the plan, use Fitwell in Claude or ChatGPT.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
     ),
     ov.action &&
       !plan.finished &&
@@ -1641,7 +1647,7 @@ function nextBlock(f: FinishSummary): Node | null {
     'div',
     { className: 'next-up' },
     parts.length > 0 && h('p', { className: 'next-line' }, h('strong', {}, 'Next'), ` ${parts.join(' ')}`),
-    h('button', { type: 'button', className: 'link', 'data-key': 'plan-next', onclick: () => void askNext(n) }, 'Plan my next workout'),
+    hasChat() && h('button', { type: 'button', className: 'link', 'data-key': 'plan-next', onclick: () => void askNext(n) }, 'Plan my next workout'),
   );
 }
 
@@ -2267,7 +2273,7 @@ function exerciseBody(i: number, ex: PlannedExercise): Child[] {
       h('ol', { className: 'sets', 'aria-label': 'Sets' }, ...rows, !first && zone && h('li', { className: 'zonerow' }, zone)),
       !readOnly && effortRow(ex),
       showHint && h('p', { className: 'muted small' }, stepsHint(d)),
-      ex.injury && h('p', { className: 'small injury' }, `Flagged for what you told Fitwell about an injury: ${ex.injury}. Swap it or ask Claude for options; Fitwell cannot say whether it is right for you.`),
+      ex.injury && h('p', { className: 'small injury' }, `Flagged for what you told Fitwell about an injury: ${ex.injury}. ${hasChat() ? 'Swap it or ask Claude for options' : 'Swap it for another exercise'}; Fitwell cannot say whether it is right for you.`),
       ex.lastNotes && !ex.notes && h('p', { className: 'muted small' }, `Last note: ${ex.lastNotes}`),
       (ex.notes || state.noteSaved === ex.uid) && h('p', { className: 'small' }, ex.notes ? `Note: ${ex.notes}` : 'Note removed', state.noteSaved === ex.uid && h('span', { className: 'muted' }, ' · saved')),
       swappedFrom &&

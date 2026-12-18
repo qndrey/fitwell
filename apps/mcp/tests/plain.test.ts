@@ -94,6 +94,8 @@ describe('what each does', () => {
     const week = (await p.run({ kind: 'week' })).text;
     expect(week).toMatch(/^Your week, \d+ \w+ to \d+ \w+\./);
     expect(week).toContain('Food: logged on 1 of 7 days');
+    // And the full weekly review, as the same view as in Claude, one tap away.
+    expect((await p.run({ kind: 'week' })).views).toEqual([{ view: 'review' }]);
   });
 
   it('/water adds to today and says how much, every time', async () => {
@@ -181,6 +183,14 @@ describe('in the chat', () => {
     await c.say('same as yesterday');
     expect(String(c.calls.at(-1)!.body.text)).toContain('I could not repeat that');
     expect(c.queued).toEqual([]);
+  });
+
+  it('gives /week as its numbers with the full weekly review as a Mini App button under them', async () => {
+    const c = await chat();
+    await c.say('/week');
+    const sent = c.calls.at(-1)!.body;
+    expect(String(sent.text)).toMatch(/^Your week, /);
+    expect(sent.reply_markup).toEqual({ inline_keyboard: [[{ text: 'Weekly review', web_app: { url: 'https://mcp.fitwell.test/app/view?v=review' } }]] });
   });
 
   it('gives /dashboard as a Mini App button', async () => {

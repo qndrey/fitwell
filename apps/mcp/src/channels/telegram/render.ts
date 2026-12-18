@@ -1,5 +1,5 @@
 // The coach's replies as Telegram messages: HTML-safe text, split under Telegram's 4,096-character limit, with Yes/No buttons on a confirmation.
-import { MINI_APP_VIEWS } from '../../app/views';
+import { MINI_APP_VIEWS, workoutStartQuery } from '../../app/views';
 import type { CoachReply, ViewRequest } from '../types';
 import type { InlineKeyboard } from './api';
 
@@ -69,14 +69,17 @@ export const CONFIRM_YES = 'c:y:';
 export const CONFIRM_NO = 'c:n:';
 
 /** The address a view button opens: the Mini App page, for that view (and the exercise, for the lift view). */
-export const viewUrl = (publicUrl: string, v: ViewRequest) => `${publicUrl}/app/view?v=${v.view}${v.query ? `&q=${encodeURIComponent(v.query)}` : ''}`;
+export const viewUrl = (publicUrl: string, v: ViewRequest) => `${publicUrl}/app/view?v=${v.view}${v.query ? `&q=${encodeURIComponent(v.query)}` : ''}${v.start ? workoutStartQuery(v.start) : ''}`;
+
+/** The words on a view's button: its own when it has them (the name of a workout), else the view's name and, for a lift, the exercise. */
+export const viewLabel = (v: ViewRequest) => v.label ?? MINI_APP_VIEWS[v.view].label + (v.query ? `: ${v.query}` : '');
 
 export function renderReply(reply: CoachReply, publicUrl = ''): Rendered[] {
   if (reply.type === 'text') {
     const parts = splitHtml(reply.text).map((text): Rendered => ({ text }));
     if (reply.views?.length && publicUrl) {
       // The buttons go under the last part, one to a row, each opening the Mini App on that view.
-      const markup: InlineKeyboard = { inline_keyboard: reply.views.map((v) => [{ text: MINI_APP_VIEWS[v.view].label + (v.query ? `: ${v.query}` : ''), web_app: { url: viewUrl(publicUrl, v) } }]) };
+      const markup: InlineKeyboard = { inline_keyboard: reply.views.map((v) => [{ text: viewLabel(v), web_app: { url: viewUrl(publicUrl, v) } }]) };
       if (parts.length) parts[parts.length - 1]!.markup = markup;
       else parts.push({ text: 'Here you go.', markup });
     }

@@ -62,12 +62,15 @@ function appOnly(t: ListedTool): boolean {
 /** At most this many buttons under one reply. */
 export const MAX_VIEW_BUTTONS = 3;
 
+/** The views the coach may offer. The workout player is not one of them: it starts from /workout, with a workout chosen. */
+const COACH_VIEW_NAMES = MINI_APP_VIEW_NAMES.filter((v) => v !== 'workout');
+
 const OPEN_VIEW: CoachTool = {
   name: 'open_view',
   description:
     'Puts a button under your reply that opens one of the person\'s Fitwell views inside this chat: today (the day so far, the plan, the training), dashboard (progress charts), review (the weekly review), meal_plan (the week\'s meals), muscles (the muscle map) or lift (strength progress for one exercise: give exercise). ' +
     'Use it when a view shows more than words can, after you have said the two or three things that matter. One or two buttons at most. Do not describe the view; say that the button is there.',
-  inputSchema: { type: 'object', properties: { view: { type: 'string', enum: [...MINI_APP_VIEW_NAMES] }, exercise: { type: 'string', maxLength: LIFT_QUERY_MAX, description: 'For lift: the exercise by name, e.g. "bench press"' } }, required: ['view'], additionalProperties: false },
+  inputSchema: { type: 'object', properties: { view: { type: 'string', enum: COACH_VIEW_NAMES }, exercise: { type: 'string', maxLength: LIFT_QUERY_MAX, description: 'For lift: the exercise by name, e.g. "bench press"' } }, required: ['view'], additionalProperties: false },
   destructive: false,
   openWorld: false,
   crossesUsers: false,
@@ -127,7 +130,7 @@ export async function toolboxFor(deps: ServerDeps, options: ToolboxOptions = {})
     async run(name, args) {
       if (name === 'open_view' && options.views) {
         const view = args.view;
-        if (!isMiniAppView(view)) return { text: `There is no view called ${String(view)}.`, isError: true };
+        if (!isMiniAppView(view) || view === 'workout') return { text: `There is no view called ${String(view)}.`, isError: true };
         const query = typeof args.exercise === 'string' ? args.exercise.trim().slice(0, LIFT_QUERY_MAX) : '';
         if (view === 'lift' && !query) return { text: 'Say which exercise (the exercise argument) for the lift view.', isError: true };
         if (views.length >= MAX_VIEW_BUTTONS) return { text: `Only ${MAX_VIEW_BUTTONS} buttons fit under one reply.`, isError: true };

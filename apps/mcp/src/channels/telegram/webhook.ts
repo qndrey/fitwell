@@ -59,7 +59,8 @@ export interface TelegramDeps {
 
 export const HELP = "I am the Fitwell coach, an AI. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. /today for today so far, /week and /streak for how you are doing, /dashboard for the charts, /water 250 to add water, /stop to pause reminders, /unlink to disconnect this chat, /privacy for how your data is used.";
 export const privacyText = (publicUrl: string) => `Fitwell's privacy notice, with what is sent where when you talk to the coach: ${publicUrl}/privacy`;
-export const NOT_A_MEMBER = 'Hi, I am the Fitwell coach. I only talk to people with a Fitwell account. If you have one, send /start to connect this chat (or ask Claude for a link). If not, you can ask for an invitation at https://fitwell.fyi.';
+/** What anyone who is not connected gets for whatever they send: the same short text every time, so a command never meets silence. No model is involved. */
+export const NOT_CONNECTED = "You are not connected to Fitwell yet. Send /start to connect this chat to your Fitwell account. No account yet? Add Fitwell in Claude or ChatGPT and sign in once (https://fitwell.fyi), then send /start here.";
 export const HELP_NO_AI =
   'I send your reminders and summaries, and I can show you your data. /today for today so far, /week and /streak for how you are doing, /dashboard and /mealplan for the charts and your plan, /water 250 to add water, and "same as yesterday" to repeat a meal. To log or plan anything else, use Fitwell in Claude or ChatGPT. /stop pauses reminders, /unlink disconnects this chat, /privacy shows how your data is used.';
 export const NO_AI_REPLY = 'I cannot chat or read photos and voice notes. ' + HELP_NO_AI;
@@ -77,7 +78,6 @@ export const confirmLink = (masked: string, movesFrom?: string) =>
   `Connect this chat to the Fitwell account ${masked}? Say Yes only if that is your own account: whoever owns it will see what you write here.${movesFrom ? ` This chat is connected to ${movesFrom} now, and Yes moves it.` : ''}`;
 export const KEPT = 'Okay, still connected.';
 export const MOVED = 'This chat is no longer connected to your Fitwell account: you connected another Telegram account. Send /start if that was not you.';
-const HOUR = 3_600_000;
 
 /** A send that failed in the background (the answer to Telegram has gone already): said in the log, which is the only place anyone can see it. Telegram's own words, never anything of ours. */
 const failed = (what: string) => (e: unknown) => console.error('telegram', what, 'failed:', e instanceof Error ? e.message : 'unknown');
@@ -243,8 +243,9 @@ class Ctx {
         return;
       }
     }
-    // Anyone else gets a fixed text, no model call, and at most once an hour (nobody can run up the bill or make the bot talk back for ever).
-    if (await claimInbound(db, 'telegram', `unknown:${externalId}:${Math.floor(this.now / HOUR)}`, this.now)) this.say(chatId, NOT_A_MEMBER);
+    // Anyone else is told, every time, that they are not connected and how to connect. A fixed text and no model call, so it costs nothing, and it is one answer
+    // to one message: nobody can make the bot say more than they send. (Once an hour left people typing /week into silence.)
+    this.say(chatId, NOT_CONNECTED);
   }
 
   /**

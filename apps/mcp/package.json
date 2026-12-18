@@ -22,6 +22,8 @@
     "lint": "eslint .",
     "pretest": "npm run build:ui",
     "test": "vitest run",
+    "test:parallel": "tsx scripts/test-parallel.ts",
+    "test:related": "vitest related --run",
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {

@@ -39,7 +39,8 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
   if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
   const user = await findUser(env.DB, userId);
   if (!user) throw new Error('This Fitwell account no longer exists.');
-  const timeZone = (await new UserData(env.DB, userId).profile()).timeZone;
+  const profile = await new UserData(env.DB, userId).profile();
+  const timeZone = profile.timeZone;
   const capabilities = CAPABILITIES[channel];
   const models = modelsFor(env);
   const fast = tier === 'fast' && models.fast !== null;
@@ -61,7 +62,7 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
   // Server-side refusal fallback is for the smart model; the fast one has none (Haiku), so a refusal there is handed over by the loop.
   const provider = anthropicProvider(new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), { refusalFallback: !fast });
   return {
-    deps: { provider, toolbox, model: fast ? models.fast! : models.smart, system: COACH_SYSTEM, context: turnContext({ channel, now, timeZone, capabilities, contact: env.CONTACT_EMAIL }) },
+    deps: { provider, toolbox, model: fast ? models.fast! : models.smart, system: COACH_SYSTEM, context: turnContext({ channel, now, timeZone, capabilities, contact: env.CONTACT_EMAIL, diet: profile.diet }) },
     day: usageDay(now),
     classifyError: (e) => provider.classifyError(e),
     close: () => toolbox.close(),

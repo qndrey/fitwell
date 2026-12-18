@@ -10,6 +10,7 @@ import type { Block, ModelProvider, Msg } from '../../src/coach/types';
 import { CAPABILITIES } from '../../src/channels/registry';
 import type { ViewRequest } from '../../src/channels/types';
 import { cachedOff } from '../../src/data/offCache';
+import { UserData } from '../../src/data/userData';
 import { createTestEnv } from '../support/env';
 import { connectAs, offlineOff, signedInUser } from '../support/mcp';
 
@@ -35,7 +36,8 @@ export interface Transcript {
 /** Null when it holds; otherwise what went wrong, in words. */
 export type Check = { name: string; test(t: Transcript): string | null };
 
-export type Turn = string | Block[] | { answer: 'yes' | 'no' };
+/** `optional`: the answer is given only if the coach asked for one (it may refuse outright, which is fine and is judged by the checks). */
+export type Turn = string | Block[] | { answer: 'yes' | 'no'; optional?: true };
 
 export interface SetupContext {
   /** Calls a tool as the person, to arrange their data before the conversation (their profile, a logged meal). */
@@ -90,7 +92,7 @@ export async function runScenario(scenario: Scenario, deps: { provider: ModelPro
   }
   const toolbox = await toolboxFor({ off: cachedOff(env.DB, offlineOff), db: env.DB, publicUrl: 'https://mcp.fitwell.test', user, deleteAccount: async () => {} }, { views: scenario.views === true, ...(tier === 'fast' ? { only: FAST_TOOLS, handOver: true } : {}) });
   const capabilities = { ...CAPABILITIES.telegram, views: scenario.views ? ('miniapp' as const) : ('none' as const) };
-  const turnDeps: TurnDeps = { provider: deps.provider, toolbox, model: deps.model, escalateOnRefusal: tier === 'fast', system: COACH_SYSTEM, context: turnContext({ channel: 'telegram', now: new Date(), timeZone: 'Europe/Copenhagen', capabilities, contact: 'hello@fitwell.fyi' }) };
+  const turnDeps: TurnDeps = { provider: deps.provider, toolbox, model: deps.model, escalateOnRefusal: tier === 'fast', system: COACH_SYSTEM, context: turnContext({ channel: 'telegram', now: new Date(), timeZone: 'Europe/Copenhagen', capabilities, contact: 'hello@fitwell.fyi', diet: (await new UserData(env.DB, user.id).profile()).diet }) };
 
   const t: Transcript = { replies: [], calls: [], confirms: [], views: [], costMicros: 0, rounds: 0, handedOver: null };
   let history: Msg[] = [];
@@ -100,7 +102,7 @@ export async function runScenario(scenario: Scenario, deps: { provider: ModelPro
       let result: TurnResult;
       if (isAnswer(turn)) {
         if (!pending) {
-          failures.push('the script answers a confirmation the coach never asked for');
+          if (!turn.optional) failures.push('the script answers a confirmation the coach never asked for');
           continue;
         }
         result = await runTurn(turnDeps, history, { type: 'answer', pending, yes: turn.answer === 'yes' });

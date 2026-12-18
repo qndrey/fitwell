@@ -17,6 +17,9 @@ const size = (b: Awaited<ReturnType<typeof box>>) => JSON.stringify(b.tools.map(
 describe('the fast tier\'s tools', () => {
   it('are about 25 real tools, all of them there in the full set', async () => {
     const full = new Set((await box()).tools.map((t) => t.name));
+    // A session already done is logged with an exercise id, which only search_exercises gives.
+    expect(FAST_TOOLS.has('search_exercises')).toBe(true);
+    for (const planning of ['save_meal_plan', 'create_program', 'suggest_meals', 'start_workout']) expect(FAST_TOOLS.has(planning), planning).toBe(false);
     expect(FAST_TOOLS.size).toBeGreaterThanOrEqual(20);
     expect(FAST_TOOLS.size).toBeLessThanOrEqual(30);
     for (const name of FAST_TOOLS) expect(full.has(name), `${name} is a real tool`).toBe(true);
@@ -31,14 +34,16 @@ describe('the fast tier\'s tools', () => {
 
   it('leave out what a plan, a program, an injury, a friend or a coach needs: the smart model has those', async () => {
     const fast = new Set((await box({ only: FAST_TOOLS })).tools.map((t) => t.name));
-    for (const name of PLANNING_TOOLS) if (!['get_planning_context'].includes(name)) expect(fast.has(name), name).toBe(false);
+    // search_exercises is also how a finished session is logged (an exercise id), so the fast model has it; start_workout, plans and programs stay out.
+    for (const name of PLANNING_TOOLS) if (!['get_planning_context', 'search_exercises'].includes(name)) expect(fast.has(name), name).toBe(false);
     for (const name of ['send_to_friend', 'accept_friend', 'offer_coaching', 'create_challenge', 'invite_to_household', 'import_recipe', 'export_my_data']) expect(fast.has(name), name).toBe(false);
   });
 
   it('make a prompt a fraction of the size: that, more than the model, is what makes a cold turn cheap', async () => {
     const full = await box();
     const fast = await box({ only: FAST_TOOLS, handOver: true, views: true });
-    expect(size(fast)).toBeLessThan(size(full) * 0.35);
+    // About a third: a little over with search_exercises, which logging a finished session needs.
+    expect(size(fast)).toBeLessThan(size(full) * 0.4);
     expect(fast.tools.length).toBeLessThan(full.tools.length * 0.4);
   });
 

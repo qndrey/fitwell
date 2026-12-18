@@ -74,7 +74,8 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
   if (!own && !env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
   const user = await findUser(env.DB, userId);
   if (!user) throw new Error('This Fitwell account no longer exists.');
-  const timeZone = (await new UserData(env.DB, userId).profile()).timeZone;
+  const profile = await new UserData(env.DB, userId).profile();
+  const timeZone = profile.timeZone;
   const capabilities = CAPABILITIES[channel];
   const models = own ? ownModelsFor(own.model) : modelsFor(env);
   const fast = tier === 'fast' && models.fast !== null;
@@ -99,7 +100,7 @@ export async function startTurn(env: CoachEnv, userId: string, channel: Channel,
   // A person's own key gets a one-hour cache: their traffic is too thin to keep the default five minutes warm, and they cannot share ours.
   const provider = anthropicProvider(client, { refusalFallback: !fast && !own, ...(own ? { cacheTtl: '1h' as const } : {}) });
   return {
-    deps: { provider, toolbox, model: fast ? models.fast! : models.smart, system: COACH_SYSTEM, context: turnContext({ channel, now, timeZone, capabilities, contact: env.CONTACT_EMAIL }) },
+    deps: { provider, toolbox, model: fast ? models.fast! : models.smart, system: COACH_SYSTEM, context: turnContext({ channel, now, timeZone, capabilities, contact: env.CONTACT_EMAIL, diet: profile.diet }) },
     day: usageDay(now),
     source: own ? 'own' : 'ours',
     classifyError: (e) => provider.classifyError(e),

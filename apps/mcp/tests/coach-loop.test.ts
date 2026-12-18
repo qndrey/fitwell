@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { costMicros } from '../src/coach/pricing';
 import { COACH_SYSTEM, turnContext } from '../src/coach/prompt';
-import { describeAction, FREE_TEXT_ARGS, MAX_ACTION_CHARS, MAX_SHOWN_TEXT, runTurn, type TurnDeps } from '../src/coach/loop';
+import { describeAction, FREE_TEXT_ARGS, MAX_ACTION_CHARS, MAX_SHOWN_TEXT, runTurn, WORDS_NUDGE, type TurnDeps } from '../src/coach/loop';
 import { toolboxFor } from '../src/coach/tools';
 import type { Block, ModelProvider, ModelRequest, ModelResponse, Msg } from '../src/coach/types';
 import { cachedOff } from '../src/data/offCache';
@@ -208,6 +208,54 @@ describe('a turn', () => {
   });
 });
 
+describe('a model that runs its tools and then writes nothing', () => {
+  const silent = (): ModelResponse => ({ content: [], stop: 'end', usage, model: 'fake' });
+  const lastBlocks = (r: ModelRequest) => r.messages[r.messages.length - 1]!.content;
+
+  it('is asked once for words, and the person gets them', async () => {
+    const { deps, user } = await setup();
+    const { provider, requests } = scripted(call('t1', 'get_profile', {}), silent(), say('Your goal is not set yet. Tell me your weight and I will work it out.'));
+    const r = await runTurn(deps(provider), [], said('what should my calories be?'));
+    expect(r.type === 'reply' && r.text).toBe('Your goal is not set yet. Tell me your weight and I will work it out.');
+    expect(requests).toHaveLength(3);
+    // The request after the silence carries the ask, after the tool result, in the same message.
+    expect(lastBlocks(requests[2]!).map((b) => b.type)).toEqual(['tool_result', 'text']);
+    expect(lastBlocks(requests[2]!).at(-1)).toEqual({ type: 'text', text: WORDS_NUDGE });
+    // Not the one before it, and not what is kept: the history has the tool result alone and the words.
+    expect(lastBlocks(requests[1]!).map((b) => b.type)).toEqual(['tool_result']);
+    expect(r.history.some((m) => JSON.stringify(m).includes('Now tell the person in words'))).toBe(false);
+    expect(user.id).toBeTruthy();
+  });
+
+  it('falls back to "Done." when it is silent again, having been asked only once', async () => {
+    const { deps } = await setup();
+    const { provider, requests } = scripted(call('t1', 'get_profile', {}), silent(), silent());
+    const r = await runTurn(deps(provider), [], said('hi'));
+    expect(r.type === 'reply' && r.text).toBe('Done.');
+    expect(requests).toHaveLength(3);
+  });
+
+  it('is not asked when it wrote something, when it ran no tool, or when a view button is the answer', async () => {
+    const { deps } = await setup();
+    const words = scripted(call('t1', 'get_profile', {}), say('Here is the answer.'));
+    await runTurn(deps(words.provider), [], said('hi'));
+    expect(words.requests).toHaveLength(2);
+    const none = scripted(silent());
+    const r = await runTurn(deps(none.provider), [], said('hi'));
+    expect(r.type === 'reply' && r.text).toBe('Done.');
+    expect(none.requests).toHaveLength(1);
+  });
+
+  it('is not asked after a refusal or a cut-off reply', async () => {
+    const { deps } = await setup();
+    const cut: ModelResponse = { content: [], stop: 'max_tokens', usage, model: 'fake' };
+    const s = scripted(call('t1', 'get_profile', {}), cut);
+    const r = await runTurn(deps(s.provider), [], said('hi'));
+    expect(r.type === 'reply' && r.text).toContain('That got long');
+    expect(s.requests).toHaveLength(2);
+  });
+});
+
 describe('changes that need a yes', () => {
   const weigh = call('w1', 'log_body', { weight_kg: 80, day: '2026-12-01' }, "I'll set your weight for 1 Dec to 80 kg. OK?");
 
@@ -331,6 +379,32 @@ describe('the prompt and the price', () => {
     expect(note).toContain('hello@fitwell.fyi');
     expect(COACH_SYSTEM).not.toContain('2026');
     expect(COACH_SYSTEM).toContain('Stay on fitness, food and training');
+  });
+
+  it('lists the person\'s allergies and dislikes in the note of every turn, and says nothing when there are none', () => {
+    const base = { channel: 'telegram' as const, now: new Date('2026-12-10T07:30:00Z'), timeZone: 'Europe/Copenhagen', capabilities: { views: 'miniapp' as const, buttons: true, format: 'html' as const } };
+    const note = turnContext({ ...base, diet: { allergies: ['peanuts', ' shellfish '], dislikes: ['mushrooms'] } });
+    expect(note).toContain('Allergies on their profile: peanuts, shellfish.');
+    expect(note).toContain('say that before anything else');
+    expect(note).toContain('Foods they dislike: mushrooms.');
+    for (const empty of [undefined, { allergies: [], dislikes: [] }, { allergies: ['  '], dislikes: [''] }]) {
+      const quiet = turnContext({ ...base, ...(empty ? { diet: empty } : {}) });
+      expect(quiet).not.toContain('Allergies');
+      expect(quiet).not.toContain('dislike');
+    }
+    // It changes between people, so it is in the note and never in the cached system prompt.
+    expect(COACH_SYSTEM).not.toContain('Allergies on their profile');
+  });
+
+  it('tells the coach to answer in words, to make the call before asking, and to say an allergy first', () => {
+    expect(COACH_SYSTEM).toContain('Always answer in words');
+    expect(COACH_SYSTEM).toContain('Allergies come first');
+    expect(COACH_SYSTEM).toMatch(/Make the call right away/);
+    expect(COACH_SYSTEM).toMatch(/Do not ask in words and wait for a yes first/);
+    // Off-topic means no answer in passing, and there is no "Fitwell app" to send anyone to.
+    expect(COACH_SYSTEM).toContain('do not give the answer in passing');
+    expect(COACH_SYSTEM).toContain('There is no "Fitwell app"');
+    expect(COACH_SYSTEM).toContain('hand_over');
   });
 
   it('prices a turn in millionths of a dollar, and knows when it cannot', () => {

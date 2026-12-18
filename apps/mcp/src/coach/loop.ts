@@ -96,6 +96,15 @@ export function declinePending(history: Msg[], pending: PendingConfirm): Msg[] {
   return [...history, { role: 'user', content: results }];
 }
 
+/** Said, once, to a model that ran its tools and then wrote nothing (Haiku sometimes does): it is not kept in the history, only sent with that one request. */
+export const WORDS_NUDGE = '(Now tell the person in words what that showed or what you did, in a line or two.)';
+
+/** The messages with a request for words added to the last one, which holds the tool results: the stored history is left as it is. */
+function withNudge(messages: Msg[], nudge: string): Msg[] {
+  const last = messages[messages.length - 1]!;
+  return [...messages.slice(0, -1), { role: last.role, content: [...last.content, { type: 'text', text: nudge }] }];
+}
+
 export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput): Promise<TurnResult> {
   const messages: Msg[] = [...history];
   let usage = noUsage();
@@ -134,13 +143,18 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
   }
 
   const limit = deps.maxRounds ?? MAX_ROUNDS;
+  // Once a turn: a model that ends right after its tools with no words is asked for them (see WORDS_NUDGE) before the person is told only "Done."
+  let nudge: string | null = null;
+  let nudged = false;
   for (let round = 1; ; round++) {
     if (round > limit) {
       const text = 'I went around in circles on that. Say it again in a simpler way and I will take it from there.';
       messages.push({ role: 'assistant', content: [{ type: 'text', text }] });
       return { type: 'reply', text, history: messages, usage, model, rounds: limit };
     }
-    const res = await deps.provider.send({ system: deps.system, context: deps.context, messages, tools: deps.toolbox.tools, model: deps.model, maxTokens: MAX_TOKENS });
+    const toSend = nudge ? withNudge(messages, nudge) : messages;
+    nudge = null;
+    const res = await deps.provider.send({ system: deps.system, context: deps.context, messages: toSend, tools: deps.toolbox.tools, model: deps.model, maxTokens: MAX_TOKENS });
     usage = addUsage(usage, res.usage);
     deps.onUsage?.(res.usage, res.model);
     model = res.model;
@@ -159,6 +173,12 @@ export async function runTurn(deps: TurnDeps, history: Msg[], input: TurnInput):
     if (res.stop !== 'tool_use') {
       // A reply cut off by the token limit may end in half a tool call: keep only the words.
       const words: Block[] = res.content.filter((b) => b.type === 'text');
+      const lastIsResults = messages[messages.length - 1]?.content.some((b) => b.type === 'tool_result') === true;
+      if (!textOf(words) && res.stop === 'end' && lastIsResults && !nudged && !views.length) {
+        nudged = true;
+        nudge = WORDS_NUDGE;
+        continue;
+      }
       const text = textOf(words) || (res.stop === 'max_tokens' ? 'That got long. Ask me for one part at a time.' : views.length ? 'Here you go.' : 'Done.');
       messages.push({ role: 'assistant', content: [{ type: 'text', text }] });
       return { type: 'reply', text, ...(views.length ? { views } : {}), history: messages, usage, model, rounds: round };

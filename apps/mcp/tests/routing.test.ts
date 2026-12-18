@@ -59,6 +59,13 @@ describe('what carries over from one turn to the next', () => {
     expect(r.started).toEqual(['smart', 'smart', 'fast']);
   });
 
+  it('looking up an exercise to log a session that is already done is not a plan: the next message goes back to the fast model', async () => {
+    const r = await rig([use('a', 'search_exercises', { query: 'squat' }), use('b', 'log_past_workout', { exercises: [{ id: 'ex:Barbell_Squat', sets: [{ reps: 5, weight_kg: 100 }] }] }), say('Logged your squats.', HAIKU), say('Logged.', HAIKU)]);
+    await say1(r, 'I did squats today, 5 sets of 5 at 100 kg');
+    await say1(r, 'had an apple');
+    expect(r.started).toEqual(['fast', 'fast']);
+  });
+
   it('a failed fast turn makes the next turn smart, once', async () => {
     const r = await rig([new Error('boom'), say('Logged.'), say('Logged.', HAIKU)]);
     await say1(r, 'had an apple');

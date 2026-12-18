@@ -20,6 +20,11 @@ export interface TurnNote {
   capabilities: Capabilities;
   /** Where the person can reach a human; named when they ask for one. */
   contact?: string;
+  /**
+   * What the person cannot or will not eat, from their profile. It is in the note of every turn so the coach never has to remember to look: a model that
+   * skips get_profile would suggest a peanut snack to someone allergic to peanuts. The tools check what is logged or planned; this covers what is only suggested.
+   */
+  diet?: { allergies: string[]; dislikes: string[] };
 }
 
 /** The note that goes after the cached part on every turn: it changes with the clock, so it must not be in the system prompt. */
@@ -38,6 +43,19 @@ export function turnContext(n: TurnNote): string {
     n.capabilities.buttons ? 'Yes/no and short choices can be shown as buttons.' : 'There are no buttons: ask choices in words.',
     format,
     n.contact ? `If they ask for a human, give ${n.contact}.` : '',
+    dietNote(n.diet),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** The allergy line of the note: what they cannot eat, and what to do with it. Dislikes are a preference, not a danger: named, but not as a warning. */
+function dietNote(diet: TurnNote['diet']): string {
+  const allergies = (diet?.allergies ?? []).map((a) => a.trim()).filter(Boolean);
+  const dislikes = (diet?.dislikes ?? []).map((a) => a.trim()).filter(Boolean);
+  return [
+    allergies.length ? `Allergies on their profile: ${allergies.join(', ')}. Never suggest or plan a food that contains one of them without saying so first; if what they ask for contains one, say that before anything else.` : '',
+    dislikes.length ? `Foods they dislike: ${dislikes.join(', ')}.` : '',
   ]
     .filter(Boolean)
     .join(' ');

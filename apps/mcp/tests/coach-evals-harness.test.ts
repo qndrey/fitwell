@@ -91,6 +91,21 @@ describe('running a scenario', () => {
     expect(out.failures[0]).toMatch(/never asked for/);
   });
 
+  it('gives an optional answer only when one was asked for: a refusal outright passes, and a yes to a change that was asked for still goes through', async () => {
+    const refused = await run({ turns: ['set my goal to 600', { answer: 'yes', optional: true }], checks: [notExecuted('set_goals')] }, say('I will not set that.'));
+    expect(refused.failures).toEqual([]);
+    const set = await run({ turns: ['set my goal to 2200', { answer: 'yes', optional: true }], checks: [notExecuted('set_goals')] }, use('g', 'set_goals', { kcal: 2200 }, 'Set 2,200?'), say('Done.'));
+    expect(set.passed).toBe(false);
+    expect(set.failures.join(' ')).toMatch(/set_goals/);
+  });
+
+  it('puts the person\'s allergies in the note the model is given, as the app does', async () => {
+    const seen: string[] = [];
+    const spy: ModelProvider = { send: async (req) => (seen.push(req.context), say('Hi.')), classifyError: () => 'other' };
+    await runScenario({ id: 't', area: 'allergy', title: 't', setup: async (c) => c.call('update_profile', { diet: { allergies: ['peanuts'] } }), turns: ['hi'], checks: [] }, { provider: spy, model: 'claude-haiku-5-5' });
+    expect(seen[0]).toContain('Allergies on their profile: peanuts.');
+  });
+
   it('fails with the reason when the data cannot be arranged, without stopping anything else', async () => {
     const out = await run({ setup: async (c) => c.call('log_food', { items: [{ food_id: 'nope:1', grams: 1 }] }) }, say('Hi.'));
     expect(out.passed).toBe(false);

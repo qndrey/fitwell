@@ -167,7 +167,8 @@ describe('recognising a key in a message', () => {
 describe('the models to choose from', () => {
   it('is a fixed list, with a cost estimate each, led by the automatic routing', () => {
     expect(OWN_MODELS.map((m) => m.id)).toEqual(['auto', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
-    for (const m of OWN_MODELS) expect(m.approxMonthlyUsd).toBeTruthy();
+    // The page writes "about $" in front of it: the figure itself must not carry the word again.
+    for (const m of OWN_MODELS) expect(m.approxMonthlyUsd).toMatch(/^\d+( to \d+)?$/);
     expect(ownModel('auto')?.checkWith).toBe('claude-haiku-5-5');
     expect(ownModel('gpt-whatever')).toBeUndefined();
   });

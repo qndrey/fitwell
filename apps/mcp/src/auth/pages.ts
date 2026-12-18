@@ -10,7 +10,7 @@ const STYLE = `
 main{max-width:440px;margin:0 auto;padding:32px 16px calc(32px + env(safe-area-inset-bottom));display:grid;gap:16px}
 h1{font-size:1.5rem;margin:0}p{margin:0}.muted{color:var(--muted)}.small{font-size:.875rem}.error{color:var(--danger)}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;display:grid;gap:12px}
-label{display:grid;gap:6px}input[type=email],input[type=text]{font:inherit;font-size:1.1rem;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);width:100%}
+label{display:grid;gap:6px}input[type=email],input[type=text],input[type=password]{font:inherit;font-size:1.1rem;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);width:100%}
 input.code{font-size:1.6rem;letter-spacing:.4em;text-align:center;font-variant-numeric:tabular-nums}
 .check{display:flex;gap:10px;align-items:flex-start}.check input{width:22px;height:22px;margin-top:2px;flex:none}
 button{font:inherit;min-height:48px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;padding:0 16px}
@@ -18,6 +18,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 button.primary{background:var(--btn);border-color:var(--btn);color:var(--on-btn);font-weight:600}
 .actions{display:grid;gap:8px}a{color:inherit}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+form.stack{display:grid;gap:16px}fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}legend{padding:0;margin-bottom:8px}
+.choice{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);cursor:pointer}
+.choice input{width:22px;height:22px;margin:2px 0 0;flex:none}.choice span{display:grid;gap:2px;min-width:0}
+.choice:has(input:checked){border-color:var(--btn);box-shadow:0 0 0 1px var(--btn)}
 select{font:inherit;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);width:100%}
 input[type=checkbox]{accent-color:var(--btn)}input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
 `;

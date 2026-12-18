@@ -5,7 +5,7 @@ import { privacyBody, termsBody } from '../src/auth/pages';
 import { AI_OFF_REPLY, aiOn } from '../src/coach/ai';
 import { runPlain } from '../src/channels/plain';
 import { TelegramApi } from '../src/channels/telegram/api';
-import { CONNECTED_NO_AI, handleTelegram, HELP, HELP_NO_AI, NO_AI_REPLY, NOT_A_MEMBER, type TelegramDeps } from '../src/channels/telegram/webhook';
+import { CONNECTED_NO_AI, handleTelegram, HELP, HELP_NO_AI, NO_AI_REPLY, NOT_CONNECTED, type TelegramDeps } from '../src/channels/telegram/webhook';
 import type { Inbound } from '../src/coach/conversation';
 import { createLinkToken, findIdentity, linkIdentity } from '../src/data/channels';
 import { cachedOff } from '../src/data/offCache';
@@ -113,7 +113,7 @@ describe('the bot with no AI', () => {
   it('treats a stranger as before', async () => {
     const b = await bot();
     await b.say('hello', 9999);
-    expect(b.said()).toEqual([NOT_A_MEMBER]);
+    expect(b.said()).toEqual([NOT_CONNECTED]);
   });
 
   it('is unchanged when the AI is on: the same message goes to the coach', async () => {

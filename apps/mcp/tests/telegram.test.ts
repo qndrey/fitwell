@@ -4,7 +4,7 @@ import { TelegramApi, TelegramError } from '../src/channels/telegram/api';
 import { telegramSender } from '../src/channels/telegram';
 import { escapeHtml, MAX_TEXT, renderReply, splitHtml, toHtml } from '../src/channels/telegram/render';
 import { MAX_PHOTO_BYTES, PHOTO_TOO_BIG, VOICE_TOO_LONG } from '../src/channels/telegram/media';
-import { handleTelegram, HELP, NOT_A_MEMBER, TEXT_ONLY, type TelegramDeps } from '../src/channels/telegram/webhook';
+import { handleTelegram, HELP, NOT_CONNECTED, TEXT_ONLY, type TelegramDeps } from '../src/channels/telegram/webhook';
 import type { Inbound } from '../src/coach/conversation';
 import type { Mail } from '../src/auth/mailer';
 import { consumeLinkToken, createLinkToken, findIdentity, identitiesOf, linkIdentity } from '../src/data/channels';
@@ -173,13 +173,30 @@ describe('the webhook', () => {
     expect(h.queued).toHaveLength(1);
   });
 
-  it('answers a stranger with the fixed text, no model call, and only once an hour', async () => {
+  it('tells someone who is not connected so every time, with the same short text, and never calls the model', async () => {
     const h = await harness();
     await h.post(h.msg('hello', 9999));
     await h.post(h.msg('hello again', 9999));
     await h.post(h.msg('anyone?', 9999));
     expect(h.queued).toEqual([]);
-    expect(h.tg.calls).toEqual([{ method: 'sendMessage', body: { chat_id: '9999', text: NOT_A_MEMBER, link_preview_options: { is_disabled: true } } }]);
+    const sent = h.tg.calls.filter((c) => c.method === 'sendMessage');
+    // One answer for each message, no more and no fewer.
+    expect(sent.map((c) => c.body)).toEqual(Array(3).fill({ chat_id: '9999', text: NOT_CONNECTED, link_preview_options: { is_disabled: true } }));
+  });
+
+  it('does not leave a command from someone not connected in silence: /week, /today, /help and the rest get the same text', async () => {
+    const h = await harness();
+    for (const c of ['/week', '/today', '/streak', '/dashboard', '/help', '/water 250', '/unlink', '/stop']) await h.post(h.msg(c, 9999));
+    expect(h.queued).toEqual([]);
+    const sent = h.tg.calls.filter((c) => c.method === 'sendMessage').map((c) => c.body.text);
+    expect(sent).toEqual(Array(8).fill(NOT_CONNECTED));
+  });
+
+  it('says in the text what to do: /start to connect, and where an account comes from', () => {
+    expect(NOT_CONNECTED).toContain('/start');
+    expect(NOT_CONNECTED).toMatch(/Claude or ChatGPT/);
+    // Sign-up is open, so there is nothing to ask an invitation for.
+    expect(NOT_CONNECTED).not.toMatch(/invit/i);
   });
 
   it('ignores groups, bots and updates it does not know', async () => {
@@ -228,7 +245,7 @@ describe('the webhook', () => {
     const h = await harness();
     await h.post(h.msg(undefined, 9999, { photo: [{ file_id: 'x', file_size: 10 }] }));
     expect(h.queued).toEqual([]);
-    expect(h.tg.calls[0]!.body.text).toBe(NOT_A_MEMBER);
+    expect(h.tg.calls[0]!.body.text).toBe(NOT_CONNECTED);
   });
 
   it('turns a Yes or No button into an answer for that question, and takes the buttons off', async () => {
@@ -400,7 +417,7 @@ describe('linking from Telegram with an emailed code', () => {
     await h.post(h.msg('not an email', 4242));
     await h.post(h.msg('/cancel', 4242));
     await h.post(h.msg('bo@example.com', 4242));
-    expect(texts(h).map((t) => t[1])).toEqual([expect.stringContaining('Which email'), expect.stringContaining('does not look like an email'), 'Cancelled.', expect.stringContaining('only talk to people with a Fitwell account')]);
+    expect(texts(h).map((t) => t[1])).toEqual([expect.stringContaining('Which email'), expect.stringContaining('does not look like an email'), 'Cancelled.', NOT_CONNECTED]);
     expect(h.mails).toEqual([]);
   });
 

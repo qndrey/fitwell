@@ -38,6 +38,31 @@ describe('opening the page', () => {
     expect(res.headers.get('X-Frame-Options')).toBe('DENY');
   });
 
+  it('shows the models as cards with their whole description and cost (a select cuts the text off on a phone), the first one chosen', async () => {
+    const s = await setup();
+    const html = await (await s.get()).text();
+    expect(html).not.toContain('<select');
+    expect(html.match(/<input type="radio" name="model"/g)).toHaveLength(3);
+    expect(html).toMatch(/value="auto" checked/);
+    expect(html).toContain('Claude Haiku for everyday messages, Claude Sonnet for photos and plans');
+    expect(html).toContain('about $15 to 18 a month');
+    expect(html).toContain('about $1 a month');
+    // The key field is styled like the others (the page's styles name its type), and the form is spaced.
+    const styled = await (await handleKeyPage(new Request('https://mcp.fitwell.test/settings/key?t=nonsense'), { db: s.env.DB, secret: SECRET })).text();
+    expect(styled).toContain('input[type=password]');
+    expect(styled).toContain('form.stack{display:grid;gap:16px}');
+    // Only this form is spaced that way: the sign-in and consent forms keep their layout.
+    expect(html).toContain('<form class="stack"');
+    expect(styled).not.toContain('\nform{');
+  });
+
+  it('keeps the model they chose when the key is refused and the page is shown again', async () => {
+    const s = await setup({ ok: false, reason: 'bad_key' });
+    const html = await (await s.post({ t: s.token, key: KEY, model: 'claude-sonnet-5-5' })).text();
+    expect(html).toMatch(/value="claude-sonnet-5-5" checked/);
+    expect(html).not.toMatch(/value="auto" checked/);
+  });
+
   it('says so for a link that is wrong, expired or used up, and shows no form', async () => {
     const s = await setup();
     for (const t of ['nonsense', '']) {

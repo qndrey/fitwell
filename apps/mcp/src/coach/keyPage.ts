@@ -20,16 +20,19 @@ const DEAD_LINK = 'This link has expired, was already used, or has had too many 
 const message = (title: string, text: string, status = 200) => page(title, `<h1>${escape(title)}</h1><div class="card"><p>${escape(text)}</p></div>`, { status });
 
 function form(token: string, current: Awaited<ReturnType<typeof keyInfo>>, error?: string, chosen = 'auto'): string {
-  const options = OWN_MODELS.map((m) => `<option value="${escape(m.id)}"${m.id === chosen ? ' selected' : ''}>${escape(m.label)}: ${escape(m.detail)} (about $${escape(m.approxMonthlyUsd)} a month)</option>`).join('');
+  // Each choice is a card with its whole description and the monthly cost: a select cuts that text off on a phone.
+  const choices = OWN_MODELS.map(
+    (m) => `<label class="choice"><input type="radio" name="model" value="${escape(m.id)}"${m.id === chosen ? ' checked' : ''}><span><strong>${escape(m.label)}</strong><span class="muted small">${escape(m.detail)}</span><span class="muted small">about $${escape(m.approxMonthlyUsd)} a month</span></span></label>`,
+  ).join('');
   return `<h1>Your own API key</h1>
 <div class="card">
   <p>With your own Anthropic key the coach in your chat app runs on your account: there is no daily limit, and Anthropic bills you for what it uses.</p>
   ${current ? `<p class="muted small">A key ending in <strong>${escape(current.last4)}</strong> is saved${current.lastError ? ' but it stopped working' : ''}. Saving a new one replaces it.</p>` : ''}
   ${error ? `<p class="error" role="alert">${escape(error)}</p>` : ''}
-  <form method="post" action="/settings/key" autocomplete="off">
+  <form class="stack" method="post" action="/settings/key" autocomplete="off">
     <input type="hidden" name="t" value="${escape(token)}">
     <label>Anthropic API key<input type="password" name="key" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></label>
-    <label>Model<select name="model">${options}</select></label>
+    <fieldset><legend>Model</legend>${choices}</fieldset>
     <div class="actions"><button class="primary" type="submit">Check and save</button></div>
   </form>
 </div>

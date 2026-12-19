@@ -35,6 +35,7 @@ export function useReveal() {
 const NAV = [
   { href: "/#features", label: "Features" },
   { href: "/tools", label: "Tools" },
+  { href: "/blog", label: "Blog" },
   { href: "/#roadmap", label: "Roadmap" },
   { href: "/#join", label: "Join" },
 ];

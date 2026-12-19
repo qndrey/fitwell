@@ -6,6 +6,7 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import type { Plugin } from "vite";
+import { POSTS } from "./src/lib/blog";
 
 // FITWELL_STATIC=1 (npm run build:static) builds the page as plain files for the fitwell-landing
 // Cloudflare site: the one route is prerendered, and images come from the PNGs next to each
@@ -42,7 +43,7 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
     // Each page is prerendered by name: crawlLinks is off, so a new page must be listed here.
-    ...(staticBuild && { prerender: { enabled: true, crawlLinks: false }, pages: [{ path: "/" }, { path: "/tools" }] }),
+    ...(staticBuild && { prerender: { enabled: true, crawlLinks: false }, pages: [{ path: "/" }, { path: "/tools" }, { path: "/blog" }, ...POSTS.map((p) => ({ path: `/blog/${p.slug}` }))] }),
   },
   ...(staticBuild && { vite: { plugins: [localLovableAssets()] } }),
 });

@@ -59,15 +59,15 @@ The account and its data can stay. Without the secret it can only sign in by ema
 
 **Use cases → what users need before they can connect:**
 
-> An invitation. Fitwell is in early access: ask for an invite at https://mcp.fitwell.fyi/request-access (or email hello@fitwell.fyi) and, once it is approved, you get an email with the steps. Then add the connector and sign in with the 6-digit code from the email. No password, no separate app.
+> Nothing but an email address. Sign-up is open: add the connector and sign in with the 6-digit code emailed to you; your account is created when you type it. No invitation, no waiting list, no password, no separate app.
 
 **Listing:**
 
 - **One-liner:** "Track food, training and weight by talking to Claude." Keep the invite in the description and the requirements field rather than here.
-- **Description:** start with what it does (food logging with macros, meal plans and shopping lists, a workout player, progress dashboards). End with: "Fitwell is invite-only during early access; see fitwell.fyi to ask for an invitation."
+- **Description:** start with what it does (food logging with macros, meal plans and shopping lists, a workout player, progress dashboards). End with: "Sign-up is open and free during early access; see fitwell.fyi for how to join."
 - **Carousel (MCP App screenshots):** the five PNGs in [directory/](directory/README.md), with their paired prompts.
 - **Documentation URL:** https://fitwell.fyi (how to join, what it does). **Privacy policy:** https://mcp.fitwell.fyi/privacy. **Support:** hello@fitwell.fyi.
 
-An uninvited person who signs in from the directory sees the same "Check your email" page as everyone (so it doesn't reveal who is invited). Both sign-in pages say "Fitwell is invite-only… Not invited yet? Ask for an invite" (a link to the request form).
+Anyone who signs in from the directory gets a code by email like everyone else; an account is created once the code is typed (see "Open sign-up" in the README).
 
 **Data handling:** the API is our own (`mcp.fitwell.fyi`). Food searches and barcodes are also sent to Open Food Facts, a third party we don't control (only the search words or barcode). It does handle personal health data (weight, body measurements, food, training), and there's no sponsored content.

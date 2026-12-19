@@ -58,7 +58,7 @@ const TITLE = "Fitwell";
 const DESC =
   "A fitness and nutrition coach inside your AI assistant. Log food, plan meals, run workouts and see your progress by talking to your assistant. Data stored in the EU.";
 const OG_IMAGE = "https://fitwell.fyi/og.png";
-const OG_ALT = "Fitwell: train smarter and get stronger by talking to your assistant";
+const OG_ALT = "Fitwell: track food, training and weight by talking to your assistant";
 const PRIVACY_URL = "https://mcp.fitwell.fyi/privacy";
 
 /**
@@ -95,9 +95,33 @@ export const Route = createFileRoute("/")({
       { name: "twitter:image:alt", content: OG_ALT },
     ],
     links: [{ rel: "canonical", href: "https://fitwell.fyi/" }],
+    // Structured data for search engines and AI crawlers: what Fitwell is, who makes it, and the FAQ below as questions and answers.
+    scripts: [{ type: "application/ld+json", children: homeJsonLd() }],
   }),
   component: Index,
 });
+
+function homeJsonLd(): string {
+  const graph = [
+    {
+      "@type": "SoftwareApplication",
+      name: "Fitwell",
+      url: "https://fitwell.fyi/",
+      applicationCategory: "HealthApplication",
+      operatingSystem: "Any (inside Claude, ChatGPT and Cursor)",
+      description: DESC,
+      image: OG_IMAGE,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+      author: { "@type": "Person", name: "Andrii Balokha" },
+    },
+    { "@type": "Organization", name: "Fitwell", url: "https://fitwell.fyi/", logo: "https://fitwell.fyi/icon-512.png", email: EMAIL },
+    {
+      "@type": "FAQPage",
+      mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: String(f.a) } })),
+    },
+  ];
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
+}
 
 /** Whether the page shows its dark theme: the person's choice (data-theme) or else the system's. Starts light, as the prerendered page does. */
 function useDark() {
@@ -778,7 +802,7 @@ function Index() {
                 </a>
               </p>
               <ul className="mt-10 flex flex-wrap gap-2 text-sm">
-                {["Free during early access", "Your Fitwell records stored in the EU", "Works in Claude, ChatGPT and Cursor"].map((f) => (
+                {["Free during early access", "Your Fitwell records stored in the EU", "Open source (MIT)", "Works in Claude, ChatGPT and Cursor"].map((f) => (
                   <li key={f} className="flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-muted-foreground backdrop-blur">
                     <span className="size-1.5 rounded-full bg-amber" aria-hidden />
                     {f}
@@ -1040,6 +1064,15 @@ function Index() {
           </p>
           <p>Fitwell is an independent project by Andrii Balokha and is not affiliated with Anthropic or OpenAI.</p>
           <p className="flex flex-wrap gap-x-6 gap-y-2">
+            <a href="/tools" className="underline underline-offset-4 hover:text-foreground">
+              Tools
+            </a>
+            <a href="/blog" className="underline underline-offset-4 hover:text-foreground">
+              Blog
+            </a>
+            <a href="https://github.com/qndrey/fitwell" className="underline underline-offset-4 hover:text-foreground">
+              Open source on GitHub
+            </a>
             <a href="https://mcp.fitwell.fyi/privacy" className="underline underline-offset-4 hover:text-foreground">
               Privacy notice
             </a>

@@ -18,7 +18,7 @@ try {
 const { POSTS } = await import("../src/lib/blog.ts");
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const b64 = (f) => `data:image/png;base64,${readFileSync(f).toString("base64")}`;
-const shot = (n) => b64(here(`../src/assets/${n}-light.png`));
+const shot = (n, theme) => b64(here(`../src/assets/${n}-${theme}.png`));
 const font = pathToFileURL(here("../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2")).href;
 const logo = b64(here("../public/icon-512.png"));
 
@@ -43,26 +43,31 @@ const SHOTS = {
 };
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-const card = ({ label, title, foot, shots }) => {
+const THEMES = {
+  light: { bg: "#faf8f5", fg: "#1f1d1a", card: "#f1ede7", border: "#ddd6cc", muted: "#5a5650", amber: "#c2603f", glow: "#c2603f33" },
+  dark: { bg: "#1b1a18", fg: "#f2efe9", card: "#262421", border: "#3a3733", muted: "#b2aba1", amber: "#e8896a", glow: "#e8896a2e" },
+};
+const card = ({ label, title, foot, shots, theme = "light" }) => {
+  const c = THEMES[theme];
   const size = title.length > 80 ? 46 : title.length > 56 ? 52 : title.length > 36 ? 60 : 68;
   return `<!doctype html><meta charset=utf-8><style>
 @font-face{font-family:F;src:url(${font});font-weight:100 900}
 *{box-sizing:border-box;margin:0}
-body{width:1200px;height:630px;overflow:hidden;background:#faf8f5;font-family:F,system-ui,sans-serif;color:#1f1d1a;position:relative}
-.glow{position:absolute;right:-120px;top:-140px;width:760px;height:760px;border-radius:50%;background:radial-gradient(circle,#c2603f33,#c2603f00 68%)}
+body{width:1200px;height:630px;overflow:hidden;background:${c.bg};font-family:F,system-ui,sans-serif;color:${c.fg};position:relative}
+.glow{position:absolute;right:-120px;top:-140px;width:760px;height:760px;border-radius:50%;background:radial-gradient(circle,${c.glow},#0000 68%)}
 .l{position:absolute;left:72px;top:60px;width:610px;height:510px;display:flex;flex-direction:column}
 .brand{display:flex;align-items:center;gap:16px;font-size:30px;font-weight:700}
 .brand img{width:52px;height:52px;border-radius:22%}
-.chip{align-self:flex-start;margin-top:44px;padding:7px 16px;border-radius:99px;border:1.5px solid #ddd6cc;background:#f1ede7;font-size:20px;font-weight:700;color:#c2603f}
+.chip{align-self:flex-start;margin-top:44px;padding:7px 16px;border-radius:99px;border:1.5px solid ${c.border};background:${c.card};font-size:20px;font-weight:700;color:${c.amber}}
 h1{margin-top:22px;font-size:${size}px;line-height:1.08;font-weight:800;letter-spacing:-.025em}
-.foot{margin-top:auto;font-size:24px;font-weight:600;color:#5a5650}
-.ph{position:absolute;width:300px;border-radius:30px;border:2px solid #ddd6cc;background:#f1ede7;padding:9px;box-shadow:0 30px 60px -20px #1f1d1a40}
+.foot{margin-top:auto;font-size:24px;font-weight:600;color:${c.muted}}
+.ph{position:absolute;width:300px;border-radius:30px;border:2px solid ${c.border};background:${c.card};padding:9px;box-shadow:0 30px 60px -20px #0006}
 .ph img{display:block;width:100%;border-radius:22px}
 .a{left:740px;top:70px;height:640px;overflow:hidden;transform:rotate(3deg)}
 .b{left:915px;top:150px;height:640px;overflow:hidden;transform:rotate(3deg)}
 </style><div class=glow></div>
 <div class=l><div class=brand><img src="${logo}">Fitwell</div><div class=chip>${esc(label)}</div><h1>${esc(title)}</h1><div class=foot>${esc(foot)}</div></div>
-<div class="ph a"><img src="${shot(shots[0])}"></div><div class="ph b"><img src="${shot(shots[1])}"></div>`;
+<div class="ph a"><img src="${shot(shots[0], theme)}"></div><div class="ph b"><img src="${shot(shots[1], theme)}"></div>`;
 };
 
 mkdirSync(here("../public/blog"), { recursive: true });
@@ -82,7 +87,10 @@ await render(
 for (const p of POSTS) {
   const shots = SHOTS[p.slug];
   if (!shots) throw new Error(`no screenshots chosen for ${p.slug}: add it to SHOTS`);
-  await render(card({ label: p.tag ?? "Guide", title: p.title, foot: "fitwell.fyi · free during early access", shots }), here(`../public/blog/${p.slug}.jpg`), "jpeg");
+  // The light card is also the sharing card (og:image); the page shows the dark one in the dark theme.
+  const args = { label: p.tag ?? "Guide", title: p.title, foot: "fitwell.fyi · free during early access", shots };
+  await render(card(args), here(`../public/blog/${p.slug}.jpg`), "jpeg");
+  await render(card({ ...args, theme: "dark" }), here(`../public/blog/${p.slug}-dark.jpg`), "jpeg");
 }
 await browser.close();
 console.log(`${POSTS.length} post images and og.png written`);

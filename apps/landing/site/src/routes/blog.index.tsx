@@ -49,7 +49,8 @@ function BlogIndex() {
             <li key={p.slug}>
               <article className="grid gap-5 rounded-2xl border bg-card/60 p-5 transition-colors hover:bg-card sm:grid-cols-[240px_1fr] sm:p-6">
                 <a href={`/blog/${p.slug}`} tabIndex={-1} aria-hidden>
-                  <img src={postImage(p.slug)} alt="" width={1200} height={630} loading="lazy" decoding="async" className="h-auto w-full rounded-xl border" />
+                  <img src={postImage(p.slug)} alt="" width={1200} height={630} loading="lazy" decoding="async" className="shot-light h-auto w-full rounded-xl border" />
+                  <img src={postImage(p.slug, true)} alt="" width={1200} height={630} loading="lazy" decoding="async" className="shot-dark h-auto w-full rounded-xl border" />
                 </a>
                 <div>
                 <p className="text-sm text-muted-foreground">

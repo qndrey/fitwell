@@ -128,14 +128,10 @@ function PostPage() {
             By Andrii Balokha · <time dateTime={p.date}>{fmtDate(p.date)}</time>
             {p.updated && <> · updated <time dateTime={p.updated}>{fmtDate(p.updated)}</time></>} · {p.minutes} min read
           </p>
-          <img
-            src={postImage(p.slug)}
-            alt={`${p.title}: screens from Fitwell with made-up demo data`}
-            width={1200}
-            height={630}
-            decoding="async"
-            className="mt-8 h-auto w-full rounded-2xl border"
-          />
+          <figure className="mt-8">
+            <img src={postImage(p.slug)} alt={`${p.title}: screens from Fitwell with made-up demo data`} width={1200} height={630} decoding="async" className="shot-light h-auto w-full rounded-2xl border" />
+            <img src={postImage(p.slug, true)} alt="" aria-hidden width={1200} height={630} decoding="async" className="shot-dark h-auto w-full rounded-2xl border" />
+          </figure>
           <div className="mt-8 rounded-2xl border bg-card/60 p-5">
             <p className="text-sm font-semibold uppercase tracking-wide text-amber">The short answer</p>
             <p className="mt-2 text-lg leading-relaxed">{p.answer}</p>

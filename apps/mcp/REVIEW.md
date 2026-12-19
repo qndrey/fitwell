@@ -64,7 +64,7 @@ The account and its data can stay. Without the secret it can only sign in by ema
 **Listing:**
 
 - **One-liner:** "Track food, training and weight by talking to Claude." Keep the invite in the description and the requirements field rather than here.
-- **Description:** start with what it does (food logging with macros, meal plans and shopping lists, a workout player, progress dashboards). End with: "Sign-up is open and free during early access; see fitwell.fyi for how to join."
+- **Description:** start with what it does (food logging with macros, meal plans and shopping lists, a workout player, progress dashboards). End with: "Sign-up is open and Fitwell is free; see fitwell.fyi for how to join."
 - **Carousel (MCP App screenshots):** the five PNGs in [directory/](directory/README.md), with their paired prompts.
 - **Documentation URL:** https://fitwell.fyi (how to join, what it does). **Privacy policy:** https://mcp.fitwell.fyi/privacy. **Support:** hello@fitwell.fyi.
 

@@ -691,7 +691,7 @@ const faqs = [
   },
   {
     q: "What does it cost?",
-    a: "Fitwell is free during early access.",
+    a: "Yes. Fitwell is free, and it will always be free.",
   },
   {
     q: "Which devices does it work on?",
@@ -802,7 +802,7 @@ function Index() {
                 </a>
               </p>
               <ul className="mt-10 flex flex-wrap gap-2 text-sm">
-                {["Free during early access", "Your Fitwell records stored in the EU", "Open source (MIT)", "Works in Claude, ChatGPT and Cursor"].map((f) => (
+                {["Free, always", "Your Fitwell records stored in the EU", "Open source (MIT)", "Works in Claude, ChatGPT and Cursor"].map((f) => (
                   <li key={f} className="flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-muted-foreground backdrop-blur">
                     <span className="size-1.5 rounded-full bg-amber" aria-hidden />
                     {f}
@@ -957,7 +957,7 @@ function Index() {
               <h2 className="text-3xl sm:text-4xl">Support Fitwell</h2>
             </div>
             <p className="mt-6 max-w-2xl leading-relaxed text-muted-foreground">
-              Fitwell is free during early access. If it is useful to you and you would like to help keep it running, you
+              Fitwell is free, and it will always be free. If it is useful to you and you would like to help keep it running, you
               can chip in towards the running costs: hosting and the database, sign-in emails and the domain. It is entirely
               optional and changes nothing about what you can use.
             </p>

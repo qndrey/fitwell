@@ -154,7 +154,7 @@ function PostPage() {
           )}
         </article>
         <section className="mt-14 rounded-3xl border bg-card/60 p-8">
-          <h2 className="text-2xl">Try Fitwell: free, and always will be</h2>
+          <h2 className="text-2xl">Try Fitwell</h2>
           <p className="mt-3 leading-relaxed text-muted-foreground">
             A fitness and nutrition coach inside Claude, ChatGPT and Cursor. Add the connector, sign in with an emailed code and say hello. Your records are stored in the EU.
           </p>

@@ -27,7 +27,7 @@ writeFileSync(
   out("llms.txt"),
   `# Fitwell
 
-> Fitwell is a fitness and nutrition coach that lives inside your AI assistant (Claude, ChatGPT, Cursor). You log food, plan meals, run workouts and see progress by talking to the assistant. It is a remote MCP server (connector address: https://mcp.fitwell.fyi/mcp). Free, and it will always be free. Records are stored in the EU, never sold or shared, and can be exported or deleted by asking the assistant.
+> Fitwell is a fitness and nutrition coach that lives inside your AI assistant (Claude, ChatGPT, Cursor). You log food, plan meals, run workouts and see progress by talking to the assistant. It is a remote MCP server (connector address: https://mcp.fitwell.fyi/mcp). Records are stored in the EU, never sold or shared, and can be exported or deleted by asking the assistant.
 
 ## What it does
 

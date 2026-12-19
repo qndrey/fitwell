@@ -111,7 +111,6 @@ function homeJsonLd(): string {
       operatingSystem: "Any (inside Claude, ChatGPT and Cursor)",
       description: DESC,
       image: OG_IMAGE,
-      offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
       author: { "@type": "Person", name: "Andrii Balokha" },
     },
     { "@type": "Organization", name: "Fitwell", url: "https://fitwell.fyi/", logo: "https://fitwell.fyi/icon-512.png", email: EMAIL },
@@ -690,10 +689,6 @@ const faqs = [
     a: "Only if you ask. A Sunday summary, a nudge after a few quiet days, a morning reminder when a workout your coach assigned is due, and a Monday summary of your trainees if you coach are each a separate switch, off until you ask your assistant to turn them on, and every email has an unsubscribe link.",
   },
   {
-    q: "What does it cost?",
-    a: "Yes. Fitwell is free, and it will always be free.",
-  },
-  {
     q: "Which devices does it work on?",
     a: "It is early days. Fitwell is a standard connector and has been tested in Claude, ChatGPT and Cursor. Android has not been tested yet.",
   },
@@ -802,7 +797,7 @@ function Index() {
                 </a>
               </p>
               <ul className="mt-10 flex flex-wrap gap-2 text-sm">
-                {["Free, always", "Your Fitwell records stored in the EU", "Open source (MIT)", "Works in Claude, ChatGPT and Cursor"].map((f) => (
+                {["Your Fitwell records stored in the EU", "Open source (MIT)", "Works in Claude, ChatGPT and Cursor"].map((f) => (
                   <li key={f} className="flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-muted-foreground backdrop-blur">
                     <span className="size-1.5 rounded-full bg-amber" aria-hidden />
                     {f}
@@ -957,7 +952,7 @@ function Index() {
               <h2 className="text-3xl sm:text-4xl">Support Fitwell</h2>
             </div>
             <p className="mt-6 max-w-2xl leading-relaxed text-muted-foreground">
-              Fitwell is free, and it will always be free. If it is useful to you and you would like to help keep it running, you
+              If Fitwell is useful to you and you would like to help keep it running, you
               can chip in towards the running costs: hosting and the database, sign-in emails and the domain. It is entirely
               optional and changes nothing about what you can use.
             </p>

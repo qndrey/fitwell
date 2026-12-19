@@ -80,7 +80,7 @@ const render = async (html, file, type) => {
 };
 
 await render(
-  card({ label: "Fitness and nutrition coach", title: "Track food, training and weight by talking to your assistant", foot: "Free · open sign-up · fitwell.fyi", shots: SHOTS.home }),
+  card({ label: "Fitness and nutrition coach", title: "Track food, training and weight by talking to your assistant", foot: "Open sign-up · fitwell.fyi", shots: SHOTS.home }),
   here("../public/og.png"),
   "png",
 );
@@ -88,7 +88,7 @@ for (const p of POSTS) {
   const shots = SHOTS[p.slug];
   if (!shots) throw new Error(`no screenshots chosen for ${p.slug}: add it to SHOTS`);
   // The light card is also the sharing card (og:image); the page shows the dark one in the dark theme.
-  const args = { label: p.tag ?? "Guide", title: p.title, foot: "fitwell.fyi · free, always", shots };
+  const args = { label: p.tag ?? "Guide", title: p.title, foot: "fitwell.fyi", shots };
   await render(card(args), here(`../public/blog/${p.slug}.jpg`), "jpeg");
   await render(card({ ...args, theme: "dark" }), here(`../public/blog/${p.slug}-dark.jpg`), "jpeg");
 }

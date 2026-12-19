@@ -8,6 +8,7 @@ import { whatsappSender } from '../src/channels/whatsapp';
 import { WhatsAppApi, WhatsAppError } from '../src/channels/whatsapp/api';
 import { resolveWhatsAppMedia } from '../src/channels/whatsapp/media';
 import { CONFIRM_QUESTION, MAX_TEXT, renderReply, splitText, toWhatsApp } from '../src/channels/whatsapp/render';
+import { verifyViewLink } from '../src/app/viewLink';
 import { asCommand, CONNECTED_NO_AI, handleWhatsApp, HELP_NO_AI, keyPastedHere, NO_VIEWS, type WhatsAppDeps } from '../src/channels/whatsapp/webhook';
 import { MediaError } from '../src/channels/types';
 import { NO_AI_REPLY, NO_AI_REPLY_KEYS, NOT_CONNECTED, STOPPED } from '../src/channels/telegram/webhook';
@@ -39,7 +40,7 @@ function fakeMeta(fail?: { code: number; message: string; status?: number }) {
   return { api: new WhatsAppApi('TOKEN', PHONE, doFetch), calls };
 }
 
-async function harness(opts: { ai?: boolean; keysHave?: boolean; keys?: boolean } = {}) {
+async function harness(opts: { ai?: boolean; keysHave?: boolean; keys?: boolean; links?: boolean } = {}) {
   const { env } = createTestEnv();
   const ana = await signedInUser(env, 'ana@example.com');
   await linkIdentity(env.DB, ana.id, 'whatsapp', ANA, 'Ana', 1_000);
@@ -61,7 +62,11 @@ async function harness(opts: { ai?: boolean; keysHave?: boolean; keys?: boolean 
     ...(opts.keys || opts.keysHave !== undefined
       ? { keys: { link: async () => 'https://mcp.fitwell.test/settings/key?t=T', info: async () => null, remove: async () => true, has: async () => opts.keysHave === true } }
       : {}),
-    plain: async (_userId, command) => (plainCalls.push(command.kind), { text: `PLAIN ${command.kind}` }),
+    plain: async (_userId, command) => (
+      plainCalls.push(command.kind),
+      { text: `PLAIN ${command.kind}`, ...(command.kind === 'view' ? { views: [{ view: command.view }] } : command.kind === 'week' ? { views: [{ view: 'review' as const }] } : {}) }
+    ),
+    ...(opts.links ? { viewLinks: { publicUrl: 'https://mcp.fitwell.test', secret: APP_SECRET } } : {}),
     publicUrl: 'https://mcp.fitwell.test',
     enqueue: async (userId, item) => void queued.push({ userId, item }),
     forget: async (id) => void forgotten.push(id),
@@ -260,6 +265,24 @@ describe('commands, written as words', () => {
     expect(h.plainCalls).toEqual([]);
   });
 
+  it('sends a button that opens the view, with a pass for this number, once links are set up', async () => {
+    const h = await harness({ links: true });
+    await h.say('dashboard');
+    expect(h.sent().map((s) => s.type)).toEqual(['text', 'interactive']);
+    const link = h.meta.calls.find((c) => c.body.type === 'interactive')!.body.interactive as { type: string; action: { name: string; parameters: { display_text: string; url: string } } };
+    expect([link.type, link.action.name, link.action.parameters.display_text]).toEqual(['cta_url', 'cta_url', 'Open']);
+    const url = new URL(link.action.parameters.url);
+    expect(url.origin + url.pathname + url.search).toBe('https://mcp.fitwell.test/app/view?v=dashboard');
+    expect(await verifyViewLink(url.hash.replace('#link=', ''), APP_SECRET)).toEqual({ channel: 'whatsapp', externalId: ANA });
+  });
+
+  it('puts the button of /week under its text, and none under a command that has no view', async () => {
+    const h = await harness({ links: true });
+    await h.say('week');
+    await h.say('today');
+    expect(h.sent().map((s) => `${s.type}:${s.text}`)).toEqual(['text:PLAIN week', 'interactive:Weekly review', 'text:PLAIN today']);
+  });
+
   it('pauses and resumes reminders', async () => {
     const h = await harness();
     await h.say('stop');
@@ -407,6 +430,29 @@ describe('what goes out', () => {
     await expect(whatsappSender(closed.api).send({ channel: 'whatsapp', externalId: ANA }, { type: 'text', text: 'hi' })).resolves.toBeUndefined();
     const bad = fakeMeta({ code: 190, message: 'Invalid OAuth access token', status: 401 });
     await expect(whatsappSender(bad.api).send({ channel: 'whatsapp', externalId: ANA }, { type: 'text', text: 'hi' })).rejects.toMatchObject({ badToken: true });
+  });
+});
+
+describe('views from the coach', () => {
+  const links = { publicUrl: 'https://mcp.fitwell.test', secret: APP_SECRET };
+  const to = { channel: 'whatsapp' as const, externalId: ANA };
+
+  it('go out as a button each, after the text, with the exercise of a lift in the address', async () => {
+    const meta = fakeMeta();
+    await whatsappSender(meta.api, undefined, links).send(to, { type: 'text', text: 'Here you go.', views: [{ view: 'dashboard' }, { view: 'lift', query: 'bench press' }] });
+    const types = meta.calls.map((c) => c.body.type);
+    expect(types).toEqual(['text', 'interactive', 'interactive']);
+    const urls = meta.calls.slice(1).map((c) => (c.body.interactive as { action: { parameters: { url: string } } }).action.parameters.url);
+    expect(urls[0]).toMatch(/^https:\/\/mcp\.fitwell\.test\/app\/view\?v=dashboard#link=/);
+    expect(urls[1]).toMatch(/^https:\/\/mcp\.fitwell\.test\/app\/view\?v=lift&q=bench%20press#link=/);
+    // One pass for the whole reply.
+    expect(urls[0]!.split('#link=')[1]).toBe(urls[1]!.split('#link=')[1]);
+  });
+
+  it('are left out where links are not set up, and a plain reply is just its text', async () => {
+    const meta = fakeMeta();
+    await whatsappSender(meta.api).send(to, { type: 'text', text: 'Here you go.', views: [{ view: 'dashboard' }] });
+    expect(meta.calls.map((c) => c.body.type)).toEqual(['text']);
   });
 });
 

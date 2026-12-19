@@ -20,13 +20,14 @@ import { KEY_REMOVED, KEYS_OFF, keyStatus, NO_AI_REPLY, NO_AI_REPLY_KEYS, NO_KEY
 import type { MediaRef } from '../types';
 import type { ReplyButton, WhatsAppApi } from './api';
 import { splitText } from './render';
+import { sendViews, type ViewLinks } from './views';
 
 export const HELP_NO_AI =
   'I send your reminders and summaries and show you your Fitwell data. Write "today", "week" or "streak" for how you are doing, "water 250" to add water, or "same as yesterday" to repeat a meal. To log or plan anything else, use Fitwell in Claude or ChatGPT. "stop" pauses reminders, "unlink" disconnects this chat, "privacy" shows how your data is used.';
 export const HELP =
   'I am the Fitwell coach, an AI. Tell me what you ate or how you trained, ask what to eat or lift today, or ask how your week is going. Write "today" for the day so far, "week" and "streak" for how you are doing, "water 250" to add water, "stop" to pause reminders, "unlink" to disconnect this chat, "privacy" for how your data is used.';
 export const CONNECTED_NO_AI = `You are connected. ${HELP_NO_AI}`;
-/** The views (dashboard, meal plan, workouts) open in the Telegram Mini App; WhatsApp has none, and the links for it come later. */
+/** What a view's command answers where links are not set up: the views open as links from WhatsApp, and in the Telegram Mini App. */
 export const NO_VIEWS = 'The charts, the meal plan and the workout player open in the Fitwell chat in Telegram, or in Claude or ChatGPT. Here I can answer in words: "today", "week" and "streak".';
 export const MOVED = 'This chat is no longer connected to your Fitwell account: you connected another WhatsApp number. Write "start" if that was not you.';
 export const keyPastedHere = (provider: string, link?: string) =>
@@ -73,6 +74,8 @@ export interface WhatsAppDeps {
     has(userId: string): Promise<boolean>;
   };
   plain?(userId: string, command: PlainCommand): Promise<PlainReply>;
+  /** Where the views open from (links with a signed pass). Without it the views are not offered. */
+  viewLinks?: ViewLinks;
   publicUrl: string;
   enqueue(userId: string, item: Inbound): Promise<void>;
   forget(userId: string): Promise<void>;
@@ -250,12 +253,15 @@ class Ctx {
   }
 
   private plain(userId: string, to: string, command: PlainCommand): void {
-    // The views open in the Telegram Mini App: here there is nothing to open.
-    if (command.kind === 'view' || command.kind === 'workout') return this.say(to, NO_VIEWS);
+    // The views open as a link to the same page the Telegram Mini App shows; without the means to sign one there is nothing to open.
+    if ((command.kind === 'view' || command.kind === 'workout') && !this.deps.viewLinks) return this.say(to, NO_VIEWS);
     this.deps.waitUntil(
       this.deps.plain!(userId, command)
         .then(
-          (reply) => this.say(to, reply.text),
+          async (reply) => {
+            for (const part of splitText(reply.text)) await this.deps.api.sendText(to, part);
+            await sendViews(this.deps.api, to, reply.views ?? [], this.deps.viewLinks);
+          },
           (e) => {
             console.error('plain command', command.kind, e instanceof Error ? e.message : String(e));
             this.say(to, 'That did not work. Try again, or tell me in words.');

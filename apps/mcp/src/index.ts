@@ -190,19 +190,22 @@ export default {
         ai: aiOn(env),
         ...(chatKeys(env, keySecret) ? { keys: chatKeys(env, keySecret)! } : {}),
         publicUrl: env.PUBLIC_URL,
+        viewLinks: { publicUrl: env.PUBLIC_URL, secret: appSecret },
         plain: chatPlain(env),
         enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),
         forget: (userId) => conversationFor(env, userId).erase(),
         waitUntil: (p) => ctx.waitUntil(p),
       });
     }
-    // The Telegram Mini App: its page and the person's data for it, authenticated by what Telegram signed (src/app). Absent until the bot is set up.
+    // The Mini App: its page and the person's data for it, authenticated by what Telegram signed or by a link sent over WhatsApp (src/app). Absent until one of them is set up.
     if (url.pathname === '/app/view' || url.pathname === '/app/mcp') {
-      const token = (env as TelegramEnv).TELEGRAM_BOT_TOKEN;
-      if (!token) return new Response('Not found', { status: 404 });
+      const token = (env as TelegramEnv).TELEGRAM_BOT_TOKEN ?? '';
+      const linkSecret = whatsappOn(env) ? (env as WhatsAppEnv).WHATSAPP_APP_SECRET : undefined;
+      if (!token && !linkSecret) return new Response('Not found', { status: 404 });
       return handleApp(request, {
         db: env.DB,
         botToken: token,
+        ...(linkSecret ? { linkSecret } : {}),
         serverDeps: (user) => ({
           off: cachedOff(env.DB, offClient()),
           db: env.DB,

@@ -4,10 +4,11 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { MINI_APP_TOOLS, MINI_APP_VIEWS } from '../src/app/views';
 import { MAX_AUTH_AGE_S, signInitData, verifyInitData } from '../src/app/telegramAuth';
+import { signViewLink, VIEW_LINK_TTL_S, verifyViewLink, withPass } from '../src/app/viewLink';
 import { renderReply, viewUrl } from '../src/channels/telegram/render';
 import { MAX_VIEW_BUTTONS, toolboxFor } from '../src/coach/tools';
 import { cachedOff } from '../src/data/offCache';
-import { linkIdentity } from '../src/data/channels';
+import { linkIdentity, unlinkIdentity } from '../src/data/channels';
 import worker from '../src/index';
 import { createTestEnv, ctx } from './support/env';
 import { call, connectAs, offlineOff, signedInUser } from './support/mcp';
@@ -210,5 +211,87 @@ describe('open_view for the coach', () => {
     for (const v of ['today', 'dashboard', 'review']) await box.run('open_view', { view: v });
     expect(await box.run('open_view', { view: 'muscles' })).toMatchObject({ isError: true, text: expect.stringContaining(String(MAX_VIEW_BUTTONS)) });
     expect(box.takeViews()).toHaveLength(MAX_VIEW_BUTTONS);
+  });
+});
+
+describe('links from WhatsApp', () => {
+  const SECRET = 'wa-app-secret-for-tests';
+  const WA = { WHATSAPP_TOKEN: 't', WHATSAPP_APP_SECRET: SECRET, WHATSAPP_PHONE_ID: '15550001111', WHATSAPP_VERIFY_TOKEN: 'v' } as Partial<Env>;
+  const NUMBER = '4570001001';
+  const bearer = (pass: string) => `link ${pass}`;
+  async function waWorld() {
+    const { env } = createTestEnv(WA);
+    const ana = await signedInUser(env, 'ana@example.com');
+    await linkIdentity(env.DB, ana.id, 'whatsapp', NUMBER, 'Ana');
+    return { env, ana };
+  }
+  const connectWith = async (env: Env, authorization: string) => {
+    const client = new Client({ name: 'wa-link-test', version: '1' });
+    await client.connect(new StreamableHTTPClientTransport(new URL('https://mcp.fitwell.test/app/mcp'), { fetch: fetchWorker(env), requestInit: { headers: { Authorization: authorization } } }));
+    return client;
+  };
+
+  it('signs a pass that names the number, and takes back one that was changed, signed with another secret, run out or malformed', async () => {
+    const pass = await signViewLink({ channel: 'whatsapp', externalId: NUMBER }, SECRET, NOW);
+    expect(await verifyViewLink(pass, SECRET, NOW + 1000)).toEqual({ channel: 'whatsapp', externalId: NUMBER });
+    expect(await verifyViewLink(pass, 'another-secret', NOW)).toBeNull();
+    // Someone swaps the number for another and keeps the signature.
+    const [body, sig] = pass.split('.');
+    const other = btoa(JSON.stringify({ c: 'whatsapp', x: '4579999999', e: Math.floor(NOW / 1000) + 3600 })).replace(/=+$/, '');
+    expect(await verifyViewLink(`${other}.${sig}`, SECRET, NOW)).toBeNull();
+    expect(await verifyViewLink(`${body}.${sig}x`, SECRET, NOW)).toBeNull();
+    expect(await verifyViewLink(`${body}.${sig}.more`, SECRET, NOW)).toBeNull();
+    for (const bad of ['', 'nonsense', '.', 'a.b', 'x'.repeat(600)]) expect(await verifyViewLink(bad, SECRET, NOW), bad).toBeNull();
+    expect(await verifyViewLink(pass, '', NOW)).toBeNull();
+    // It works for the time promised and not a second more.
+    expect(await verifyViewLink(pass, SECRET, NOW + (VIEW_LINK_TTL_S - 5) * 1000)).not.toBeNull();
+    expect(await verifyViewLink(pass, SECRET, NOW + (VIEW_LINK_TTL_S + 5) * 1000)).toBeNull();
+  });
+
+  it('puts the pass after the "#", where the browser never sends it to a server', async () => {
+    const pass = await signViewLink({ channel: 'whatsapp', externalId: NUMBER }, SECRET);
+    const url = new URL(withPass('https://mcp.fitwell.test/app/view?v=dashboard', pass));
+    expect(url.search).toBe('?v=dashboard');
+    expect(url.hash).toBe(`#link=${pass}`);
+    expect(pass).toMatch(/^[\w-]+\.[\w-]+$/);
+  });
+
+  it('serves the page, without Telegram\'s script written for it, once WhatsApp is set up', async () => {
+    const { env } = await waWorld();
+    const res = await worker.fetch(request('/app/view?v=dashboard'), env, ctx);
+    expect(res.status).toBe(200);
+    // The script is written only when there is no pass in the address, so a person from WhatsApp loads nothing from Telegram.
+    expect(await res.text()).toContain('/[#&]link=/.test(location.hash)');
+  });
+
+  it('gives a connected number its own data, and nothing to a pass for a number that is not connected', async () => {
+    const { env } = await waWorld();
+    const pass = await signViewLink({ channel: 'whatsapp', externalId: NUMBER }, SECRET);
+    const names = (await (await connectWith(env, bearer(pass))).listTools()).tools.map((t) => t.name);
+    expect(names).toContain('show_dashboard');
+    for (const n of ['delete_my_account', 'log_food', 'update_profile', 'export_my_data']) expect(names, n).not.toContain(n);
+    const stranger = await signViewLink({ channel: 'whatsapp', externalId: '4579999999' }, SECRET);
+    await expect(connectWith(env, bearer(stranger))).rejects.toThrow();
+  });
+
+  it('stops working the moment the number is disconnected', async () => {
+    const { env, ana } = await waWorld();
+    const pass = await signViewLink({ channel: 'whatsapp', externalId: NUMBER }, SECRET);
+    await connectWith(env, bearer(pass));
+    await unlinkIdentity(env.DB, ana.id, 'whatsapp');
+    await expect(connectWith(env, bearer(pass))).rejects.toThrow();
+  });
+
+  it('is not a way in for Telegram, or for a pass signed with the wrong secret', async () => {
+    const { env } = await waWorld();
+    const post = (auth: string) => worker.fetch(request('/app/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', Authorization: auth }, body: '{}' }), env, ctx);
+    expect((await post(bearer(await signViewLink({ channel: 'whatsapp', externalId: NUMBER }, 'not-the-secret')))).status).toBe(401);
+    expect((await post(`tma ${NUMBER}`)).status).toBe(401);
+    expect((await post('link ')).status).toBe(401);
+    // A Telegram account with the same digits is another account: the pass looks only among WhatsApp numbers.
+    const { env: env2 } = createTestEnv({ ...WA, TELEGRAM_BOT_TOKEN: TOKEN } as Partial<Env>);
+    const bo = await signedInUser(env2, 'bo@example.com');
+    await linkIdentity(env2.DB, bo.id, 'telegram', NUMBER, 'Bo');
+    await expect(connectWith(env2, bearer(await signViewLink({ channel: 'whatsapp', externalId: NUMBER }, SECRET)))).rejects.toThrow();
   });
 });

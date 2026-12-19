@@ -6,8 +6,11 @@
     <meta name="color-scheme" content="light dark" />
     <title>Fitwell</title>
     <!-- style -->
-    <!-- Telegram's own script: gives the page what it was opened with (initData, signed by Telegram) and the app's theme. -->
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Telegram's own script: gives the page what it was opened with (initData, signed by Telegram) and the app's theme. A person who came from a link in
+         WhatsApp has a pass after the "#" instead and gets no third-party script at all. Written in place, so it is loaded before the page's own code runs. -->
+    <script>
+      if (!/[#&]link=/.test(location.hash)) document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+    </script>
   </head>
   <body>
     <p id="status" class="status" role="status">Opening…</p>

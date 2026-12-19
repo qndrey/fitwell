@@ -30,6 +30,7 @@ const SHOTS = {
   "calorie-goal-from-your-real-burn": ["energy", "dashboard"],
   "progressive-overload-without-a-spreadsheet": ["warmup", "lift"],
   "what-is-an-mcp-fitness-app": ["muscles", "guide-squat"],
+  "fitwell-is-open-to-everyone": ["milestone", "today"],
   "where-your-fitwell-data-is-stored": ["review", "dashboard"],
   "fitwell-is-open-source": ["mealplan", "muscles"],
   "fitwell-timeline-october-to-december-2026": ["crew", "milestone"],

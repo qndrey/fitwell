@@ -7,7 +7,7 @@ A remote MCP server so Claude (claude.ai, desktop and mobile) can track food and
 | Decision | Choice | Why |
 |---|---|---|
 | Relation to the web app | Separate product in the same monorepo; shares `@fitwell/core`. The PWA stayed local-only and private. (The web app was retired and removed on 2026-10-16; Fitwell is now only this server. Its backups can still be imported.) | Keep Fitwell's privacy promise; reuse the data model, domain logic and datasets without copying. |
-| Users | Friends and family, invite-only. | No billing, no public sign-up; GDPR still applies (health data, Art. 9). |
+| Users | Started with friends and family, invite-only; open to everyone since 2026-12-11. | No billing; GDPR still applies (health data, Art. 9). |
 | Hosting | Cloudflare Workers free plan, EU data location. | €0 for a handful of users; the web app already deploys to Cloudflare. |
 | MCP stack | `@modelcontextprotocol/server` v2 `createMcpHandler`: stateless, one server instance per request. No `agents` package, no Durable Objects. | Smallest moving part that serves both the 2026-07-28 protocol and 2025-era clients; nothing to keep alive between requests. |
 | Food data | Frida 5.5 (DTU, CC BY 4.0) + Open Food Facts (ODbL). Claude may estimate a food only when it says so. | European sources, same as the web app. |

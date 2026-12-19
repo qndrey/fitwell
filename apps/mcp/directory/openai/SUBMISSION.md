@@ -37,7 +37,7 @@ Already in `plugin/plugin.json`; the short one is limited to 30 characters.
 - **Display name:** Fitwell
 - **Short description:** Food, training and weight
 - **Starter prompts:** "How am I doing this week?" / "Start my legs and arms workout" / "Plan my meals for next week and show the shopping list"
-- **Long description:** see the manifest. It leads with what Fitwell does and says it is invite-only.
+- **Long description:** see the manifest. It leads with what Fitwell does and says sign-up is open.
 - **Website** https://fitwell.fyi · **Support** https://mcp.fitwell.fyi/support · **Privacy** https://mcp.fitwell.fyi/privacy · **Terms** https://mcp.fitwell.fyi/terms
 
 **Data handling, if the form asks:** the API is our own (`mcp.fitwell.fyi`, Cloudflare, database in the EU). Food searches and barcodes also go to Open Food Facts (only the search words or the barcode). The app stores health data (weight, measurements, food, training, sleep, steps) that the person chooses to share, which they can export or erase at any time (`export_my_data`, `delete_my_account`). No ads, no analytics, no sponsored content, no selling or sharing, no AI training by Fitwell.
@@ -50,7 +50,7 @@ Already in `plugin/plugin.json`; the short one is limited to 30 characters.
 > 2. Enter `review@fitwell.fyi`, tick the consent box and continue.
 > 3. No email is sent to this test address. Type the code `<the 6 digits>` on the "Check your email" page. Please type it carefully: after repeated wrong codes it stops working (write to hello@fitwell.fyi and we reset it).
 > 3b. OpenAI's reviewer address `mcp-review@theaicompany.org` is invited too and has the same demo data (since 2026-10-27). It signs in with the 6-digit code Fitwell emails to that mailbox (check spam; it is valid for 10 minutes), not a fixed code.
-> 4. The account has 12 weeks of made-up history: food, weigh-ins, workouts, recipes, and meal plans for this week and next. Its time zone is Europe/Copenhagen. Fitwell is invite-only for real users; this account is already invited.
+> 4. The account has 12 weeks of made-up history: food, weigh-ins, workouts, recipes, and meal plans for this week and next. Its time zone is Europe/Copenhagen. Sign-up is open to everyone; this account is only a pre-filled demo.
 
 ## Test cases
 

@@ -19,7 +19,7 @@ export type Block =
 export interface Post {
   slug: string;
   /** "Guide" (default) or "Release notes": shown as a label on the blog index. */
-  tag?: "Guide" | "Release notes";
+  tag?: "Guide" | "Release notes" | "News";
   title: string;
   /** The <meta description> and the card text: one or two plain sentences. */
   description: string;
@@ -229,6 +229,50 @@ const ALL: Post[] = [
     ],
   },
   // ---- Plain-language posts about where the data lives and the open code ----
+  {
+    slug: "fitwell-is-open-to-everyone",
+    tag: "News",
+    title: "Fitwell is open to everyone: no invite, no waiting list",
+    description:
+      "Anyone can now use Fitwell. Add the connector, sign in with an emailed code and start talking. Free during early access, with your records stored in the EU.",
+    date: "2026-12-19",
+    minutes: 3,
+    answer:
+      "Fitwell is open to everyone. There is no invitation and no waiting list: add the connector to Claude, ChatGPT or Cursor, sign in with the six-digit code emailed to you and your account is created. It is free during early access.",
+    body: [
+      { t: "p", text: "Until recently Fitwell was invite-only. Since 11 December 2026 it is not: anyone can sign up, with no invitation to ask for and no one to approve you." },
+      { t: "h2", text: "How to join" },
+      { t: "ol", items: [
+        "Add the Fitwell connector in your assistant. In Claude: Settings, Connectors, Add custom connector, and paste https://mcp.fitwell.fyi/mcp. In ChatGPT, add Fitwell from its listing.",
+        "Sign in. Enter your email, tick the consent box and type the six-digit code we send you. No password.",
+        "Say \"Set up my Fitwell profile\" and start talking.",
+      ] },
+      { t: "p", text: "The setup guide walks through each step and the fixes for the usual hiccups." },
+      { t: "h2", text: "What you get" },
+      { t: "ul", items: [
+        "Food and macros from plain-language descriptions, with a real food database behind them.",
+        "Workouts you start from the chat, with weights that follow your history.",
+        "A calorie goal that can be measured from your own logs, meal plans with a shopping list, and a weekly review.",
+        "Optional friends, streaks and coaching, where nothing is shared unless you say yes.",
+      ] },
+      { t: "h2", text: "Is it safe to open the doors?" },
+      { t: "ul", items: [
+        "An account is created only after you prove the email address is yours by typing the code, so nobody can sign up with someone else's address.",
+        "A robot check and limits protect the sign-in form from spam.",
+        "Your records are stored in the EU, never sold or shared, and you can export or delete everything by asking your assistant. Read where your data is stored.",
+        "The code is public and open source, so you can check all of this yourself.",
+      ] },
+      { t: "h2", text: "Free during early access" },
+      { t: "p", text: "Fitwell is free while it is in early access. It is run by one person, so if it is useful and you want to help with hosting and email costs there are optional links on the home page. Nothing changes about what you can use either way." },
+      { t: "h2", text: "Tell us what you think" },
+      { t: "p", text: "Early access means rough edges. If something does not work or you want a feature, write to hello@fitwell.fyi. A real person reads it." },
+    ],
+    faq: [
+      { q: "Do I need an invitation to use Fitwell?", a: "No. Sign-up has been open to everyone since 11 December 2026." },
+      { q: "Is there a waiting list?", a: "No. Your account is created when you type the code emailed to you." },
+      { q: "Is Fitwell free?", a: "Yes, it is free during early access." },
+    ],
+  },
   {
     slug: "where-your-fitwell-data-is-stored",
     title: "Where your Fitwell data is stored, and who handles it",

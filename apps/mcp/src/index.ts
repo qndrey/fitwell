@@ -19,8 +19,9 @@ import { aiOn } from './coach/ai';
 import { createKeyToken, hasWorkingKey, keyInfo, keyLink, removeKey } from './coach/keys';
 import { handleKeyPage } from './coach/keyPage';
 import { keysOn } from './coach/runtime';
-import { runPlain } from './channels/plain';
+import { runPlain, type PlainCommand } from './channels/plain';
 import { handleTelegram, TelegramApi, type TelegramEnv } from './channels/telegram';
+import { handleWhatsApp, WhatsAppApi, whatsappOn, type WhatsAppEnv } from './channels/whatsapp';
 import { conversationFor } from './coach/conversationObject';
 import { createServer } from './server';
 
@@ -79,7 +80,7 @@ const site = {
     }
     if (url.pathname === '/unsubscribe') return handleUnsubscribe(request, { db: env.DB });
     if (url.pathname === '/import' || url.pathname === '/import/chunk' || url.pathname === '/import/finish') return handleImport(request, { db: env.DB });
-    if (url.pathname === '/privacy') return page('Fitwell privacy notice', privacyBody(env.CONTACT_EMAIL, aiOn(env), keysOn(env as { KEY_ENCRYPTION_KEY?: string })));
+    if (url.pathname === '/privacy') return page('Fitwell privacy notice', privacyBody(env.CONTACT_EMAIL, aiOn(env), keysOn(env as { KEY_ENCRYPTION_KEY?: string }), whatsappOn(env)));
     if (url.pathname === '/support') return page('Fitwell support', supportBody(env.CONTACT_EMAIL));
     if (url.pathname === '/terms') return page('Fitwell terms of service', termsBody(env.CONTACT_EMAIL, aiOn(env), keysOn(env as { KEY_ENCRYPTION_KEY?: string })));
     // OpenAI's plugin portal proves we own the server's host: it gives a token, we answer it as plain text (only while the secret is set).
@@ -124,6 +125,21 @@ function oauthProvider(env: Env): OAuthProvider<Env> {
 
 const isLocal = (url: URL) => url.hostname === '127.0.0.1' || url.hostname === 'localhost';
 
+/** What a chat app's webhook needs to offer a person's own API key (see keyPage.ts): only where the server can encrypt one (KEY_ENCRYPTION_KEY). */
+function chatKeys(env: Env, secret: string | undefined) {
+  if (!secret) return undefined;
+  return {
+    link: async (userId: string) => keyLink(env.PUBLIC_URL, await createKeyToken(env.DB, userId)),
+    info: (userId: string) => keyInfo(env.DB, userId),
+    remove: (userId: string) => removeKey(env.DB, userId),
+    has: (userId: string) => hasWorkingKey(env.DB, secret, userId),
+  };
+}
+
+/** The commands a chat app answers by code, with no model (src/channels/plain.ts). */
+const chatPlain = (env: Env) => (userId: string, command: PlainCommand) =>
+  runPlain({ db: env.DB, serverDeps: (user) => ({ off: cachedOff(env.DB, offClient()), db: env.DB, publicUrl: env.PUBLIC_URL, user, deleteAccount: async () => { throw new Error('Not available here.'); } }) }, userId, command);
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
@@ -151,18 +167,30 @@ export default {
         mailer: mailerFor(env as EnvWithOAuth),
         ai: aiOn(env),
         // A person's own API key: only where the server can encrypt it (KEY_ENCRYPTION_KEY). The key is added on a page, never in the chat.
-        ...(keySecret
-          ? {
-              keys: {
-                link: async (userId: string) => keyLink(env.PUBLIC_URL, await createKeyToken(env.DB, userId)),
-                info: (userId: string) => keyInfo(env.DB, userId),
-                remove: (userId: string) => removeKey(env.DB, userId),
-                has: (userId: string) => hasWorkingKey(env.DB, keySecret, userId),
-              },
-            }
-          : {}),
+        ...(chatKeys(env, keySecret) ? { keys: chatKeys(env, keySecret)! } : {}),
         publicUrl: env.PUBLIC_URL,
-        plain: (userId, command) => runPlain({ db: env.DB, serverDeps: (user) => ({ off: cachedOff(env.DB, offClient()), db: env.DB, publicUrl: env.PUBLIC_URL, user, deleteAccount: async () => { throw new Error('Not available here.'); } }) }, userId, command),
+        plain: chatPlain(env),
+        enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),
+        forget: (userId) => conversationFor(env, userId).erase(),
+        waitUntil: (p) => ctx.waitUntil(p),
+      });
+    }
+    // WhatsApp delivers messages here: the handshake is answered with the verify token, every delivery is signed with the app secret (not OAuth).
+    // Absent until all four secrets are set.
+    if (url.pathname === '/channels/whatsapp') {
+      const { WHATSAPP_TOKEN: token, WHATSAPP_APP_SECRET: appSecret, WHATSAPP_PHONE_ID: phoneId, WHATSAPP_VERIFY_TOKEN: verifyToken } = env as WhatsAppEnv;
+      if (!token || !appSecret || !phoneId || !verifyToken) return new Response('Not found', { status: 404 });
+      return handleWhatsApp(request, {
+        db: env.DB,
+        verifyToken,
+        appSecret,
+        phoneId,
+        api: new WhatsAppApi(token, phoneId),
+        mailer: mailerFor(env as EnvWithOAuth),
+        ai: aiOn(env),
+        ...(chatKeys(env, keySecret) ? { keys: chatKeys(env, keySecret)! } : {}),
+        publicUrl: env.PUBLIC_URL,
+        plain: chatPlain(env),
         enqueue: (userId, item) => conversationFor(env, userId).enqueue(userId, item),
         forget: (userId) => conversationFor(env, userId).erase(),
         waitUntil: (p) => ctx.waitUntil(p),

@@ -4,6 +4,7 @@ import type { ChannelSender } from '../types';
 import { WhatsAppApi, WhatsAppError } from './api';
 import { resolveWhatsAppMedia } from './media';
 import { renderReply } from './render';
+import { sendViews, type ViewLinks } from './views';
 import { whisper, type Transcriber } from '../telegram/media';
 
 /** The four are secrets (wrangler secret put): the access token, the app secret, the phone number's id and the verify token typed in Meta's console. */
@@ -15,7 +16,7 @@ export const whatsappOn = (env: Env): boolean => {
   return Boolean(e.WHATSAPP_TOKEN && e.WHATSAPP_APP_SECRET && e.WHATSAPP_PHONE_ID && e.WHATSAPP_VERIFY_TOKEN);
 };
 
-export function whatsappSender(api: WhatsAppApi, transcriber?: Transcriber): ChannelSender {
+export function whatsappSender(api: WhatsAppApi, transcriber?: Transcriber, links?: ViewLinks): ChannelSender {
   return {
     resolve: (ref) => resolveWhatsAppMedia(api, ref, transcriber, (event, detail) => console.log('coach', event, JSON.stringify(detail))),
     async send(to, reply) {
@@ -24,6 +25,7 @@ export function whatsappSender(api: WhatsAppApi, transcriber?: Transcriber): Cha
           if (part.kind === 'text') await api.sendText(to.externalId, part.text);
           else await api.sendButtons(to.externalId, part.text, part.buttons);
         }
+        if (reply.type === 'text') await sendViews(api, to.externalId, reply.views ?? [], links);
       } catch (e) {
         // More than 24 hours since they last wrote: WhatsApp refuses a free-form message, and there is nothing to send until they write again.
         if (e instanceof WhatsAppError && e.windowClosed) return;
@@ -35,9 +37,9 @@ export function whatsappSender(api: WhatsAppApi, transcriber?: Transcriber): Cha
 }
 
 registerConnector('whatsapp', (env) => {
-  const { WHATSAPP_TOKEN: token, WHATSAPP_PHONE_ID: phoneId } = env as WhatsAppEnv;
+  const { WHATSAPP_TOKEN: token, WHATSAPP_PHONE_ID: phoneId, WHATSAPP_APP_SECRET: secret } = env as WhatsAppEnv;
   const ai = (env as { AI?: Ai }).AI;
-  return token && phoneId ? whatsappSender(new WhatsAppApi(token, phoneId), ai ? whisper(ai) : undefined) : undefined;
+  return token && phoneId ? whatsappSender(new WhatsAppApi(token, phoneId), ai ? whisper(ai) : undefined, secret ? { publicUrl: env.PUBLIC_URL, secret } : undefined) : undefined;
 });
 
 export { handleWhatsApp } from './webhook';

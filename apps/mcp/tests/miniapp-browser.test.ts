@@ -5,12 +5,15 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { signInitData } from '../src/app/telegramAuth';
+import { signViewLink } from '../src/app/viewLink';
 import { linkIdentity } from '../src/data/channels';
 import worker from '../src/index';
 import { createTestEnv, ctx } from './support/env';
 import { call, connectAs, signedInUser } from './support/mcp';
 
 const TOKEN = '123456:BROWSER-test-token';
+const WA_SECRET = 'wa-browser-test-secret';
+const WA_NUMBER = '4570001001';
 let browser: Browser;
 let server: Server;
 let base = '';
@@ -23,11 +26,12 @@ async function initData(userId: number, token = TOKEN) {
 }
 
 beforeAll(async () => {
-  env = createTestEnv({ TELEGRAM_BOT_TOKEN: TOKEN } as Partial<Env>).env;
+  env = createTestEnv({ TELEGRAM_BOT_TOKEN: TOKEN, WHATSAPP_TOKEN: 't', WHATSAPP_APP_SECRET: WA_SECRET, WHATSAPP_PHONE_ID: '15550001111', WHATSAPP_VERIFY_TOKEN: 'v' } as Partial<Env>).env;
   const ana = await signedInUser(env, 'ana@example.com');
   const bo = await signedInUser(env, 'bo@example.com');
   await linkIdentity(env.DB, ana.id, 'telegram', '1001', 'Ana');
   await linkIdentity(env.DB, bo.id, 'telegram', '1002', 'Bo');
+  await linkIdentity(env.DB, ana.id, 'whatsapp', WA_NUMBER, 'Ana');
   await call(await connectAs(env, ana), 'set_goals', { kcal: 2000, protein_g: 140 });
   await call(await connectAs(env, bo), 'set_goals', { kcal: 2900, protein_g: 180 });
   await call(await connectAs(env, ana), 'save_workout_template', { name: 'Push day', exercises: [{ id: 'ex:Barbell_Bench_Press_-_Medium_Grip', sets: 3, reps: 5, weight_kg: 60 }] });
@@ -119,7 +123,7 @@ describe('the Mini App page', () => {
 
   it('shows nothing, and says to open it from Telegram, when it is not opened from Telegram', async () => {
     const { page } = await open('/app/view?v=today', null);
-    await expect.poll(() => page.locator('#status').innerText()).toMatch(/Open this from the Fitwell chat/);
+    await expect.poll(() => page.locator('#status').innerText()).toMatch(/Open this from the link in your Fitwell chat/);
     await page.context().close();
   }, 60_000);
 
@@ -188,3 +192,61 @@ describe('the workout in the Mini App', () => {
   }, 60_000);
 });
 
+
+describe('the page opened from a link in WhatsApp', () => {
+  const frame = (page: Page) => page.frameLocator('#view');
+  /** A browser with no Telegram at all: what a phone's browser is when WhatsApp opens the button's address. */
+  async function openLink(path: string, pass: string | null, colorScheme: 'light' | 'dark' = 'light') {
+    const context = await browser.newContext({ viewport: { width: 390, height: 800 }, colorScheme });
+    const telegram: string[] = [];
+    await context.route('https://telegram.org/**', (route) => (telegram.push(route.request().url()), route.abort()));
+    const page = await context.newPage();
+    const problems: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && !/telegram\.org|ERR_FAILED/.test(m.text()) && problems.push(m.text()));
+    page.on('pageerror', (e) => problems.push(e.message));
+    await page.goto(`${base}${path}${pass ? `#link=${pass}` : ''}`);
+    return { page, problems, telegram };
+  }
+  const pass = (externalId = WA_NUMBER, nowMs = Date.now()) => signViewLink({ channel: 'whatsapp', externalId }, WA_SECRET, nowMs);
+
+  it('shows the person\'s own Today view in the browser\'s theme, asks nothing of Telegram, and keeps the pass off the address bar', async () => {
+    const { page, problems, telegram } = await openLink('/app/view?v=today', await pass(), 'dark');
+    await expect.poll(() => viewText(page).catch(() => ''), { timeout: 20_000 }).toMatch(/2,000/);
+    expect(await viewText(page)).not.toMatch(/2,900/);
+    expect(await page.locator('html').getAttribute('data-theme')).toBe('dark');
+    expect(telegram).toEqual([]);
+    expect(page.url()).toBe(`${base}/app/view?v=today`);
+    expect(problems.filter((p) => /content security policy|refused to/i.test(p))).toEqual([]);
+    // A reload in the same tab still works: the pass is kept for the tab.
+    await page.reload();
+    await expect.poll(() => viewText(page).catch(() => ''), { timeout: 20_000 }).toMatch(/2,000/);
+    await page.context().close();
+  }, 60_000);
+
+  it('plays the workout player full height, with no chat behind it', async () => {
+    const { page } = await openLink(`/app/view?v=workout&template=${pushDayId}`, await pass());
+    await expect.poll(() => viewText(page).catch(() => ''), { timeout: 20_000 }).toMatch(/Push day/);
+    await expect.poll(() => frame(page).locator('html.fullscreen').count(), { timeout: 10_000 }).toBe(1);
+    expect(await viewText(page)).not.toMatch(/Plan my next workout|in the chat|Ask Claude/);
+    await page.context().close();
+  }, 60_000);
+
+  it('says the link has run out, and shows nothing, for an old pass, one for a number that is not connected, or a forged one', async () => {
+    const old = await openLink('/app/view?v=today', await pass(WA_NUMBER, Date.now() - 4 * 3600 * 1000));
+    await expect.poll(() => old.page.locator('#status').innerText(), { timeout: 20_000 }).toMatch(/link has run out/);
+    expect(await old.page.locator('#view').isHidden()).toBe(true);
+    await old.page.context().close();
+    const stranger = await openLink('/app/view?v=today', await pass('4579999999'));
+    await expect.poll(() => stranger.page.locator('#status').innerText(), { timeout: 20_000 }).toMatch(/link has run out/);
+    await stranger.page.context().close();
+    const forged = await openLink('/app/view?v=today', `${(await pass()).split('.')[0]}.AAAA`);
+    await expect.poll(() => forged.page.locator('#status').innerText(), { timeout: 20_000 }).toMatch(/link has run out/);
+    await forged.page.context().close();
+  }, 60_000);
+
+  it('says to open it from the chat when there is no pass at all', async () => {
+    const { page } = await openLink('/app/view?v=today', null);
+    await expect.poll(() => page.locator('#status').innerText()).toMatch(/Open this from the link in your Fitwell chat/);
+    await page.context().close();
+  }, 60_000);
+});

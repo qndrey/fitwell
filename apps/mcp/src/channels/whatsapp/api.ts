@@ -79,6 +79,11 @@ export class WhatsAppApi {
     });
   }
 
+  /** A text with one button that opens an address (a "call to action" message): the text at most 1,024 characters, the button's words at most 20. */
+  sendLink(to: string, text: string, label: string, url: string) {
+    return this.message('sendLink', to, { type: 'interactive', interactive: { type: 'cta_url', body: { text }, action: { name: 'cta_url', parameters: { display_text: label, url } } } });
+  }
+
   /** Marks a message as read (the blue ticks) and, when asked, shows "typing…" until the next message or 25 seconds. Best effort: a failure is the caller's to ignore. */
   markRead(messageId: string, typing = false) {
     return this.request('markRead', `${BASE}/${this.version}/${this.phoneId}/messages`, {

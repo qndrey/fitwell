@@ -575,10 +575,10 @@ Before starting: Meta business verification and display-name approval can take d
 - **Handshake and signature:** `GET` answers `hub.challenge` when `hub.verify_token` matches; `POST` is checked with HMAC-SHA256 of the exact body text against `X-Hub-Signature-256`, only deliveries for `WHATSAPP_PHONE_ID` are taken, a repeated message id is handled once, statuses and other objects are ignored. Work after the 200 runs in the background (like Telegram) and a failed send is logged with Meta's own words.
 - **No slash menu in WhatsApp:** a message that is exactly a command word counts as that command (`today`, `week`, `streak`, `water 250`, `stop`, `resume`, `unlink`, `privacy`, `key`, `start`/`connect`, `cancel`); anything longer goes to the coach, or to the linking. The same plain commands, the same fixed "not connected" reply every time, the same pasted-key guard (it cannot delete the message, so it asks the person to), the same own-key rule (a person with a working key has the coach whatever `COACH_AI` says).
 - **Linking:** by phone number, with the emailed code, exactly as in Telegram (`channel_identities.external_id` is the number). The wa.me link from Claude (`connect_chat_app` with `channel: whatsapp`) is not built: it needs the number and changes the tool list.
-- **Views:** there is no Mini App. `dashboard`, `mealplan` and `workout` answer with where they open (Telegram, Claude, ChatGPT). Signed links (T7's plan for WhatsApp and iMessage) are not built.
+- **Views:** there is no Mini App, so each view is a button that opens the T7 page in the phone's browser (W2b below). Where links are not set up, `dashboard`, `mealplan` and `workout` answer with where they open (Telegram, Claude, ChatGPT).
 - **Sending:** text split under 4,096 characters, `*bold*` and `_italic_` (anything left of `<b>`, `<i>` or `**x**` is converted), a confirmation as the whole action in text and then Yes and No buttons (their text is fixed and short: a button message holds only 1,024 characters). "typing…" is set with the read receipt when a message arrives that a model will answer.
 - **The 24 hours:** every message from the person sets `last_inbound_at`; `canTextFirst` already lets reminders go only within 24 hours (after that they fall back to email until W3's templates), and a free-form send that Meta refuses with 131047 is dropped quietly.
-- **Not built:** templates (W3), the opt-in question for reminders, lists, `wa.me` linking, signed view links, WhatsApp Flows.
+- **Not built:** templates (W3), the opt-in question for reminders, lists, `wa.me` linking, WhatsApp Flows.
 
 **Live test with Meta's test number (no business verification needed, W1 only for production):**
 1. developers.facebook.com: a "Business" app with the WhatsApp product. API Setup shows the test number, its **Phone number ID** and a temporary token (24 hours). Add your own phone as a recipient (up to 5).
@@ -589,6 +589,17 @@ Before starting: Meta business verification and display-name approval can take d
 6. A temporary token stops after 24 hours: for more, make a system user token (Business settings) with `whatsapp_business_messaging` and `whatsapp_business_management`.
 7. **Before anyone else is invited:** the privacy notice has a WhatsApp paragraph (it appears once the four secrets are set): read it, it is legal text in your name.
 **Meta's policy:** the plain companion (no AI) is an ordinary business bot. The AI coach on WhatsApp must stay a fitness coaching service for its own customers (see W1); a person on their own key is still the same coach, but check Meta's current AI-provider terms before turning it on for people.
+
+### PR W2b. Views as links (19 Dec 2026)
+
+WhatsApp has no Mini App, so every view is one message with one button ("Open") that opens the same page the Telegram Mini App uses, in the phone's browser. Nothing in the views changed: the page plays the same host, the same tools, the same player.
+
+- **The pass:** `src/app/viewLink.ts`. A token `payload.signature` (HMAC-SHA256, key derived from `WHATSAPP_APP_SECRET` for this one use, so no new secret) holding the channel, the number and an expiry (3 hours: a workout can last two). It sits after the `#` of the address (`/app/view?v=...#link=<pass>`), so the browser never sends it to a server, it is in no log, and `Referrer-Policy: no-referrer` covers the rest. The page keeps it in `sessionStorage` for that tab (a reload works) and takes it off the address bar.
+- **Who it lets in:** `/app/mcp` accepts `Authorization: link <pass>` next to `tma <initData>`. A valid pass names a WhatsApp number; the number must still be a linked identity, so `unlink` ends every link at once. The same view-only tool list applies.
+- **The page without Telegram:** the page writes Telegram's script into itself only when the address has no `link=`, so a person from WhatsApp loads nothing third-party. Theme comes from the browser, links open with `window.open`, the player is full height as in Telegram.
+- **Where they come from:** the plain commands (`dashboard`, `mealplan`, `workout`, and the button under `week`) and the views the coach offers with `open_view` (`CAPABILITIES.whatsapp.views` is now `link`). One pass is signed for a whole reply.
+- **Known limits:** a link forwarded in the three hours works for whoever opens it (it is sent only into the person's own chat; single-use links would need a table and a migration); WhatsApp opens the browser outside the app, so there is no WhatsApp-side back button or theme. The privacy notice says all this in its WhatsApp paragraph.
+- **Tests:** `tests/miniapp.test.ts` (the pass, the route), `tests/whatsapp.test.ts` (the buttons), `tests/miniapp-browser.test.ts` (the page in Chromium with no Telegram).
 
 ### PR W3. The 24-hour window and templates
 

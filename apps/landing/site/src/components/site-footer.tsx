@@ -13,6 +13,7 @@ export function Footer({ demo = false }: { demo?: boolean }): ReactNode {
           <a href="/" className="underline underline-offset-4 hover:text-foreground">Home</a>
           <a href="/tools" className="underline underline-offset-4 hover:text-foreground">Tools</a>
           <a href="/blog" className="underline underline-offset-4 hover:text-foreground">Blog</a>
+          <a href="https://github.com/qndrey/fitwell" className="underline underline-offset-4 hover:text-foreground">Open source on GitHub</a>
           <a href="https://mcp.fitwell.fyi/privacy" className="underline underline-offset-4 hover:text-foreground">Privacy notice</a>
           <a href="mailto:hello@fitwell.fyi" className="underline underline-offset-4 hover:text-foreground">hello@fitwell.fyi</a>
         </p>

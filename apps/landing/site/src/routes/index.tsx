@@ -802,7 +802,7 @@ function Index() {
                 </a>
               </p>
               <ul className="mt-10 flex flex-wrap gap-2 text-sm">
-                {["Free during early access", "Your Fitwell records stored in the EU", "Works in Claude, ChatGPT and Cursor"].map((f) => (
+                {["Free during early access", "Your Fitwell records stored in the EU", "Open source (MIT)", "Works in Claude, ChatGPT and Cursor"].map((f) => (
                   <li key={f} className="flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-muted-foreground backdrop-blur">
                     <span className="size-1.5 rounded-full bg-amber" aria-hidden />
                     {f}
@@ -1069,6 +1069,9 @@ function Index() {
             </a>
             <a href="/blog" className="underline underline-offset-4 hover:text-foreground">
               Blog
+            </a>
+            <a href="https://github.com/qndrey/fitwell" className="underline underline-offset-4 hover:text-foreground">
+              Open source on GitHub
             </a>
             <a href="https://mcp.fitwell.fyi/privacy" className="underline underline-offset-4 hover:text-foreground">
               Privacy notice

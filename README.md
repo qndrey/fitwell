@@ -3,7 +3,7 @@
 # Fitwell for Claude
 
 Track food, training and weight by talking to Claude. A calm fitness and meal tracker that lives inside Claude, as a remote [MCP](https://modelcontextprotocol.io) server.<br>
-[fitwell.fyi](https://fitwell.fyi) · open sign-up · health data stored in the EU
+[fitwell.fyi](https://fitwell.fyi) · open sign-up · open source (MIT) · health data stored in the EU
 
 <br clear="left">
 
@@ -67,6 +67,10 @@ npm install
 | `npm run typecheck` · `lint` · `test` | One of those steps, in every workspace |
 
 Run any workspace script directly with `npm run <script> -w <workspace>`.
+
+## License
+
+Open source under the [MIT License](LICENSE): read it, fork it, run your own copy and change it. The food and exercise datasets keep their own licenses (see Credits).
 
 ## Credits
 

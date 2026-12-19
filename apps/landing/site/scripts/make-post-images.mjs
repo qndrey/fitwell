@@ -88,7 +88,7 @@ for (const p of POSTS) {
   const shots = SHOTS[p.slug];
   if (!shots) throw new Error(`no screenshots chosen for ${p.slug}: add it to SHOTS`);
   // The light card is also the sharing card (og:image); the page shows the dark one in the dark theme.
-  const args = { label: p.tag ?? "Guide", title: p.title, foot: "fitwell.fyi · free during early access", shots };
+  const args = { label: p.tag ?? "Guide", title: p.title, foot: "fitwell.fyi", shots };
   await render(card(args), here(`../public/blog/${p.slug}.jpg`), "jpeg");
   await render(card({ ...args, theme: "dark" }), here(`../public/blog/${p.slug}-dark.jpg`), "jpeg");
 }

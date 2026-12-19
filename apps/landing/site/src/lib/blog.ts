@@ -75,7 +75,6 @@ const ALL: Post[] = [
     ],
     faq: [
       { q: "Can ChatGPT or Claude track calories on their own?", a: "They can estimate calories in a single message, but they do not keep a reliable log across days and their numbers come from the model, not a food database. A connector such as Fitwell adds a real food database and saved records." },
-      { q: "Is Fitwell free?", a: "Yes, it is free during early access." },
       { q: "Where is my food data stored?", a: "In a database restricted to the EU. It is never sold or shared, and you can export or delete it by asking your assistant." },
     ],
   },
@@ -220,7 +219,7 @@ const ALL: Post[] = [
         "What the assistant company sees. What you type in the chat is handled by the assistant's provider under your account with them; the app stores its own records separately.",
       ] },
       { t: "h2", text: "Try one" },
-      { t: "p", text: "Fitwell is free during early access. Setup takes a few minutes: see the setup guide, then say hello." },
+      { t: "p", text: "Setup takes a few minutes: see the setup guide, then say hello." },
       { t: "say", text: "Set up my Fitwell profile" },
     ],
     faq: [
@@ -234,11 +233,11 @@ const ALL: Post[] = [
     tag: "News",
     title: "Fitwell is open to everyone: no invite, no waiting list",
     description:
-      "Anyone can now use Fitwell. Add the connector, sign in with an emailed code and start talking. Free during early access, with your records stored in the EU.",
+      "Anyone can now use Fitwell. Add the connector, sign in with an emailed code and start talking. Your records are stored in the EU.",
     date: "2026-12-19",
     minutes: 3,
     answer:
-      "Fitwell is open to everyone. There is no invitation and no waiting list: add the connector to Claude, ChatGPT or Cursor, sign in with the six-digit code emailed to you and your account is created. It is free during early access.",
+      "Fitwell is open to everyone. There is no invitation and no waiting list: add the connector to Claude, ChatGPT or Cursor, sign in with the six-digit code emailed to you and your account is created.",
     body: [
       { t: "p", text: "Until recently Fitwell was invite-only. Since 11 December 2026 it is not: anyone can sign up, with no invitation to ask for and no one to approve you." },
       { t: "h2", text: "How to join" },
@@ -262,15 +261,12 @@ const ALL: Post[] = [
         "Your records are stored in the EU, never sold or shared, and you can export or delete everything by asking your assistant. Read where your data is stored.",
         "The code is public and open source, so you can check all of this yourself.",
       ] },
-      { t: "h2", text: "Free during early access" },
-      { t: "p", text: "Fitwell is free while it is in early access. It is run by one person, so if it is useful and you want to help with hosting and email costs there are optional links on the home page. Nothing changes about what you can use either way." },
       { t: "h2", text: "Tell us what you think" },
       { t: "p", text: "Early access means rough edges. If something does not work or you want a feature, write to hello@fitwell.fyi. A real person reads it." },
     ],
     faq: [
       { q: "Do I need an invitation to use Fitwell?", a: "No. Sign-up has been open to everyone since 11 December 2026." },
       { q: "Is there a waiting list?", a: "No. Your account is created when you type the code emailed to you." },
-      { q: "Is Fitwell free?", a: "Yes, it is free during early access." },
     ],
   },
   {

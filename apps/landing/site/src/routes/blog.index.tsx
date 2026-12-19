@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { BackToTop, SiteHeader, useReveal } from "@/components/landing-extras";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Footer } from "@/components/site-footer";
-import { POSTS, SITE, fmtDate } from "@/lib/blog";
+import { POSTS, SITE, fmtDate, postImage } from "@/lib/blog";
 
 const TITLE = "Fitwell blog: tracking food, training and progress with your AI assistant";
 const DESC =
@@ -47,7 +47,11 @@ function BlogIndex() {
         <ul className="mt-12 space-y-5">
           {POSTS.map((p) => (
             <li key={p.slug}>
-              <article className="rounded-2xl border bg-card/60 p-6 transition-colors hover:bg-card">
+              <article className="grid gap-5 rounded-2xl border bg-card/60 p-5 transition-colors hover:bg-card sm:grid-cols-[240px_1fr] sm:p-6">
+                <a href={`/blog/${p.slug}`} tabIndex={-1} aria-hidden>
+                  <img src={postImage(p.slug)} alt="" width={1200} height={630} loading="lazy" decoding="async" className="h-auto w-full rounded-xl border" />
+                </a>
+                <div>
                 <p className="text-sm text-muted-foreground">
                   {p.tag ?? "Guide"} · <time dateTime={p.date}>{fmtDate(p.date)}</time> · {p.minutes} min read
                 </p>
@@ -57,6 +61,7 @@ function BlogIndex() {
                   </a>
                 </h2>
                 <p className="mt-3 leading-relaxed text-muted-foreground">{p.description}</p>
+                </div>
               </article>
             </li>
           ))}

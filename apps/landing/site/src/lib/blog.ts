@@ -36,6 +36,9 @@ export interface Post {
 
 export const SITE = "https://fitwell.fyi";
 
+/** The post's picture (1200x630, made by scripts/make-post-images.mjs from the real screenshots): sharing card and header image. */
+export const postImage = (slug: string) => `/blog/${slug}.jpg`;
+
 const ALL: Post[] = [
   {
     slug: "track-calories-with-claude-or-chatgpt",

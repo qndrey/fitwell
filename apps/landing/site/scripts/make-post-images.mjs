@@ -1,0 +1,87 @@
+// Makes the 1200x630 picture of every blog post (public/blog/<slug>.jpg) and of the home page (public/og.png) from the real screenshots in
+// src/assets, with the post's title: the same picture is the sharing card (og:image) and the header image of the post.
+// Run it when a post is added or a title changes:  node scripts/make-post-images.mjs   (needs Playwright's Chromium; the output is committed,
+// so the normal build does not need it). Screenshots show made-up demo data.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
+import { execSync } from "node:child_process";
+
+// Playwright is installed by apps/mcp (repository root `npm install`) or globally; this site has no dependency on it.
+let chromium;
+try {
+  ({ chromium } = await import("playwright"));
+} catch {
+  ({ chromium } = createRequire(`${execSync("npm root -g").toString().trim()}/`)("playwright"));
+}
+
+const { POSTS } = await import("../src/lib/blog.ts");
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const b64 = (f) => `data:image/png;base64,${readFileSync(f).toString("base64")}`;
+const shot = (n) => b64(here(`../src/assets/${n}-light.png`));
+const font = pathToFileURL(here("../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2")).href;
+const logo = b64(here("../public/icon-512.png"));
+
+// Which two screenshots show best what each post is about.
+const SHOTS = {
+  home: ["food", "today"],
+  "track-calories-with-claude-or-chatgpt": ["food", "today"],
+  "set-up-fitwell-in-claude-and-chatgpt": ["dashboard", "today"],
+  "calorie-goal-from-your-real-burn": ["energy", "dashboard"],
+  "progressive-overload-without-a-spreadsheet": ["warmup", "lift"],
+  "what-is-an-mcp-fitness-app": ["muscles", "guide-squat"],
+  "where-your-fitwell-data-is-stored": ["review", "dashboard"],
+  "fitwell-is-open-source": ["mealplan", "muscles"],
+  "fitwell-timeline-october-to-december-2026": ["crew", "milestone"],
+  "fitwell-in-chatgpt-the-review-step-by-step": ["swap", "food"],
+  "release-notes-3-november-2026": ["crew", "today"],
+  "release-notes-4-to-11-november-2026": ["household", "guide-squat"],
+  "release-notes-23-november-2026-coaching": ["coach", "today"],
+  "release-notes-11-december-2026-open-sign-up-and-chat-coach": ["milestone", "coach"],
+  "release-notes-18-december-2026": ["warmup", "review"],
+};
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const card = ({ label, title, foot, shots }) => {
+  const size = title.length > 80 ? 46 : title.length > 56 ? 52 : title.length > 36 ? 60 : 68;
+  return `<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:F;src:url(${font});font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;overflow:hidden;background:#faf8f5;font-family:F,system-ui,sans-serif;color:#1f1d1a;position:relative}
+.glow{position:absolute;right:-120px;top:-140px;width:760px;height:760px;border-radius:50%;background:radial-gradient(circle,#c2603f33,#c2603f00 68%)}
+.l{position:absolute;left:72px;top:60px;width:610px;height:510px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:16px;font-size:30px;font-weight:700}
+.brand img{width:52px;height:52px;border-radius:22%}
+.chip{align-self:flex-start;margin-top:44px;padding:7px 16px;border-radius:99px;border:1.5px solid #ddd6cc;background:#f1ede7;font-size:20px;font-weight:700;color:#c2603f}
+h1{margin-top:22px;font-size:${size}px;line-height:1.08;font-weight:800;letter-spacing:-.025em}
+.foot{margin-top:auto;font-size:24px;font-weight:600;color:#5a5650}
+.ph{position:absolute;width:300px;border-radius:30px;border:2px solid #ddd6cc;background:#f1ede7;padding:9px;box-shadow:0 30px 60px -20px #1f1d1a40}
+.ph img{display:block;width:100%;border-radius:22px}
+.a{left:740px;top:70px;height:640px;overflow:hidden;transform:rotate(3deg)}
+.b{left:915px;top:150px;height:640px;overflow:hidden;transform:rotate(3deg)}
+</style><div class=glow></div>
+<div class=l><div class=brand><img src="${logo}">Fitwell</div><div class=chip>${esc(label)}</div><h1>${esc(title)}</h1><div class=foot>${esc(foot)}</div></div>
+<div class="ph a"><img src="${shot(shots[0])}"></div><div class="ph b"><img src="${shot(shots[1])}"></div>`;
+};
+
+mkdirSync(here("../public/blog"), { recursive: true });
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+const render = async (html, file, type) => {
+  await page.setContent(html, { waitUntil: "load" });
+  await page.evaluate(() => document.fonts.ready);
+  writeFileSync(file, await page.screenshot(type === "jpeg" ? { type, quality: 88 } : { type }));
+};
+
+await render(
+  card({ label: "Fitness and nutrition coach", title: "Track food, training and weight by talking to your assistant", foot: "Open sign-up · fitwell.fyi", shots: SHOTS.home }),
+  here("../public/og.png"),
+  "png",
+);
+for (const p of POSTS) {
+  const shots = SHOTS[p.slug];
+  if (!shots) throw new Error(`no screenshots chosen for ${p.slug}: add it to SHOTS`);
+  await render(card({ label: p.tag ?? "Guide", title: p.title, foot: "fitwell.fyi · free during early access", shots }), here(`../public/blog/${p.slug}.jpg`), "jpeg");
+}
+await browser.close();
+console.log(`${POSTS.length} post images and og.png written`);

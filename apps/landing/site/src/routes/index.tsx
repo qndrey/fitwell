@@ -58,7 +58,7 @@ const TITLE = "Fitwell";
 const DESC =
   "A fitness and nutrition coach inside your AI assistant. Log food, plan meals, run workouts and see your progress by talking to your assistant. Data stored in the EU.";
 const OG_IMAGE = "https://fitwell.fyi/og.png";
-const OG_ALT = "Fitwell: train smarter and get stronger by talking to your assistant";
+const OG_ALT = "Fitwell: track food, training and weight by talking to your assistant";
 const PRIVACY_URL = "https://mcp.fitwell.fyi/privacy";
 
 /**

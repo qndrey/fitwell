@@ -3,7 +3,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { BackToTop, SiteHeader, useReveal } from "@/components/landing-extras";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Footer } from "@/components/site-footer";
-import { POSTS, SITE, fmtDate, postBySlug, type Block, type Post } from "@/lib/blog";
+import { POSTS, SITE, fmtDate, postBySlug, postImage, type Block, type Post } from "@/lib/blog";
 
 /** Structured data: what search engines and AI crawlers read to know this is an article, who wrote it and when. */
 function jsonLd(p: Post) {
@@ -16,7 +16,7 @@ function jsonLd(p: Post) {
       datePublished: p.date,
       dateModified: p.updated ?? p.date,
       mainEntityOfPage: url,
-      image: `${SITE}/og.png`,
+      image: `${SITE}${postImage(p.slug)}`,
       author: { "@type": "Person", name: "Andrii Balokha" },
       publisher: { "@type": "Organization", name: "Fitwell", url: SITE, logo: { "@type": "ImageObject", url: `${SITE}/icon-512.png` } },
     },
@@ -56,12 +56,15 @@ export const Route = createFileRoute("/blog/$slug")({
         { property: "og:description", content: p.description },
         { property: "og:type", content: "article" },
         { property: "og:url", content: url },
-        { property: "og:image", content: `${SITE}/og.png` },
+        { property: "og:image", content: `${SITE}${postImage(p.slug)}` },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: `${p.title}: Fitwell` },
         { property: "article:published_time", content: p.date },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: p.title },
         { name: "twitter:description", content: p.description },
-        { name: "twitter:image", content: `${SITE}/og.png` },
+        { name: "twitter:image", content: `${SITE}${postImage(p.slug)}` },
       ],
       links: [{ rel: "canonical", href: url }],
       scripts: [{ type: "application/ld+json", children: jsonLd(p) }],
@@ -125,6 +128,14 @@ function PostPage() {
             By Andrii Balokha · <time dateTime={p.date}>{fmtDate(p.date)}</time>
             {p.updated && <> · updated <time dateTime={p.updated}>{fmtDate(p.updated)}</time></>} · {p.minutes} min read
           </p>
+          <img
+            src={postImage(p.slug)}
+            alt={`${p.title}: screens from Fitwell with made-up demo data`}
+            width={1200}
+            height={630}
+            decoding="async"
+            className="mt-8 h-auto w-full rounded-2xl border"
+          />
           <div className="mt-8 rounded-2xl border bg-card/60 p-5">
             <p className="text-sm font-semibold uppercase tracking-wide text-amber">The short answer</p>
             <p className="mt-2 text-lg leading-relaxed">{p.answer}</p>

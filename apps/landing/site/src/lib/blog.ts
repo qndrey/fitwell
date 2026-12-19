@@ -18,6 +18,8 @@ export type Block =
 
 export interface Post {
   slug: string;
+  /** "Guide" (default) or "Release notes": shown as a label on the blog index. */
+  tag?: "Guide" | "Release notes";
   title: string;
   /** The <meta description> and the card text: one or two plain sentences. */
   description: string;
@@ -34,7 +36,7 @@ export interface Post {
 
 export const SITE = "https://fitwell.fyi";
 
-export const POSTS: Post[] = [
+const ALL: Post[] = [
   {
     slug: "track-calories-with-claude-or-chatgpt",
     title: "How to track calories with Claude or ChatGPT",
@@ -223,7 +225,215 @@ export const POSTS: Post[] = [
       { q: "Which assistants support MCP connectors?", a: "Claude, ChatGPT and Cursor can all use remote MCP servers; Fitwell works in all three." },
     ],
   },
+  // ---- Release notes and history, dated by the day each change reached the main branch (see git history). ----
+  {
+    slug: "fitwell-timeline-october-to-december-2026",
+    tag: "Release notes",
+    title: "Fitwell timeline: what we shipped from October to December 2026",
+    description:
+      "A dated timeline of Fitwell's releases: the ChatGPT submission, friends and the Today view, coaching, open sign-up and the chat coach.",
+    date: "2026-12-18",
+    minutes: 5,
+    answer:
+      "Between 27 October and 18 December 2026 Fitwell went from a first submission to ChatGPT to open sign-up for everyone, adding friends, a Today view, household meal plans, restaurant estimates, injury-aware workouts, coaching and a Telegram chat coach along the way.",
+    body: [
+      { t: "p", text: "Fitwell is a fitness and nutrition coach that lives inside your AI assistant. This is the order things reached production, taken from the project's change history. Each entry links to a longer note where there is one." },
+      { t: "h2", text: "October 2026" },
+      { t: "ul", items: [
+        "16 October: the earlier local-only web app was retired. Fitwell became a connector for Claude and ChatGPT; old backups can still be imported.",
+        "27 October: the first submission package for ChatGPT's plugin directory (terms, support page, manifest, test cases and a walkthrough video). Every tool also got explicit read-only, destructive and open-world hints, and invitation tools became one tool per action.",
+      ] },
+      { t: "h2", text: "November 2026" },
+      { t: "ul", items: [
+        "3 November: the biggest day. Friends with per-kind consent, nicknames, sending a workout or recipe to a friend, the crew feed with kudos, opt-in email digests, the Today view, restaurant meals logged as calorie ranges, injuries remembered, household meal plans, a saved water goal, and the Tools page on this site.",
+        "4 November: household members see each other's portions side by side, and the Today view's workout button names the exact template.",
+        "10 and 11 November: tool hints corrected after ChatGPT review feedback, and the 3D exercise figure rebuilt with 29 muscle parts, hands that grip handles and hinged joints.",
+        "23 November: coach and trainee. A friend can coach a friend with assigned workouts, programs and food targets. The ChatGPT package was also resubmitted under the verified developer name.",
+      ] },
+      { t: "h2", text: "December 2026" },
+      { t: "ul", items: [
+        "11 December: sign-up opened to everyone (no waiting list), with a robot check on the email step. The website linked to the ChatGPT listing. The first version of the chat coach arrived, starting with Telegram.",
+        "18 December: Telegram follow-ups (/workout and /week), your own API key for the chat coach, a fix for allergy matching of plural names, and faster automated tests.",
+      ] },
+      { t: "h2", text: "How releases happen" },
+      { t: "p", text: "Every change is a pull request that has to pass automated checks, and merged changes are deployed to production by the pipeline. The process is described in how Fitwell is released." },
+    ],
+  },
+  {
+    slug: "how-fitwell-is-released",
+    tag: "Release notes",
+    title: "How Fitwell is released: from pull request to production",
+    description:
+      "Every Fitwell change goes through a pull request, automated type checks, lint and tests (including real browser tests), and is deployed by the pipeline. Here is the process.",
+    date: "2026-12-18",
+    minutes: 4,
+    answer:
+      "Each change is a pull request. Typecheck, lint and the unit tests run, then the server tests run on four parallel runners, including headless-browser tests of the interactive pages. When a change is merged to main and the checks pass, the pipeline deploys the Fitwell server and this website to Cloudflare.",
+    body: [
+      { t: "p", text: "Fitwell handles health data, so the release process is deliberately boring: small changes, automated checks, and one path to production." },
+      { t: "h2", text: "1. A small pull request" },
+      { t: "p", text: "Changes are shipped one at a time, each with a plain description of what changed and why. A new feature that touches data gets a database migration, and the export and account-deletion tools are updated to cover it." },
+      { t: "h2", text: "2. Automated checks" },
+      { t: "ul", items: [
+        "Typecheck and lint across every part of the repository.",
+        "Unit tests for the shared logic: calorie maths, progression, streaks, food search.",
+        "The server tests, split across four runners that run side by side. They include tests that open the real workout player and dashboards in a headless Chromium browser. On 18 December the split was rebalanced by measured test duration to make them faster.",
+        "Tests that check the public tool list: this website's Tools page fails the build if a tool is added, renamed or removed without the page being updated.",
+      ] },
+      { t: "p", text: "Third-party actions in the pipeline are pinned to exact commits, and dependency updates arrive as their own pull requests." },
+      { t: "h2", text: "3. Deploy" },
+      { t: "p", text: "When a change is merged to the main branch and the checks pass, the deploy step publishes the Fitwell server and then this website, one deploy at a time so two releases never overlap. Both run on Cloudflare, with the database restricted to the EU. The site is built as plain prerendered files with a strict content security policy." },
+      { t: "h2", text: "4. Directory reviews" },
+      { t: "p", text: "Listing in ChatGPT involved an external review of its own. Reviewers sign in to a demo account with sample data, and their feedback (for example about how each tool is labelled read-only or destructive) became regular changes through the same process. See the full story in the ChatGPT review post." },
+      { t: "h2", text: "Rolling out new features" },
+      { t: "p", text: "Some features are switched on only when their configuration is present. For example, the chat coach's tools are registered only where a chat app is set up, so existing listings keep the tools they were approved with until the feature is turned on." },
+    ],
+  },
+  {
+    slug: "fitwell-in-chatgpt-the-review-step-by-step",
+    tag: "Release notes",
+    title: "Fitwell in ChatGPT: what the review asked for, step by step",
+    description:
+      "From the first submission on 27 October to the public ChatGPT listing: the category, tool hints, screenshots and developer name that reviewers asked us to change.",
+    date: "2026-12-11",
+    minutes: 4,
+    answer:
+      "Fitwell was first submitted to ChatGPT's plugin directory on 27 October 2026 and went through several review rounds: tool hints had to match behaviour, the category had to be Productivity, screenshots had to be removed from the manifest and the developer name had to match a verified individual. By 11 December the website linked to the ChatGPT listing.",
+    body: [
+      { t: "p", text: "Getting into a directory is a release in its own right. This is what happened, in order, and what changed in Fitwell as a result." },
+      { t: "h2", text: "27 October: the first package" },
+      { t: "p", text: "A submission package with terms, a support page, a domain challenge, a manifest, test cases and a walkthrough video. The portal refused the Health & Fitness category, so Fitwell was listed under Productivity. The scan wanted every tool to say whether it only reads, whether it can be destructive and whether it reaches outside Fitwell, so those hints were added to every tool in one place. Invitation tools became one tool per operation, and tools that send emails were marked destructive, because an email cannot be unsent." },
+      { t: "h2", text: "10 November: hints must match behaviour" },
+      { t: "p", text: "The first submission was rejected because some hints did not match what the tools do. Six more tools that overwrite or expose saved data were marked destructive, the profile tool stopped claiming to be read-only (it records a setup flag on a new account's first call), and a new test calls every read-only tool against a fresh database and fails if any row changes. Every hint is now explained in a document kept with the package." },
+      { t: "h2", text: "23 November: a name reviewers could verify" },
+      { t: "p", text: "Version 0.1.1 was rejected because the developer name \"Fitwell\" could not be linked to the verified individual on the account. Version 0.1.2 names Andrii Balokha as developer and author, and the terms, privacy notice, support page and website footers say who operates Fitwell. The portal also refused a screenshots field in the manifest, so it was removed and the package check now fails if it returns. Three coaching tools were marked destructive." },
+      { t: "h2", text: "11 December: listed" },
+      { t: "p", text: "The website now links to the ChatGPT listing, and ChatGPT is marked as shipped on the roadmap. You can add Fitwell from ChatGPT without pasting a connector address." },
+      { t: "h2", text: "What stayed the same" },
+      { t: "p", text: "Sign-in is by emailed code, health data is stored in the EU, and you can export or delete everything by asking your assistant." },
+    ],
+  },
+  {
+    slug: "release-notes-3-november-2026",
+    tag: "Release notes",
+    title: "Release notes, 3 November 2026: friends, Today view, households, restaurant estimates and injuries",
+    description:
+      "Friends with per-kind consent, nicknames, a crew feed with kudos, email digests, a Today view, household meal plans, restaurant calorie ranges and injury-aware workouts.",
+    date: "2026-11-03",
+    minutes: 5,
+    answer:
+      "On 3 November 2026 Fitwell added friends (nothing is shared until you say yes, per kind of data), sending templates and recipes, a crew feed with kudos, opt-in email digests, a Today view, household meal plans, restaurant meals logged as calorie ranges and injuries that steer workouts.",
+    body: [
+      { t: "h2", text: "Friends, with consent per kind of data" },
+      { t: "p", text: "Connecting with a friend shares nothing. Each kind of data (workouts, consistency, templates, body) is a separate yes per friend and one way, and every grant and withdrawal is recorded. Nicknames are unique across Fitwell, so you can find a friend by nickname instead of sharing an email address. Removing a friend stops all sharing between you." },
+      { t: "ul", items: [
+        "Send a saved workout template or a recipe to a friend. They get a copy when they accept it; it never replaces something of theirs.",
+        "The crew feed shows friends' recent finished workouts and streaks, only for the kinds they share, with a kudos button. It never shows weights, reps, calories or body data.",
+        "Share cards: make a card from a milestone to post elsewhere.",
+      ] },
+      { t: "h2", text: "A Today view" },
+      { t: "p", text: "One screen for what is left: calories and protein against your goals, planned meals with a one-tap \"eaten\", foods you eat often to log again, water and steps, and the training you have done with a suggested workout. A water goal can be saved and shows as a bar." },
+      { t: "h2", text: "Meals out as ranges" },
+      { t: "p", text: "A restaurant meal is logged as a range (say 600 to 900 calories) with best guesses for the macros. The middle is stored and marked as an estimate, and the weekly review says what share of your calories were estimated." },
+      { t: "h2", text: "Households" },
+      { t: "p", text: "Friends who cook together can share one meal plan and one grocery list, each with their own portion. Goals, allergies and the food log are never shared, and each person's own week is checked against their own allergies." },
+      { t: "h2", text: "Injuries" },
+      { t: "p", text: "Tell your assistant about an injury and exercises that load that area are flagged with the reason, and swaps rank the unflagged ones first. A flag never says an exercise is safe or unsafe." },
+      { t: "h2", text: "Email digests, opt-in" },
+      { t: "p", text: "A Sunday summary of your week and one reminder after three quiet days, both off until you turn them on, sent in your own evening, each with an unsubscribe link." },
+      { t: "p", text: "This website also got its Tools page the same day, explaining every tool." },
+    ],
+  },
+  {
+    slug: "release-notes-4-to-11-november-2026",
+    tag: "Release notes",
+    title: "Release notes, 4 to 11 November 2026: household portions and a rebuilt 3D figure",
+    description:
+      "Household members see each other's portions, the Today workout button names the template, tool hints are corrected, and the 3D exercise figure is rebuilt with 29 muscle parts.",
+    date: "2026-11-11",
+    minutes: 3,
+    answer:
+      "Between 4 and 11 November 2026 Fitwell showed household members' portions side by side, made the Today workout button start exactly the suggested template, corrected tool hints after review feedback and rebuilt the 3D exercise figure with 29 muscle parts.",
+    body: [
+      { t: "ul", items: [
+        "4 November: a household's week shows each member's name and portion with each meal's calories at that portion, and nothing else about them.",
+        "4 November: the Today view's suggested-workout button names the template, so the assistant starts exactly that one.",
+        "4 November: the public roadmap gained its next phase: programs, challenges, strength mode and muscle verdicts.",
+        "10 November: tool hints corrected to match behaviour after ChatGPT review feedback (see the ChatGPT review post).",
+        "11 November: the 3D figure in exercise guides was rebuilt. Hands now grip handles and lie flat in a push-up, main and helping muscles are clearly different with crisp outlines, elbows and knees bend about their own hinge, and the body has 29 muscle parts.",
+      ] },
+    ],
+  },
+  {
+    slug: "release-notes-23-november-2026-coaching",
+    tag: "Release notes",
+    title: "Release notes, 23 November 2026: a friend can coach a friend",
+    description:
+      "Coach and trainee: assign workouts and programs, send food targets and meal plans, and see what was done, with the trainee in control of what is shared.",
+    date: "2026-11-23",
+    minutes: 3,
+    answer:
+      "On 23 November 2026 Fitwell added coaching between friends: a coach can assign workouts, programs, calorie and macro targets and meal plans, and the trainee decides what the coach sees.",
+    body: [
+      { t: "ul", items: [
+        "A friend offers to coach a friend; the trainee accepts once and chooses whether the coach also sees sets, effort and notes of assigned workouts.",
+        "An assigned workout waits on the trainee's Today view and opens in their own player with weights from their own history.",
+        "Food is a separate yes. With it, a coach sees daily calorie and macro totals for up to 14 days, never food names, amounts or meals.",
+        "Target proposals change nothing until the trainee takes them.",
+        "Programs can be assigned as a whole and accepted as the trainee's own.",
+        "A coach roster shows each trainee's assigned-versus-done share and what is overdue, and an optional Monday email summarises trainees.",
+      ] },
+      { t: "p", text: "Either side can end coaching at any time, and ending the friendship ends it too. Everything is covered by export and account deletion." },
+    ],
+  },
+  {
+    slug: "release-notes-11-december-2026-open-sign-up-and-chat-coach",
+    tag: "Release notes",
+    title: "Release notes, 11 December 2026: open sign-up and the first chat coach",
+    description:
+      "The waiting list is gone: anyone can sign up with an emailed code. Also new: a first version of a chat coach that starts with Telegram.",
+    date: "2026-12-11",
+    minutes: 3,
+    answer:
+      "On 11 December 2026 Fitwell opened sign-up to everyone and removed the waiting list. An account is created only once the emailed code is proven, with a robot check and rate limits. The first version of a chat coach, starting with Telegram, also landed.",
+    body: [
+      { t: "h2", text: "Open sign-up" },
+      { t: "ul", items: [
+        "Anyone can start a sign-in. An address with no account gets the same page and email as one that has, so nobody can use the form to find out who has an account.",
+        "No account exists until the code is proven.",
+        "A robot check protects the email step, and there are limits per address, per network and per day.",
+        "The invitation tools and request-access page were removed.",
+      ] },
+      { t: "h2", text: "The chat coach, first version" },
+      { t: "p", text: "A coach you can talk to in a chat app, starting with Telegram, that uses the same tools as the connector, shows the interactive pages in a Mini App and asks before anything that could overwrite or remove data. It is offered only where a chat app is set up, so existing listings are unchanged." },
+      { t: "p", text: "The website also linked to the ChatGPT listing the same day." },
+    ],
+  },
+  {
+    slug: "release-notes-18-december-2026",
+    tag: "Release notes",
+    title: "Release notes, 18 December 2026: Telegram commands, your own API key and allergy fixes",
+    description:
+      "Start a workout with /workout, see your week with /week, bring your own API key for the chat coach, and a fix for matching plural allergies.",
+    date: "2026-12-18",
+    minutes: 3,
+    answer:
+      "On 18 December 2026 Fitwell added /workout and /week to the Telegram coach, let people add their own Anthropic API key for the chat coach with /key (stored encrypted), fixed allergy matching so a plural allergy such as \"peanuts\" matches a singular food name, and sped up automated tests.",
+    body: [
+      { t: "ul", items: [
+        "/workout opens the workout player in the Mini App; /week shows the weekly review.",
+        "/key opens a one-time page that checks your own Anthropic key with one call and stores it encrypted, showing only the last four characters. A key pasted into the chat is deleted.",
+        "Allergies: a plural allergy now matches a singular food name.",
+        "People who are not connected to the bot are told so every time, and failed sends are logged.",
+        "The coach now always includes your allergies and dislikes with each turn and always answers in words after running a tool, following the first automated evaluations on a smaller model.",
+        "Tests: the server test suite runs its shards side by side and retries a timing flake once.",
+      ] },
+    ],
+  },
 ];
+
+/** Newest first. */
+export const POSTS: Post[] = [...ALL].sort((a, b) => b.date.localeCompare(a.date));
 
 export const postBySlug = (slug: string) => POSTS.find((p) => p.slug === slug);
 

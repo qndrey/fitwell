@@ -42,14 +42,14 @@ function BlogIndex() {
       <main id="main" className="mx-auto max-w-4xl px-5 pb-20 pt-12 sm:px-8 md:pt-20">
         <h1 className="text-4xl sm:text-6xl">The Fitwell blog</h1>
         <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-          Plain guides on tracking food, training and progress by talking to your AI assistant.
+          Plain guides on tracking food, training and progress by talking to your AI assistant, and release notes with a dated history of what Fitwell shipped.
         </p>
         <ul className="mt-12 space-y-5">
           {POSTS.map((p) => (
             <li key={p.slug}>
               <article className="rounded-2xl border bg-card/60 p-6 transition-colors hover:bg-card">
                 <p className="text-sm text-muted-foreground">
-                  <time dateTime={p.date}>{fmtDate(p.date)}</time> · {p.minutes} min read
+                  {p.tag ?? "Guide"} · <time dateTime={p.date}>{fmtDate(p.date)}</time> · {p.minutes} min read
                 </p>
                 <h2 className="mt-2 text-2xl">
                   <a href={`/blog/${p.slug}`} className="hover:underline underline-offset-4">

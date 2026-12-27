@@ -31,7 +31,7 @@ export async function closeAll() {
   browser = null;
 }
 
-export async function openView(html: string, result: unknown, o: { theme?: 'light' | 'dark'; width?: number; tools?: (name: string, args: Record<string, unknown>) => unknown; hostCapabilities?: Record<string, unknown>; /** More for the host context, e.g. availableDisplayModes. */ hostContext?: Record<string, unknown>; /** The mode the host sets when asked (default: the one asked for). */ displayModeAnswer?: (asked: string) => string; scale?: number } = {}): Promise<OpenedView> {
+export async function openView(html: string, result: unknown, o: { theme?: 'light' | 'dark'; width?: number; tools?: (name: string, args: Record<string, unknown>) => unknown; hostCapabilities?: Record<string, unknown>; /** More for the host context, e.g. availableDisplayModes. */ hostContext?: Record<string, unknown>; /** The mode the host sets when asked (default: the one asked for). */ displayModeAnswer?: (asked: string) => string; /** Who the host says it is. */ hostName?: string; scale?: number } = {}): Promise<OpenedView> {
   const context = await browser!.newContext({ viewport: { width: o.width ?? 398, height: 1000 }, deviceScaleFactor: o.scale ?? 1 });
   contexts.push(context);
   const page = await context.newPage();
@@ -41,7 +41,7 @@ export async function openView(html: string, result: unknown, o: { theme?: 'ligh
   await page.exposeFunction('__toHost', async (msg: { id?: number; method: string; params?: Record<string, unknown> }) => {
     if (msg.method === 'ui/initialize') {
       appCapabilities = (msg.params?.appCapabilities ?? undefined) as Record<string, unknown> | undefined;
-      return { jsonrpc: '2.0', id: msg.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: o.hostCapabilities ?? {}, hostContext: { theme: o.theme ?? 'light', displayMode: 'inline', platform: 'web', ...o.hostContext } } };
+      return { jsonrpc: '2.0', id: msg.id, result: { protocolVersion: '2026-01-26', hostInfo: { name: o.hostName ?? 'test-host', version: '1' }, hostCapabilities: o.hostCapabilities ?? {}, hostContext: { theme: o.theme ?? 'light', displayMode: 'inline', platform: 'web', ...o.hostContext } } };
     }
     if (msg.method === 'ui/request-display-mode') {
       const asked = String(msg.params?.mode);

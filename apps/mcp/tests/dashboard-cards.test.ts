@@ -67,7 +67,7 @@ describe('dashboard cards: height (AC1, AC2)', () => {
       const v = await open(p90, { width, tools: (name, args) => (name === 'get_dashboard_data' ? { content: [{ type: 'text', text: 'ok' }], structuredContent: { progress: bySize.get(args.days as number) } } : undefined) });
       await v.frame.locator('section.pcard').first().waitFor();
       const first = await sizes(v);
-      expect(first.cards).toHaveLength(8);
+      expect(first.cards).toHaveLength(6);
       expect(Math.min(...first.cards)).toBe(440); // --track-h: short cards share it, so swiping between them does not change the height
       expect(first.inner).toBe(0);
       expect(first.track).toBe(first.current);
@@ -85,10 +85,10 @@ describe('dashboard cards: height (AC1, AC2)', () => {
     }, 120_000);
   }
 
-  it('Strength and Volume grow past the minimum instead of scrolling inside, and the track follows', async () => {
+  it('Strength and Training grow past the minimum instead of scrolling inside, and the track follows', async () => {
     await seedRich();
     const v = await open(await progress(90));
-    for (const [key, name] of [['strength', 'Strength'], ['volume', 'Volume']] as const) {
+    for (const [key, name] of [['strength', 'Strength'], ['training', 'Training']] as const) {
       const card = await showCard(v, key, name);
       const [client, scroll] = await card.evaluate((el) => [el.clientHeight, el.scrollHeight]);
       expect(scroll).toBe(client);
@@ -104,22 +104,22 @@ describe('dashboard cards: structure (AC3, AC5)', () => {
     const v = await open(await progress(90));
     await v.frame.locator('section.pcard').first().waitFor();
     for (const sel of ['.tabs', 'section.card', 'footer', '.seg']) await pwExpect(v.frame.locator(sel)).toHaveCount(0);
-    // The strip is eight icon tabs that share the width without scrolling; each is named like its card and is at least 44 px high.
+    // The strip is six icon tabs that share the width without scrolling; each is named like its card and is at least 44 px high.
     const tabs = v.frame.locator('.strip.icons > .tab');
-    await pwExpect(tabs).toHaveCount(8);
+    await pwExpect(tabs).toHaveCount(6);
     for (const b of await tabs.all()) {
       const box = (await b.boundingBox())!;
-      expect(box.width).toBeGreaterThanOrEqual(40);
+      expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
       await pwExpect(b.locator('svg.icon')).toHaveAttribute('aria-hidden', 'true');
     }
-    await pwExpect(tabs.first()).toHaveAttribute('aria-label', 'Weight, 1 of 8');
+    await pwExpect(tabs.first()).toHaveAttribute('aria-label', 'Weight, 1 of 6');
     expect(await v.frame.locator('.strip').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     await pwExpect(v.frame.locator('.labelrow strong')).toHaveText('Weight');
-    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 8');
+    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 6');
     await showCard(v, 'nutrition', 'Nutrition');
     await pwExpect(v.frame.locator('.labelrow strong')).toHaveText('Nutrition');
-    await pwExpect(v.frame.locator('.counter')).toHaveText('2 of 8');
+    await pwExpect(v.frame.locator('.counter')).toHaveText('2 of 6');
     await pwExpect(v.frame.locator('.titlebar strong')).toHaveText('Progress');
     // the period control is text: 44 px, one pressed
     const periods = v.frame.getByRole('group', { name: 'Period' });
@@ -160,10 +160,10 @@ describe('dashboard cards: structure (AC3, AC5)', () => {
     await pwExpect(s.getByText(/goal 8 h/).first()).toBeVisible();
   }, 60_000);
 
-  it('a person with no data sees one sentence per core card, no chart, and only six cards', async () => {
+  it('a person with no data sees one sentence per core card, no chart, and only four cards', async () => {
     const v = await open(await progress(90));
     await v.frame.locator('section.pcard').first().waitFor();
-    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 6');
+    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 4');
     await pwExpect(v.frame.locator('section.pcard[data-key="weight"]')).toContainText('No weigh-ins in this period. Tell Claude your weight to start the chart.');
     await pwExpect(v.frame.locator('section.pcard svg.chart')).toHaveCount(0);
     expect(new Set((await sizes(v)).cards).size).toBe(1);
@@ -175,7 +175,7 @@ describe('dashboard cards: structure (AC3, AC5)', () => {
     await v.frame.locator('section.pcard').first().waitFor();
     await v.frame.getByRole('button', { name: '30 days', exact: true }).click();
     await pwExpect(v.frame.getByText('Could not load that period. Try again.')).toBeVisible();
-    await pwExpect(v.frame.locator('section.pcard')).toHaveCount(8);
+    await pwExpect(v.frame.locator('section.pcard')).toHaveCount(6);
   }, 60_000);
 });
 
@@ -186,7 +186,7 @@ describe('dashboard cards: light and dark, no sideways scroll (AC4)', () => {
       for (const days of [30, 90, 365]) {
         const v = await open(await progress(days), { theme, width: 375 });
         await v.frame.locator('section.pcard').first().waitFor();
-        for (const [key, name] of [['weight', 'Weight'], ['nutrition', 'Nutrition'], ['energy', 'Energy'], ['training', 'Training'], ['volume', 'Volume'], ['strength', 'Strength'], ['habits', 'Sleep, steps, water'], ['measures', 'Measures']] as const) {
+        for (const [key, name] of [['weight', 'Weight'], ['nutrition', 'Nutrition'], ['training', 'Training'], ['strength', 'Strength'], ['habits', 'Sleep, steps, water'], ['measures', 'Measures']] as const) {
           await showCard(v, key, name);
           const s = await sizes(v);
           expect(s.scrollW).toBeLessThanOrEqual(s.width);

@@ -24,16 +24,21 @@ The base is calm and legible and dark mode is mostly sound, but the views did no
 | Food, shopping | Long food names cut off with the grams; long meal strings truncated. | Names wrap; "For 7 meals". |
 | Muscle map | Rows had no sign they open, 40 px high. | Chevron, 44 px. |
 
-## Open
+## Second pass: the open items, and one look across the views
 
-| Priority | Problem |
+| Area | Change |
 |---|---|
-| P1 | Dashboard (8) and weekly review (9) icon tabs are under 44 px wide and unlabeled; the review has two identical dumbbells. Needs a decision on which cards to merge. |
-| P1 | The week and shopping views are not reachable from the Telegram Mini App. |
-| P1 | A logged meal cannot be undone from the food view. |
-| P1 | The exercise guide is a long wall of library text, with the demo video link last. |
-| P1 | The meal plan "Change" panel can list dozens of recipes as wrapped buttons. |
-| P1 | Only the next program session can be started from the week view. |
-| P2 | "beat last: +2.5 kg" in the player overview reads as pressure (specified behaviour, so left as is). |
-| P2 | Section and period controls differ between views; "Not trained" and "Under 10" are near-identical greys. |
-| P2 | The meal plan "Notes" card repeats the same two lines for every day. |
+| All views | One page frame: the same title size, header, cards and action buttons (`ui/shared/panel.css`). Week, shopping and food moved onto it. "Fiber" spelled one way. |
+| Weekly review | 9 tabs to 6: the written notes sit under Food and Training, Energy under Body. |
+| Dashboard | 8 tabs to 6: Energy under Weight, Volume under Training. |
+| Telegram | Week plan and shopping list open with `/plan` and `/shopping`. |
+| Food | Undo on "Meal logged" (`remove_logged_food`). |
+| Exercise guide | Demo video first, then two steps and "All n steps". |
+| Meal plan | Six swap choices at a time, one per row; notes that repeat are one line with the days. |
+| Week | Each saved workout has its own Start. |
+| Player | "beat last: +2.5 kg" is now "+2.5 kg on last time". |
+| Muscle map | "Not trained" is a hollow swatch. |
+
+## Left as it is
+
+A program's sessions can only be started in order: progress is counted as sessions done, so starting a later one would repeat it next time.

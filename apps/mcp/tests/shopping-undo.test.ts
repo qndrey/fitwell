@@ -75,7 +75,7 @@ describe('undo after Clear ticks', () => {
 });
 
 describe('the list on the shared base', () => {
-  it('has a count row with a quiet hide toggle, 44 px rows with an SVG tick, and no cards', async () => {
+  it('has a count row with a quiet hide toggle, 44 px rows with an SVG tick, each aisle a card', async () => {
     const v = await open();
     const f = v.frame;
     await pwExpect(f.getByText('1 left')).toBeVisible();
@@ -89,7 +89,7 @@ describe('the list on the shared base', () => {
     for (const c of await f.getByRole('checkbox').all()) expect((await c.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await pwExpect(f.getByRole('checkbox', { checked: true }).first().locator('svg.icon')).toHaveCount(1);
     await pwExpect(f.getByRole('checkbox', { checked: false }).first().locator('svg')).toHaveCount(0);
-    await pwExpect(f.locator('.card')).toHaveCount(0); // sections are a label over hairline rows
+    await pwExpect(f.locator('section.card').first()).toBeVisible(); // the same card as every other view
     await pwExpect(f.getByRole('button', { name: 'Clear ticks' }).locator('svg.icon')).toHaveCount(1);
   }, 60_000);
 });

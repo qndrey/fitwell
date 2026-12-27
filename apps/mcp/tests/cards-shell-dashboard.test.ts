@@ -33,12 +33,12 @@ async function open() {
 describe('cards shell, through the dashboard', () => {
   it('shows "k of n", one icon tab per card, and only the current card is not inert', async () => {
     const v = await open();
-    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 8');
-    await pwExpect(v.frame.locator('.strip.icons > .tab')).toHaveCount(8);
+    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 6');
+    await pwExpect(v.frame.locator('.strip.icons > .tab')).toHaveCount(6);
     await pwExpect(v.frame.locator('.tab[aria-current="true"]')).toHaveCount(1);
     await pwExpect(v.frame.locator('.sg')).toHaveCount(0); // icon tabs in place of the thin segments
     const inert = await v.frame.locator('section.pcard').evaluateAll((els) => els.map((e) => (e as unknown as { inert: boolean }).inert));
-    expect(inert).toEqual([false, true, true, true, true, true, true, true]);
+    expect(inert).toEqual([false, true, true, true, true, true]);
     expect(await v.frame.locator('.track').getAttribute('data-fixed')).toBeNull(); // one mode: no fixed height
   }, 60_000);
 
@@ -50,30 +50,30 @@ describe('cards shell, through the dashboard', () => {
     await pwExpect(prev).toHaveAttribute('aria-label', 'Previous card');
     await pwExpect(next).toHaveAttribute('aria-label', 'Next card: Nutrition');
     await prev.click({ force: true }); // aria-disabled: Playwright waits for "enabled", a finger just taps
-    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 8');
+    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 6');
     for (const b of [prev, next]) expect((await b.boundingBox())!.width).toBeGreaterThanOrEqual(44);
   }, 60_000);
 
   it('two quick taps on › go two cards, and the new card\'s hidden heading takes the focus', async () => {
     const v = await open();
     await v.frame.locator('[data-key=next]').evaluate((el) => { (el as unknown as { click(): void }).click(); (el as unknown as { click(): void }).click(); });
-    await pwExpect(v.frame.locator('.counter')).toHaveText('3 of 8');
-    await pwExpect(v.frame.locator('section.pcard[data-key="energy"] h2.sr-only')).toBeFocused();
+    await pwExpect(v.frame.locator('.counter')).toHaveText('3 of 6');
+    await pwExpect(v.frame.locator('section.pcard[data-key="training"] h2.sr-only')).toBeFocused();
   }, 60_000);
 
   it('arrow keys, Home and End move the cards, except in a field', async () => {
     const v = await open();
     await v.frame.locator('body').click({ position: { x: 5, y: 5 } });
     await v.page.keyboard.press('End');
-    await pwExpect(v.frame.locator('.counter')).toHaveText('8 of 8');
+    await pwExpect(v.frame.locator('.counter')).toHaveText('6 of 6');
     await v.page.keyboard.press('Home');
-    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 8');
+    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 6');
   }, 60_000);
 
   it('announces the card once it has settled, with its number', async () => {
     const v = await open();
     await v.frame.locator('[data-key=next]').click();
-    await pwExpect(v.frame.locator('[role=status]')).toHaveText(/^Nutrition, card 2 of 8, [\d,]+ kcal$/, { timeout: 5000 });
+    await pwExpect(v.frame.locator('[role=status]')).toHaveText(/^Nutrition, card 2 of 6, [\d,]+ kcal$/, { timeout: 5000 });
   }, 60_000);
 
   it('with reduced motion a jump lands at once, and no card is transformed', async () => {

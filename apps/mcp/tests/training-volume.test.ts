@@ -56,7 +56,7 @@ describe('training volume in the dashboard', () => {
   it('shows stacked sets with the 10 and 20 lines by default, a hidden table, and a 44 px Sets / Volume control', async () => {
     await seed();
     const v = await open(await progress());
-    const card = await showCard(v, 'volume', 'Volume');
+    const card = await showCard(v, 'training', 'Training');
     const group = card.getByRole('group', { name: 'Volume measure' });
     await pwExpect(group.getByRole('button', { name: 'Sets' })).toHaveAttribute('aria-pressed', 'true');
     for (const b of await group.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -80,7 +80,7 @@ describe('training volume in the dashboard', () => {
     await seed();
     const p = await progress();
     const v = await open(p);
-    const card = await showCard(v, 'volume', 'Volume');
+    const card = await showCard(v, 'training', 'Training');
     await card.getByRole('button', { name: 'Volume' }).click();
     await pwExpect(card.getByRole('button', { name: 'Volume' })).toHaveAttribute('aria-pressed', 'true');
     const table = card.locator('.sr-only table').filter({ hasText: 'Volume (kg)' });
@@ -95,7 +95,7 @@ describe('training volume in the dashboard', () => {
   it('says so when there is nothing to stack', async () => {
     await call(client, 'log_cardio', { activity_id: 'act:run-10', duration_min: 30, day: addD(today, -2) });
     const v = await open(await progress(30));
-    const card = await showCard(v, 'volume', 'Volume');
+    const card = await showCard(v, 'training', 'Training');
     await pwExpect(card.getByText('No finished strength sets in this period.')).toBeVisible();
   }, 60_000);
 });

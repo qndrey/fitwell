@@ -36,10 +36,7 @@ export function insetsFor(ctx: { displayMode?: string; safeAreaInsets?: Partial<
   return ctx?.platform === 'mobile' ? PHONE_COVERED : NONE;
 }
 
-/**
- * Claude draws its own full screen button on the card around a view, so ours would be a second one. It is left to the host until the view is full screen,
- * where ours stays as the way back.
- */
+/** Claude draws its own controls (a full screen button on the card around a view, an × to leave full screen), so ours would be a second one. */
 export const hostHasOwnButton = (hostName: string | undefined) => /claude/i.test(hostName ?? '');
 
 const STYLE = `
@@ -122,7 +119,7 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
   let busy = false;
   const render = () => {
     const full = mode === 'fullscreen';
-    button.hidden = !ctx?.availableDisplayModes?.includes('fullscreen') || (!full && hostHasOwnButton(app.getHostVersion()?.name));
+    button.hidden = !ctx?.availableDisplayModes?.includes('fullscreen') || hostHasOwnButton(app.getHostVersion()?.name);
     const svg = icon(doc, full ? LEAVE : ENTER);
     if (opts.iconClass) svg.setAttribute('class', opts.iconClass);
     button.replaceChildren(svg);

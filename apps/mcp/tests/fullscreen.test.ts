@@ -67,13 +67,14 @@ describe('the button', () => {
     expect(await leave(v).count()).toBe(0);
   }, 30_000);
 
-  it('is left to Claude, which draws its own on the card, and comes back as the way out in full screen', async () => {
+  it('is left to Claude, which draws its own on the card, in the chat and in full screen', async () => {
     const v = await open({ hostName: 'claude-ai' });
     await v.frame.locator('body').waitFor();
     await v.page.waitForTimeout(300);
     expect(await v.frame.locator('.fs-icon').isHidden()).toBe(true);
     await v.page.evaluate((m) => (globalThis as unknown as { window: { __send(x: unknown): void } }).window.__send(m), { jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: 'fullscreen' } });
-    await expect.poll(() => leave(v).isVisible()).toBe(true);
+    await v.page.waitForTimeout(300);
+    expect(await v.frame.locator('.fs-icon').isHidden()).toBe(true);
   }, 30_000);
 
   it('is not shown by a host that offers only the inline mode', async () => {

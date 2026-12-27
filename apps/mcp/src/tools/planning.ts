@@ -57,7 +57,7 @@ const editable = (i: PlannedItem) =>
   i.kind === 'recipe' ? { day: i.day, slot: i.slot, recipe_id: i.recipeId, servings: i.servings } : i.kind === 'food' ? { day: i.day, slot: i.slot, food_id: i.foodId, grams: r0(i.grams) } : { day: i.day, slot: i.slot, name: i.name, grams: r0(i.grams), estimate_per100g: { kcal: (i.kcal / i.grams) * 100, protein: (i.protein / i.grams) * 100, carbs: (i.carbs / i.grams) * 100, fat: (i.fat / i.grams) * 100 } };
 
 /** Recipes that come up more than once: cook them together once. */
-function batchCooking(items: PlannedItem[]) {
+export function batchCooking(items: PlannedItem[]) {
   const by = new Map<string, { name: string; servings: number; meals: string[]; ingredients: Map<string, number> }>();
   for (const it of items.filter((i) => i.kind === 'recipe')) {
     const b = by.get(it.recipeId ?? it.name) ?? { name: it.name, servings: 0, meals: [], ingredients: new Map<string, number>() };

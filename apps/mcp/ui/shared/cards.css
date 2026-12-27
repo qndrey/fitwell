@@ -1,5 +1,6 @@
 /* The card pager (shared/cardPager.ts): header, strip, track, cards and the dock. */
-header.head { display: grid; gap: var(--s1); }
+/* minmax(0, 1fr): a long title must shorten with "…" and never widen the header, which would push › off the screen. */
+header.head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
 .titlebar { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
 .navbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; }
 .titleextra { flex: none; display: inline-flex; align-items: center; gap: var(--s1); }
@@ -54,5 +55,5 @@ header.head { display: grid; gap: var(--s1); }
 /* The dock: the card's main action(s), at the bottom of every card (a short card's minimum height keeps it in the same place). */
 .dock { position: sticky; bottom: 0; z-index: 1; flex: none; margin-top: auto; display: grid; gap: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--border); background: var(--bg); }
 .dock.split { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-.dock > button { width: 100%; }
-.dock.stack button { white-space: nowrap; }
+.dock > button { width: 100%; padding-block: var(--s1); }
+.dock.stack button { min-width: 0; overflow-wrap: anywhere; }

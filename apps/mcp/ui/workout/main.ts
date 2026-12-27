@@ -36,6 +36,11 @@ interface FinishSummary {
 /** One step of the workout: a warm-up, an exercise or a finisher, in the order they are done. */
 type Item = { kind: 'ex'; ex: PlannedExercise } | { kind: 'cardio'; c: PlannedCardio };
 
+interface AddResults {
+  exercises: { id: string; name: string; equipment: string; flagged?: boolean }[];
+  templates: { id: string; name: string; exercises: number }[];
+}
+
 type Kind = 'reps' | 'weight' | 'seconds' | 'minutes' | 'km';
 type Scope = 'zone' | 'edit';
 
@@ -108,6 +113,11 @@ const state = {
   finishing: false,
   sendFailed: false,
   note: '',
+  /** "Add exercise": the open panel (on the Overview or Finish card), what was typed and what came back. */
+  add: null as { at: 'overview' | 'finish'; query: string; results: AddResults | null; busy: boolean; error: string } | null,
+  /** The exercise (uid) a set is being added to, and the one whose last try failed. */
+  addingSet: '',
+  addSetFailed: '',
   /** The summary could not be loaded from the server: what is shown comes from the stored plan. */
   summaryNote: '',
   /** A finished workout was reopened and its summary refetch failed (Try again). */
@@ -275,6 +285,9 @@ function load(plan: WorkoutPlan) {
   state.summaryFailed = false;
   state.sendFailed = false;
   state.note = '';
+  state.add = null;
+  state.addingSet = '';
+  state.addSetFailed = '';
   state.swappedFrom.clear();
   state.effortOffer = null;
   state.rest = null;
@@ -339,6 +352,7 @@ function resetSecondary() {
   state.cardioEdit = null;
   state.cardioAsk = '';
   state.confirmFinish = false;
+  state.add = null;
   state.edit = null;
   state.editing = null;
   state.restChange = false;
@@ -1235,6 +1249,151 @@ function swapPanel(ex: PlannedExercise) {
   );
 }
 
+/** One more set of an exercise: the server makes it, and only the new set is taken from its answer (sets logged here may not be there yet). */
+async function addSet(ex: PlannedExercise) {
+  if (state.addingSet || state.plan?.finished) return;
+  state.addingSet = ex.uid;
+  state.addSetFailed = '';
+  render();
+  try {
+    if (pending.size > 0) await flush(); // the server rewrites the exercises: what is logged here goes first
+    const res = await app.callServerTool({ name: 'add_set', arguments: { workoutId: state.plan!.workoutId, exerciseId: ex.uid } });
+    const { workout, added } = (res.structuredContent ?? {}) as { workout?: WorkoutPlan; added?: string };
+    const set = workout?.exercises.find((x) => x.uid === ex.uid)?.sets.find((x) => x.id === added);
+    const local = state.plan?.exercises.find((x) => x.uid === ex.uid);
+    if (res.isError || !set || !local) throw new Error('refused');
+    const wasDone = !nextSet(local);
+    local.sets.push(set);
+    if (wasDone) {
+      const step = items().findIndex((it) => it.kind === 'ex' && it.ex === local);
+      state.drafts[step] = draftFor(stepsOf(state.plan!)[step]!, state.plan!.gym);
+    }
+    state.intent = null;
+    announce(`Added ${setName(local, set)} to ${local.name}.`);
+    void shareProgress();
+  } catch {
+    state.addSetFailed = ex.uid;
+  }
+  state.addingSet = '';
+  render();
+}
+
+function addSetRow(ex: PlannedExercise): Node {
+  return h(
+    'div',
+    {},
+    h('button', { type: 'button', className: 'addbtn', 'data-key': 'add-set', disabled: state.addingSet === ex.uid, onclick: () => void addSet(ex) }, state.addingSet === ex.uid ? 'Adding…' : '+ Add set'),
+    state.addSetFailed === ex.uid && h('p', { className: 'muted small', role: 'alert' }, 'Could not add a set. Tap Add set to try again.'),
+  );
+}
+
+/** The exercises and saved workouts that can be added, for what was typed. */
+async function searchToAdd(query: string) {
+  const add = state.add;
+  if (!add) return;
+  add.query = query;
+  add.busy = true;
+  add.error = '';
+  render();
+  try {
+    const res = await app.callServerTool({ name: 'find_exercises_to_add', arguments: { workoutId: state.plan!.workoutId, query } });
+    const found = res.structuredContent as unknown as AddResults | undefined;
+    if (res.isError || !found?.exercises) throw new Error('no data');
+    add.results = found;
+  } catch {
+    add.error = 'Could not load exercises.';
+  }
+  add.busy = false;
+  if (state.add !== add) return;
+  render();
+  reveal('.addbox');
+}
+
+/** Appends an exercise, or a saved workout's exercises, after the last one, and goes to the first of them. */
+async function addToWorkout(what: { exercise_id: string } | { template_id: string }) {
+  const add = state.add;
+  if (!add || add.busy || state.plan?.finished) return;
+  add.busy = true;
+  add.error = '';
+  render();
+  try {
+    if (pending.size > 0) await flush();
+    const res = await app.callServerTool({ name: 'add_to_workout', arguments: { workoutId: state.plan!.workoutId, ...what } });
+    const { workout, added } = (res.structuredContent ?? {}) as { workout?: WorkoutPlan; added?: string[] };
+    const fresh = workout?.exercises.filter((x) => added?.includes(x.uid)) ?? [];
+    const plan = state.plan!;
+    if (res.isError || !fresh.length) throw new Error(res.isError ? ((res.content?.[0] as { text?: string } | undefined)?.text ?? '') : '');
+    // Only the new exercises come from the returned plan. They go before the "after" cardio, so its values move along.
+    const at = plan.cardio.filter((c) => c.when === 'before').length + plan.exercises.length;
+    plan.exercises.push(...fresh);
+    state.drafts.splice(at, 0, ...stepsOf(plan).slice(at, at + fresh.length).map((step) => draftFor(step, plan.gym)));
+    state.intent = null;
+    state.add = null;
+    state.confirmFinish = false;
+    ui!.cards = ui!.pager.setCards(Array.from({ length: cardCount() }, (_, pos) => ({ key: String(pos), name: cardName(pos) })), state.pos);
+    render();
+    announce(`Added ${fresh.map((x) => x.name).join(', ')}.`);
+    goTo(at + 1, { focus: true });
+    void shareProgress();
+  } catch (e) {
+    add.busy = false;
+    add.error = (e instanceof Error && e.message) || 'Could not add it.';
+    render();
+  }
+}
+
+/** "+ Add exercise" and, once tapped, its panel: a search over the exercise library and the saved workouts. */
+function addPanel(at: 'overview' | 'finish'): Node {
+  const add = state.add?.at === at ? state.add : null;
+  const toggle = h(
+    'button',
+    {
+      type: 'button',
+      className: 'addbtn',
+      'aria-expanded': String(!!add),
+      'data-key': 'add-exercise',
+      onclick: () => {
+        state.add = add ? null : { at, query: '', results: null, busy: false, error: '' };
+        render();
+        if (state.add) void searchToAdd('');
+      },
+    },
+    '+ Add exercise',
+  );
+  if (!add) return h('div', {}, toggle);
+  const field = h('input', {
+    type: 'search',
+    className: 'addq',
+    value: add.query,
+    placeholder: 'Search, e.g. bench press',
+    'aria-label': 'Search exercises',
+    'data-key': 'add-query',
+    onkeydown: (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+      const el = e.target as HTMLInputElement;
+      el.blur();
+      void searchToAdd(el.value);
+    },
+  });
+  const r = add.results;
+  return h(
+    'div',
+    {},
+    toggle,
+    h(
+      'div',
+      { className: 'panel addbox' },
+      h('div', { className: 'addsearch' }, field, h('button', { type: 'button', className: 'link', 'data-key': 'add-search', onclick: () => void searchToAdd(root.querySelector<HTMLInputElement>('.addbox input')?.value ?? '') }, 'Search')),
+      add.busy && h('p', { className: 'muted small', role: 'status' }, 'Loading…'),
+      add.error && h('p', { className: 'muted small', role: 'alert' }, add.error),
+      r && add.query.trim() && r.exercises.length === 0 && !add.busy && h('p', { className: 'muted small' }, 'No exercise found.'),
+      r && r.exercises.length > 0 && h('div', { className: 'swaps' }, ...r.exercises.map((x) => h('button', { type: 'button', onclick: () => void addToWorkout({ exercise_id: x.id }) }, h('span', {}, x.name), h('span', { className: 'muted small' }, x.flagged ? 'injury flag' : equipmentName(x.equipment))))),
+      r && r.templates.length > 0 && h('p', { className: 'muted small' }, 'Saved workouts'),
+      r && r.templates.length > 0 && h('div', { className: 'swaps' }, ...r.templates.map((t) => h('button', { type: 'button', onclick: () => void addToWorkout({ template_id: t.id }) }, h('span', {}, t.name), h('span', { className: 'muted small' }, `${t.exercises} ${t.exercises === 1 ? 'exercise' : 'exercises'}`)))),
+    ),
+  );
+}
+
 function setDots(step: Item): { text: string; aria: string; node: Node } {
   if (step.kind === 'cardio') {
     const glyph = step.c.done ? '●' : step.c.skipped ? '–' : '○';
@@ -1494,6 +1653,7 @@ function overviewBody(): Child[] {
           );
         }),
       ),
+      !plan.finished && addPanel('overview'),
       h('p', { className: 'muted small' }, hasChat() ? 'Ask Claude to change the plan.' : 'To change the plan, use Fitwell in Claude or ChatGPT.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
     ),
     ov.action &&
@@ -1688,6 +1848,7 @@ function finishBody(): Child[] {
       groupedLines('Skipped', openGroups(steps, 'skipped', true)),
       h('p', { className: 'muted' }, sendPreview(steps)),
       !fs.canFinishDirectly && state.confirmFinish && h('p', {}, h('strong', {}, 'End the workout now?'), ` ${fs.workingOpen} ${fs.workingOpen === 1 ? 'set is' : 'sets are'} not done.`),
+      addPanel('finish'),
     ),
     fs.canFinishDirectly
       ? dock('', h('button', { type: 'button', className: 'primary', 'data-key': 'finish', onclick: () => void finish() }, 'Finish and send to Claude'))
@@ -2272,6 +2433,7 @@ function exerciseBody(i: number, ex: PlannedExercise): Child[] {
       h('p', { className: 'muted small' }, [equipmentName(ex.equipment), ex.lastTime ? formatLastTime(ex.lastTime) : ''].filter(Boolean).join(' · ')),
       h('ol', { className: 'sets', 'aria-label': 'Sets' }, ...rows, !first && zone && h('li', { className: 'zonerow' }, zone)),
       !readOnly && effortRow(ex),
+      !readOnly && addSetRow(ex),
       showHint && h('p', { className: 'muted small' }, stepsHint(d)),
       ex.injury && h('p', { className: 'small injury' }, `Flagged for what you told Fitwell about an injury: ${ex.injury}. ${hasChat() ? 'Swap it or ask Claude for options' : 'Swap it for another exercise'}; Fitwell cannot say whether it is right for you.`),
       ex.lastNotes && !ex.notes && h('p', { className: 'muted small' }, `Last note: ${ex.lastNotes}`),
@@ -2424,7 +2586,7 @@ function render() {
   if (!plan || !ui) return;
   // Typing a note or a value: a redraw would drop the cursor, so wait until the field is left.
   const typing = document.activeElement?.tagName;
-  if (typing === 'TEXTAREA' || (typing === 'INPUT' && state.editing)) return;
+  if (typing === 'TEXTAREA' || (typing === 'INPUT' && (state.editing || document.activeElement!.classList.contains('addq')))) return;
   const focusKey = document.activeElement?.getAttribute('data-key');
   ui.pager.setCards(ui.cards.map((_, pos) => ({ key: String(pos), name: cardName(pos) })));
   updateHeader();

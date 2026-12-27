@@ -23,8 +23,12 @@ const listInput = z.object({
   household: z.boolean().default(false),
 });
 
-export function registerShoppingTools(server: McpServer, deps: FoodDeps & { plans: PlanData; households: HouseholdData }) {
+export type ShoppingDeps = FoodDeps & { plans: PlanData; households: HouseholdData };
+
+/** The list of a week's plan (the person's own, or the household's), with what is ticked; or why there is none. */
+export async function buildShopping(deps: ShoppingDeps, args: z.input<typeof listInput>) {
   const { data, plans, households } = deps;
+  return build(listInput.parse(args));
 
   async function build(args: z.infer<typeof listInput>): Promise<{ shopping: ShoppingData; list: GroceryList; skippedAsEaten: number } | { error: string }> {
     const week = args.week_start ?? nextMonday(todayIn((await data.profile()).timeZone));
@@ -43,6 +47,10 @@ export function registerShoppingTools(server: McpServer, deps: FoodDeps & { plan
     const leftToBuy = sections.reduce((n, s) => n + s.items.filter((i) => !i.checked).length, 0);
     return { shopping: { weekStart: week, people, ...(args.household ? { household: true as const } : {}), meals: items.length, sections, itemCount: list.itemCount, leftToBuy, leftOut: list.leftOut, notes: list.notes }, list, skippedAsEaten: plan.items.length - items.length };
   }
+}
+
+export function registerShoppingTools(server: McpServer, deps: ShoppingDeps) {
+  const { plans, households } = deps;
 
   registerAppResource(server, 'Shopping list', SHOPPING_VIEW_URI, { description: 'The grocery list of a meal plan, grouped by shop section, with tick boxes.' }, async () => ({
     contents: [{ uri: SHOPPING_VIEW_URI, mimeType: RESOURCE_MIME_TYPE, text: shoppingHtml }],
@@ -62,7 +70,7 @@ export function registerShoppingTools(server: McpServer, deps: FoodDeps & { plan
       _meta: { ui: { resourceUri: SHOPPING_VIEW_URI } },
     },
     async (args) => {
-      const built = await build(args);
+      const built = await buildShopping(deps, args);
       if ('error' in built) return toolError(built.error);
       const { shopping, skippedAsEaten } = built;
       const text = {

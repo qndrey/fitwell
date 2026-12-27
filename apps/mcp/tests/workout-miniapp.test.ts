@@ -50,9 +50,9 @@ describe('which workout an address starts', () => {
 });
 
 describe('what the page can reach for a workout', () => {
-  it('is the nine tools the player calls, and the one that starts it', () => {
+  it('is the tools the player calls, and the one that starts it', () => {
     expect(MINI_APP_VIEWS.workout.tool).toBe('start_workout');
-    expect([...MINI_APP_VIEWS.workout.tools].sort()).toEqual(['finish_workout', 'get_exercise_guide', 'get_substitutes', 'get_workout', 'log_cardio_block', 'log_set', 'set_exercise_note', 'set_rest', 'swap_exercise']);
+    expect([...MINI_APP_VIEWS.workout.tools].sort()).toEqual(['add_set', 'add_to_workout', 'find_exercises_to_add', 'finish_workout', 'get_exercise_guide', 'get_substitutes', 'get_workout', 'log_cardio_block', 'log_set', 'set_exercise_note', 'set_rest', 'swap_exercise']);
     for (const t of ['start_workout', ...MINI_APP_VIEWS.workout.tools]) expect(MINI_APP_TOOLS.has(t), t).toBe(true);
     // Still nothing that deletes, shares, sends or exports.
     for (const t of ['delete_item', 'delete_my_account', 'send_to_friend', 'export_my_data', 'edit_workout_set', 'log_past_workout', 'save_workout_template', 'assign_workout']) expect(MINI_APP_TOOLS.has(t), t).toBe(false);

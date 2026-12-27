@@ -36,6 +36,9 @@ export function insetsFor(ctx: { displayMode?: string; safeAreaInsets?: Partial<
   return ctx?.platform === 'mobile' ? PHONE_COVERED : NONE;
 }
 
+/** Claude draws its own controls (a full screen button on the card around a view, an × to leave full screen), so ours would be a second one. */
+export const hostHasOwnButton = (hostName: string | undefined) => /claude/i.test(hostName ?? '');
+
 const STYLE = `
 .fs-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;min-height:44px;margin:-6px -6px -6px 0;padding:0;border:0;border-radius:999px;background:transparent;color:inherit;cursor:pointer}
 .fs-icon[hidden]{display:none}
@@ -116,6 +119,7 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
   let busy = false;
   const render = () => {
     const full = mode === 'fullscreen';
+    button.hidden = !ctx?.availableDisplayModes?.includes('fullscreen') || hostHasOwnButton(app.getHostVersion()?.name);
     const svg = icon(doc, full ? LEAVE : ENTER);
     if (opts.iconClass) svg.setAttribute('class', opts.iconClass);
     button.replaceChildren(svg);
@@ -129,7 +133,6 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
   };
   const sync = () => {
     ctx = app.getHostContext();
-    button.hidden = !ctx?.availableDisplayModes?.includes('fullscreen');
     if (ctx?.displayMode === 'fullscreen' || ctx?.displayMode === 'inline') mode = ctx.displayMode;
     render();
   };

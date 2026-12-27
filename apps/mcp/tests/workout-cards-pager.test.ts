@@ -699,9 +699,9 @@ describe('Specs: Overview', () => {
 
   it('"beat last" shows as a plain difference when both numbers parse and is omitted when last time does not parse', async () => {
     const v = await openView(fresh3());
-    await pwExpect(overview(v).getByRole('button', { name: /^Squat,/ })).toContainText('beat last: +2.5 kg');
+    await pwExpect(overview(v).getByRole('button', { name: /^Squat,/ })).toContainText('+2.5 kg on last time');
     const bench = overview(v).getByRole('button', { name: /^Bench Press,/ });
-    await pwExpect(bench).not.toContainText('beat last');
+    await pwExpect(bench).not.toContainText('on last time');
     await pwExpect(bench).not.toContainText('Last time');
     await pwExpect(bench).toContainText('5 × 60 kg');
   });
@@ -709,7 +709,7 @@ describe('Specs: Overview', () => {
   it('"beat last" for reps uses "+1 rep" in the singular', async () => {
     const p = plan([ex('Push-up', [set('1', { weightKg: undefined, targetReps: 13 })], { bodyweight: true, lastTime: '12 @ BW (2026-10-09)' })]);
     const v = await openView(p);
-    await pwExpect(overview(v).getByRole('button', { name: /^Push-up,/ })).toContainText('beat last: +1 rep');
+    await pwExpect(overview(v).getByRole('button', { name: /^Push-up,/ })).toContainText('+1 rep on last time');
   });
 
   it('supersets are marked by a bar and the word "Superset" for assistive technology', async () => {

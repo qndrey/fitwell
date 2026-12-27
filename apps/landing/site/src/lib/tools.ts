@@ -720,6 +720,7 @@ export const UNLISTED_TOOLS: string[] = [
   "find_exercises_to_add",
   "add_to_workout",
   "remove_from_workout",
+  "remove_logged_food",
   "get_week_data",
   "set_grocery_checked",
   "get_dashboard_data",

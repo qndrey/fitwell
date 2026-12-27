@@ -7,7 +7,20 @@ import { textButton } from '../shared/icons';
 import { hasChat } from '../shared/chat';
 
 type Open = { kind: 'meal'; index: number } | { kind: 'day'; day: string } | null;
-const state = { plan: null as MealPlanView | null, error: '', busy: new Set<string>(), open: null as Open, pastOpen: new Set<string>() };
+const state = { plan: null as MealPlanView | null, error: '', busy: new Set<string>(), open: null as Open, pastOpen: new Set<string>(), allRecipes: false };
+const FIRST_CHOICES = 6;
+
+/** "2026-11-02: protein short" for seven days in a row is one line with the days in front. */
+function grouped(problems: string[], plan: MealPlanView): string[] {
+  const days = new Map<string, string[]>();
+  for (const p of problems) {
+    const [, day, text] = /^(\d{4}-\d{2}-\d{2}): (.*)$/.exec(p) ?? [null, '', p];
+    const list = days.get(text!) ?? [];
+    if (day) list.push(plan.days.find((d) => d.day === day)?.weekday ?? day);
+    days.set(text!, list);
+  }
+  return [...days].map(([text, on]) => (on.length ? `${on.join(', ')}: ${text}` : text));
+}
 
 const root = document.getElementById('app')!;
 const app = new App({ name: 'Fitwell meal plan', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
@@ -45,6 +58,7 @@ async function act(key: string, name: string, args: Record<string, unknown>) {
 const isOpen = (o: Open) => JSON.stringify(state.open) === JSON.stringify(o);
 const toggle = (o: Open) => {
   state.open = isOpen(o) ? null : o;
+  state.allRecipes = false;
   render();
 };
 
@@ -76,10 +90,11 @@ function mealRow(plan: MealPlanView, d: PlanDay, m: PlanMeal) {
                 'div',
                 { className: 'opts' },
                 h('h3', {}, 'Swap for a saved recipe'),
-                ...plan.recipes.map((r) => {
+                ...plan.recipes.slice(0, state.allRecipes ? undefined : FIRST_CHOICES).map((r) => {
                   const key = `swap:${m.index}:${r.id}`;
                   return textButton(null, `${r.name} · ${n(r.kcalPerServing)} kcal`, () => void act(key, 'plan_swap_recipe', { index: m.index, recipe_id: r.id }), { disabled: state.busy.has(key), label: `Swap ${m.name} for ${r.name}` });
                 }),
+                plan.recipes.length > FIRST_CHOICES && !state.allRecipes && textButton(null, `Show all ${plan.recipes.length} recipes`, () => ((state.allRecipes = true), render()), { className: 'action' }),
               )
             : h('p', { className: 'muted small' }, 'No saved recipes yet. Ask Claude to save one and it shows here.'),
           others.length > 0
@@ -87,7 +102,7 @@ function mealRow(plan: MealPlanView, d: PlanDay, m: PlanMeal) {
                 'div',
                 { className: 'opts' },
                 h('h3', {}, `Or copy another ${m.slot} of the week`),
-                ...others.slice(0, 24).map(({ o, x }) => {
+                ...others.slice(0, FIRST_CHOICES).map(({ o, x }) => {
                   const key = `copy:${m.index}:${o.index}`;
                   return textButton(null, `${x.weekday}: ${o.name}`, () => void act(key, 'plan_copy_meal', { index: m.index, copy_from: o.index }), { disabled: state.busy.has(key), label: `Copy ${x.weekday} ${o.slot} (${o.name}) here` });
                 }),
@@ -155,7 +170,7 @@ function draw() {
     p.household ? h('p', { className: 'muted small' }, `Follows your household's plan, for ${p.household.members.map((x) => `${x.you ? 'you' : x.label} (${x.portion})`).join(', ')}. Changing a meal makes this week yours alone.`) : null,
     p.warnings.length > 0 ? h('section', { className: 'warn', role: 'alert', 'aria-label': 'Allergies and dislikes' }, ...p.warnings.map((w) => h('span', {}, w))) : null,
     ...p.days.map((d) => dayCard(p, d)),
-    p.problems.length > 0 ? h('section', { className: 'card', 'aria-label': 'Notes' }, h('h2', {}, 'Notes'), ...p.problems.map((x) => h('p', { className: 'muted small' }, x))) : null,
+    p.problems.length > 0 ? h('section', { className: 'card', 'aria-label': 'Notes' }, h('h2', {}, 'Notes'), ...grouped(p.problems, p).map((x) => h('p', { className: 'muted small' }, x))) : null,
     hasChat(app) && h(
       'p',
       { className: 'muted small' },

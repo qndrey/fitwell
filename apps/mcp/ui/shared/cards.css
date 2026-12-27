@@ -6,7 +6,7 @@ header.head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s
 .titleextra { flex: none; display: inline-flex; align-items: center; gap: var(--s1); }
 .navbtn .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .navbtn[aria-disabled='true'] { opacity: 0.3; cursor: default; }
-.titlebar strong { flex: 1 1 auto; min-width: 0; font-size: var(--fs-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titlebar strong { flex: 1 1 auto; min-width: 0; font-size: var(--fs-title); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .counter { flex: none; font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .strip { display: flex; align-items: center; gap: 2px; width: 100%; height: var(--h-strip); min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .strip:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }

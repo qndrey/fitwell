@@ -94,7 +94,7 @@ async function hmacHex(secret: string, body: string): Promise<string> {
  * The commands, as slash text. WhatsApp has no command menu, so a message that is exactly a command word (or "water 250") counts as that command.
  * Anything longer is the person talking, and goes to the coach or to the linking.
  */
-const BARE = /^(start|connect|help|stop|resume|unlink|privacy|cancel|today|week|streaks?|dashboard|mealplan|workouts?|key(?: remove)?|water(?: \d{2,4}(?: ?ml)?)?)$/;
+const BARE = /^(start|connect|help|stop|resume|unlink|privacy|cancel|today|week|streaks?|dashboard|mealplan|plan|shopping|workouts?|key(?: remove)?|water(?: \d{2,4}(?: ?ml)?)?)$/;
 export function asCommand(text: string): string | null {
   const t = text.trim().toLowerCase().replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
   if (t.startsWith('/')) return t;

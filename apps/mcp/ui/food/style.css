@@ -1,5 +1,4 @@
-@import '../shared/tokens.css';
-@import '../shared/controls.css';
+@import '../shared/panel.css';
 /* Macro and limit colours: the food summary keeps its own greys next to the shared tokens. */
 :root {
   --accent: #4a4743;
@@ -12,13 +11,7 @@
   :root:not([data-theme='light']) { --accent: #d6d0c6; --protein: #f2efe9; --carbs: #8f897f; --fat: #bdb7ad; --limit: #f2efe9; }
 }
 
-main { padding: var(--s3) var(--s3) calc(var(--s3) + env(safe-area-inset-bottom)); max-width: 640px; min-height: var(--track-h); margin: 0 auto; display: grid; align-content: start; }
-main > .center { min-height: calc(var(--track-h) - 120px); display: grid; align-content: center; }
-p { margin: 0; }
-.center { text-align: center; padding: 24px 0; }
-.error { color: var(--danger); }
-
-.card { background: var(--surface); border-radius: var(--radius); padding: var(--s3); display: grid; gap: var(--s3); }
+.card { gap: var(--s3); }
 .top { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
 .top h1 { font-size: var(--fs-title); font-weight: 600; margin: 0; display: flex; align-items: center; gap: var(--s2); }
 .added { font-weight: 600; white-space: nowrap; }

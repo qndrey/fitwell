@@ -464,21 +464,21 @@ export function compareToLast(ex: PlannedExercise): string | null {
 /** True when `formatLastTime` understands the text (it carries a date). */
 export const lastTimeParses = (raw: string) => LAST_TIME.test(raw);
 
-/** "beat last: +1 rep" or "beat last: +2.5 kg" when today's first working set beats the last working set of the last session; both must be numbers. */
+/** "+1 rep on last time" or "+2.5 kg on last time" when today's first working set beats the last working set of the last session; both must be numbers. */
 export function beatLast(ex: PlannedExercise): string | null {
   const lastTime = ex.lastTime;
   if (!lastTime || ex.timed) return null;
   const today = workingSets(ex)[0];
   const last = parseLastTime(lastTime)?.sets?.at(-1);
   if (!today || !last || last.measure !== 'reps' || !Number.isFinite(today.targetReps)) return null;
-  const plusReps = (n: number) => `beat last: +${n} rep${n === 1 ? '' : 's'}`;
+  const plusReps = (n: number) => `+${n} rep${n === 1 ? '' : 's'} on last time`;
   if (ex.bodyweight || last.load.kind === 'bw') {
     const reps = today.targetReps - last.n;
     return reps > 0 ? plusReps(reps) : null;
   }
   if (last.load.kind !== 'kg' || today.weightKg === undefined || !Number.isFinite(today.weightKg)) return null;
   const weight = Math.round((today.weightKg - last.load.kg) * 100) / 100;
-  if (weight > 0) return `beat last: +${kg(weight)} kg`;
+  if (weight > 0) return `+${kg(weight)} kg on last time`;
   const reps = today.targetReps - last.n;
   return weight === 0 && reps > 0 ? plusReps(reps) : null;
 }

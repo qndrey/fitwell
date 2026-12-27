@@ -23,7 +23,7 @@ export type PlainCommand =
   | { kind: 'today' }
   | { kind: 'streak' }
   | { kind: 'week' }
-  | { kind: 'view'; view: 'dashboard' | 'meal_plan' }
+  | { kind: 'view'; view: 'dashboard' | 'meal_plan' | 'week' | 'shopping' }
   | { kind: 'water'; ml: number }
   | { kind: 'again'; slot?: Slot }
   | { kind: 'workout' };
@@ -51,6 +51,8 @@ export function parsePlain(text: string): PlainCommand | null {
     if (name === 'today' && !arg) return { kind: 'today' };
     if ((name === 'streak' || name === 'streaks') && !arg) return { kind: 'streak' };
     if (name === 'week' && !arg) return { kind: 'week' };
+    if (name === 'plan' && !arg) return { kind: 'view', view: 'week' };
+    if (name === 'shopping' && !arg) return { kind: 'view', view: 'shopping' };
     if (name === 'dashboard' && !arg) return { kind: 'view', view: 'dashboard' };
     if ((name === 'mealplan' || name === 'meal_plan') && !arg) return { kind: 'view', view: 'meal_plan' };
     if ((name === 'workout' || name === 'workouts') && !arg) return { kind: 'workout' };

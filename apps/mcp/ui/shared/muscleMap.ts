@@ -13,9 +13,10 @@ const daysAgo = (to: string, d: string) => daysBetween(d, to);
 const ago = (days: number) => (days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`);
 const fmtDay = (d: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-function swatch(colour: string): HTMLElement {
-  const el = h('i', { className: 'sw' });
-  el.style.background = colour;
+/** `hollow`: nothing to colour (not trained), so it does not read as one more grey. */
+function swatch(colour: string, hollow = false): HTMLElement {
+  const el = h('i', { className: hollow ? 'sw hollow' : 'sw' });
+  el.style.background = hollow ? 'transparent' : colour;
   return el;
 }
 
@@ -38,7 +39,7 @@ function row(m: MuscleLoad, map: MuscleMap, colour: string, mode: MapMode): HTML
       h(
         'summary',
         {},
-        swatch(colour),
+        swatch(colour, mode === 'sets' && m.level === 'none'),
         h('span', { className: 'name' }, cap(m.muscle)),
         h('span', { className: 'sets' }, mode === 'recovery' ? (m.lastTrained ? ago(daysAgo(map.to, m.lastTrained)) : 'not in this period') : mode === 'strength' ? strengthText(m) : `${m.setsPerWeek} sets a week`),
         delta && h('span', { className: 'delta' }, delta),
@@ -67,7 +68,7 @@ export function renderMuscleMap(map: MuscleMap, dark: boolean, figure: HTMLEleme
           'p',
           { className: 'legend' },
           ...(['none', 'below', 'in_range', 'high'] as MuscleLevel[]).map((l) =>
-            h('span', { className: 'key' }, swatch(hex(colours[l])), l === 'below' ? `Under ${map.range.low}` : l === 'in_range' ? `${map.range.low}–${map.range.high}` : l === 'high' ? `Over ${map.range.high}` : LABEL[l]),
+            h('span', { className: 'key' }, swatch(hex(colours[l]), l === 'none'), l === 'below' ? `Under ${map.range.low}` : l === 'in_range' ? `${map.range.low}–${map.range.high}` : l === 'high' ? `Over ${map.range.high}` : LABEL[l]),
           ),
         );
   const groups =

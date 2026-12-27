@@ -57,7 +57,7 @@ function training(d: WeekData): Child[] {
     program &&
       h(
         'section',
-        { 'aria-label': 'Program' },
+        { className: 'card', 'aria-label': 'Program' },
         h('h2', {}, `${program.name} · week ${program.week} of ${program.weeks}${program.deload ? ' · deload' : ''}`),
         program.finished && h('p', { className: 'muted small' }, 'This program is finished.'),
         ...program.sessions.map((s) =>
@@ -67,12 +67,12 @@ function training(d: WeekData): Child[] {
       ),
     !program &&
       saved.length > 0 &&
-      h('section', { 'aria-label': 'Saved workouts' }, h('h2', {}, 'Saved workouts'), ...saved.map((t) => h('div', { className: 'block' }, h('p', {}, h('strong', {}, t.name)), h('p', { className: 'muted small' }, t.exercises.join(' · '))))),
+      h('section', { className: 'card', 'aria-label': 'Saved workouts' }, h('h2', {}, 'Saved workouts'), ...saved.map((t) => h('div', { className: 'block' }, h('p', {}, h('strong', {}, t.name)), h('p', { className: 'muted small' }, t.exercises.join(' · ')), ask(`Start ${t.name}`, `Start my saved workout "${t.name}".`)))),
     !program && ask('Plan my training week', 'Plan my training for this week.'),
     !program && saved.length === 0 && h('p', { className: 'muted' }, 'No workout plan yet.'),
     !ahead && h(
       'section',
-      { 'aria-label': 'Done this week' },
+      { className: 'card', 'aria-label': 'Done this week' },
       h('h2', {}, 'Done this week'),
       done.length === 0 && h('p', { className: 'muted small' }, 'Nothing yet.'),
       ...done.map((w) => h('p', { className: 'block row' }, h('span', {}, `${w.weekday} · ${w.name}`), h('span', { className: 'muted small' }, w.minutes === null ? '' : `${w.minutes} min`))),
@@ -86,13 +86,13 @@ function meals(d: WeekData): Child[] {
   return [
     ...m.warnings.map((w) => h('p', { className: 'warning small', role: 'alert' }, w)),
     d.batch.length > 0 &&
-      h('section', { 'aria-label': 'Meal prep' }, h('h2', {}, 'Meal prep: cook once'), ...d.batch.map((b) => h('div', { className: 'block' }, h('p', {}, h('strong', {}, b.recipe), ` · ${b.servings} servings`), h('p', { className: 'muted small' }, b.meals.length > 3 ? `For ${b.meals.length} meals` : b.meals.join(', '))))),
+      h('section', { className: 'card', 'aria-label': 'Meal prep' }, h('h2', {}, 'Meal prep: cook once'), ...d.batch.map((b) => h('div', { className: 'block' }, h('p', {}, h('strong', {}, b.recipe), ` · ${b.servings} servings`), h('p', { className: 'muted small' }, b.meals.length > 3 ? `For ${b.meals.length} meals` : b.meals.join(', '))))),
     ...m.days.map((day) => {
       const label = `${day.weekday} ${date(day.day, { day: 'numeric', month: 'short' })}${day.day === d.today ? ' · today' : ''}`;
       const total = day.totals ? `${Math.round(day.totals.kcal).toLocaleString('en-US')} kcal · ${Math.round(day.totals.protein)} g protein` : '';
       const list = h('ul', {}, ...day.meals.map((x) => h('li', { className: 'block row' }, h('span', {}, `${x.logged ? '✓ ' : ''}${x.name}`, h('span', { className: 'muted small' }, ` · ${x.slot}`)), h('span', { className: 'muted small' }, `${Math.round(x.kcal).toLocaleString('en-US')} kcal`))));
       const none = day.meals.length === 0 && h('p', { className: 'muted small' }, 'Nothing planned.');
-      if (day.day >= d.today) return h('section', { 'aria-label': day.weekday }, h('p', { className: 'row' }, h('span', {}, h('strong', {}, label)), h('span', { className: 'muted small' }, total)), list, none);
+      if (day.day >= d.today) return h('section', { className: 'card', 'aria-label': day.weekday }, h('p', { className: 'row' }, h('span', {}, h('strong', {}, label)), h('span', { className: 'muted small' }, total)), list, none);
       const fold = h('details', { className: 'pastday', open: state.pastOpen.has(day.day) }, h('summary', {}, h('span', {}, label), h('span', { className: 'muted small' }, `${day.meals.filter((x) => x.logged).length} of ${day.meals.length} logged`)), list, none);
       fold.addEventListener('toggle', () => (fold.open ? state.pastOpen.add(day.day) : state.pastOpen.delete(day.day)));
       return fold;
@@ -109,7 +109,7 @@ function shopping(d: WeekData): Child[] {
     ...s.sections.map((sec) =>
       h(
         'section',
-        { 'aria-label': sec.aisle },
+        { className: 'card', 'aria-label': sec.aisle },
         h('h2', {}, sec.aisle),
         h('div', {}, ...sec.items.map((i) => h('button', { type: 'button', className: 'item', role: 'checkbox', 'aria-checked': String(i.checked), 'data-key': i.key, onclick: () => void toggle(d, i) }, h('span', { className: 'box', 'aria-hidden': 'true' }, i.checked && icon('check')), h('span', { className: 'what' }, i.name, i.cooked && h('span', { className: 'muted small' }, ' (cooked weight)')), h('span', { className: 'amount' }, i.buy)))),
       ),

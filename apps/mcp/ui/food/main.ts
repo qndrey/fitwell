@@ -1,7 +1,7 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
 import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import { h } from '../shared/dom';
-import { icon } from '../shared/icons';
+import { icon, textButton } from '../shared/icons';
 import { extrasLine, macroText, NO_LIMITS, subline, type ExtraKey } from './copy';
 
 interface Totals {
@@ -38,6 +38,21 @@ const root = document.getElementById('app')!;
 const app = new App({ name: 'Fitwell food log', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
 let state: Logged | null = null;
 let error = '';
+let undo: 'no' | 'busy' | 'done' | 'failed' = 'no';
+
+/** Takes back what was just logged. */
+async function undoLog() {
+  if (!state || undo === 'busy' || undo === 'done') return;
+  undo = 'busy';
+  render();
+  try {
+    const res = await app.callServerTool({ name: 'remove_logged_food', arguments: { ids: state.logged.map((e) => e.id) } });
+    undo = res.isError ? 'failed' : 'done';
+  } catch {
+    undo = 'failed';
+  }
+  render();
+}
 
 const num = (n: number, digits = 0) => n.toLocaleString('en-GB', { maximumFractionDigits: digits });
 const fmtDay = (d: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
@@ -102,6 +117,10 @@ function draw() {
     root.replaceChildren(error ? h('p', { className: 'error center' }, error) : h('p', { className: 'muted center' }, 'Loading…'));
     return;
   }
+  if (undo === 'done') {
+    root.replaceChildren(h('section', { className: 'card', 'aria-label': 'Meal removed' }, h('h1', {}, 'Removed'), h('p', { role: 'status' }, `${state.logged.map((e) => e.food).join(', ')} is no longer in your log.`)));
+    return;
+  }
   const { logged, totals, goals, allergyWarnings } = state;
   const extras = state.extras ?? {};
   const some = (k: ExtraKey) => state!.extrasIncomplete?.includes(k) === true;
@@ -137,6 +156,8 @@ function draw() {
         ...logged.map((e) => h('li', {}, h('span', { className: 'nm' }, `${e.estimated ? '~' : ''}${e.food} · ${num(e.grams)} g`), h('span', { className: 'kc' }, e.kcalRange ? `~${num(e.kcal)} kcal (${num(e.kcalRange.low)} to ${num(e.kcalRange.high)})` : `${num(e.kcal)} kcal`))),
       ),
       allergyWarnings?.length ? h('div', { className: 'warn', role: 'alert' }, ...allergyWarnings.map((w) => h('span', {}, w))) : null,
+      undo === 'failed' && h('p', { className: 'error', role: 'alert' }, 'Could not undo that. Try again.'),
+      h('div', {}, textButton('undo', 'Undo', () => void undoLog(), { className: 'action', disabled: undo === 'busy', label: 'Undo this log' })),
     ),
   );
 }
@@ -162,6 +183,7 @@ app.ontoolresult = (result) => {
   const data = result.structuredContent as unknown as Logged | undefined;
   if (data?.logged) {
     state = data;
+    undo = 'no';
     error = '';
   } else if (result.isError) error = 'Nothing was logged. Claude will explain why.';
   render();

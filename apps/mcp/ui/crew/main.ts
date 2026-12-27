@@ -65,7 +65,7 @@ function draw() {
       'section',
       { className: 'card', 'aria-label': 'Friends' },
       h('h2', {}, 'Friends'),
-      h('ul', { className: 'friends' }, ...f.friends.map((x) => h('li', {}, h('span', { className: 'who' }, name(x.who)), h('span', { className: 'stat' }, x.consistency ? streaks(x.consistency).join(' · ') || 'nothing running right now' : 'shares workouts')))),
+      h('ul', { className: 'friends' }, ...f.friends.map((x) => h('li', {}, h('span', { className: 'who' }, name(x.who)), h('span', { className: 'stat' }, x.consistency ? streaks(x.consistency).join(' · ') || 'no current streak' : 'shares workouts')))),
       withStreaks.length === 0 ? null : h('p', { className: 'muted small' }, 'Streaks are only what each friend shares.'),
     ),
     h(
@@ -89,7 +89,7 @@ function draw() {
                 h(
                   'div',
                   { className: 'kudos' },
-                  textButton(w.kudos.mine ? 'check' : null, w.kudos.mine ? 'Kudos given' : 'Kudos', () => void kudos(w), { pressed: w.kudos.mine, disabled: w.kudos.mine || state.busy.has(w.id), label: `Give kudos to ${name(w.who)} for ${w.title}` }),
+                  textButton(w.kudos.mine ? 'check' : null, w.kudos.mine ? 'Kudos given' : 'Kudos', () => void kudos(w), { className: 'action', pressed: w.kudos.mine, disabled: w.kudos.mine || state.busy.has(w.id), label: `Give kudos to ${name(w.who)} for ${w.title}` }),
                   w.kudos.count > 0 ? h('span', { className: 'count' }, plural(w.kudos.count, 'kudos', 'kudos')) : null,
                 ),
               ),

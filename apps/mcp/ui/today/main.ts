@@ -4,6 +4,7 @@ import type { TodayMeal, TodayQuickAdd, TodayView } from '../../src/analytics/to
 import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
 import { textButton } from '../shared/icons';
+import { hasChat } from '../shared/chat';
 
 const state = { today: null as TodayView | null, error: '', busy: new Set<string>() };
 
@@ -47,7 +48,7 @@ function left(t: TodayView) {
       'p',
       { className: 'muted small' },
       t.remaining.protein === null ? `${t.eaten.protein} g protein` : t.remaining.protein >= 0 ? `${t.remaining.protein} g protein to go` : `${-t.remaining.protein} g protein over the goal`,
-      ` · ${t.eaten.carbs} g carbs · ${t.eaten.fat} g fat eaten`,
+      ` · eaten: ${Math.round(t.eaten.carbs)} g carbs, ${Math.round(t.eaten.fat)} g fat`,
     ),
   );
 }
@@ -60,7 +61,7 @@ function meal(m: TodayMeal) {
     h('div', { className: 'grow' }, h('span', { className: 'who' }, cap(m.slot)), h('span', { className: 'meta' }, `${m.items.map((i) => i.name).join(', ')} · ${m.kcal} kcal`)),
     m.allLogged
       ? h('span', { className: 'done' }, '✓ Logged')
-      : textButton('check', 'Eaten', () => void act(key, 'today_eat_planned', { slot: m.slot }), { disabled: state.busy.has(key), label: `Log ${m.slot} as eaten` }),
+      : textButton(null, 'Ate it', () => void act(key, 'today_eat_planned', { slot: m.slot }), { className: 'action', disabled: state.busy.has(key), label: `Log ${m.slot} as eaten` }),
   );
 }
 
@@ -70,7 +71,7 @@ function again(q: TodayQuickAdd) {
     'li',
     { className: 'row' },
     h('div', { className: 'grow' }, h('span', { className: 'who' }, q.name), h('span', { className: 'meta' }, `${q.estimated ? '~' : ''}${q.grams} g · ${q.kcalRange ? `${q.kcal} kcal (${q.kcalRange.low} to ${q.kcalRange.high})` : `${q.kcal} kcal`} · ${q.protein} g protein`)),
-    textButton(null, 'Add', () => void act(key, 'today_quick_add', { entry_id: q.entryId }), { disabled: state.busy.has(key), label: `Log ${q.name} again` }),
+    textButton(null, 'Add', () => void act(key, 'today_quick_add', { entry_id: q.entryId }), { className: 'action', disabled: state.busy.has(key), label: `Log ${q.name} again` }),
   );
 }
 
@@ -82,7 +83,7 @@ function draw() {
   }
   const done = t.training.doneToday;
   const parts: (Node | null)[] = [
-    h('header', {}, h('h1', {}, 'Today'), h('span', { className: 'muted small' }, `${fmtDay(t.day, false)} · adds go to ${t.slot}`)),
+    h('header', {}, h('h1', {}, 'Today'), h('span', { className: 'muted small' }, `${fmtDay(t.day, false)} · adding to ${t.slot}`)),
     state.error ? h('p', { className: 'error', role: 'alert' }, state.error) : null,
     left(t),
     t.planned.length > 0 ? h('section', { className: 'card', 'aria-label': 'Planned meals' }, h('h2', {}, 'Planned'), h('ul', { className: 'rows' }, ...t.planned.map(meal))) : null,
@@ -95,7 +96,7 @@ function draw() {
       h('h2', {}, 'Water and steps'),
       h('p', { className: 'headline' }, `${t.waterMl.toLocaleString('en-US')} ml `, h('small', {}, t.waterGoalMl ? `of ${t.waterGoalMl.toLocaleString('en-US')} water` : 'water'), t.steps !== null ? h('span', {}, `  ${t.steps.toLocaleString('en-US')} `) : null, t.steps !== null ? h('small', {}, 'steps') : null),
       t.waterGoalMl ? h('div', { className: 'bar', role: 'img', 'aria-label': `${Math.min(100, Math.round((t.waterMl / t.waterGoalMl) * 100))} % of the water goal` }, h('i', { css: { width: `${Math.min(100, Math.round((t.waterMl / t.waterGoalMl) * 100))}%` } })) : null,
-      h('div', { className: 'choices' }, ...[250, 500].map((ml) => textButton(null, `+${ml} ml`, () => void act(`water:${ml}`, 'today_add_water', { ml }), { disabled: state.busy.has(`water:${ml}`), label: `Add ${ml} millilitres of water` }))),
+      h('div', { className: 'choices' }, ...[250, 500].map((ml) => textButton(null, `+${ml} ml`, () => void act(`water:${ml}`, 'today_add_water', { ml }), { className: 'action', disabled: state.busy.has(`water:${ml}`), label: `Add ${ml} millilitres of water` }))),
     ),
     h(
       'section',
@@ -118,7 +119,7 @@ function draw() {
                   // The coach's note is another person's text: drawn as text, never as markup.
                   a.note ? h('span', { className: 'meta' }, `“${a.note}”`) : null,
                 ),
-                textButton(null, a.started ? 'Ask Claude to open it' : 'Ask Claude to start it', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Start the workout my coach assigned: call start_workout with assignment_id ${a.assignmentId}.` }] }).catch(() => undefined), { label: `Ask Claude to start ${a.name}` }),
+                hasChat(app) && textButton(null, a.started ? 'Ask Claude to open it' : 'Ask Claude to start it', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Start the workout my coach assigned: call start_workout with assignment_id ${a.assignmentId}.` }] }).catch(() => undefined), { className: 'action', label: `Ask Claude to start ${a.name}` }),
               ),
             ),
           )
@@ -130,7 +131,7 @@ function draw() {
             `Suggested: ${t.training.suggested.name}, `,
             t.training.suggested.daysSince === null ? 'not done yet' : `${plural(t.training.suggested.daysSince, 'day')} since you did it`,
             '. ',
-            textButton(null, 'Ask Claude to start it', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Start my ${t.training.suggested!.name} workout: call start_workout with template_id ${t.training.suggested!.templateId}.` }] }).catch(() => undefined), { label: `Ask Claude to start ${t.training.suggested.name}` }),
+            hasChat(app) && textButton(null, 'Ask Claude to start it', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Start my ${t.training.suggested!.name} workout: call start_workout with template_id ${t.training.suggested!.templateId}.` }] }).catch(() => undefined), { className: 'action', label: `Ask Claude to start ${t.training.suggested.name}` }),
           )
         : null,
     ),

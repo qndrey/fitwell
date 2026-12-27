@@ -239,7 +239,7 @@ export function openGroups(steps: Step[], which: 'notDone' | 'skipped', withWarm
     const warm = s.ex.sets.filter((x) => x.warmup);
     const parts: string[] = [];
     const warmHits = withWarmups ? warm.filter(hit).map((x) => warm.indexOf(x) + 1) : [];
-    if (warmHits.length) parts.push(`warm-up${warmHits.length > 1 ? 's' : ''} ${warmHits.join(' and ')}`);
+    if (warmHits.length) parts.push(warmHits.length > 1 ? `${warmHits.length} warm-ups` : `warm-up ${warmHits[0]}`);
     const hits = working.filter(hit);
     if (hits.length === 1) parts.push(`set ${working.indexOf(hits[0]!) + 1}`);
     else if (hits.length > 1) parts.push(`${hits.length} sets`);

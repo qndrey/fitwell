@@ -48,6 +48,26 @@ describe('adding to a workout in progress', () => {
     expect(new Set(ids(after)).size).toBe(ids(after).length);
   });
 
+  it('takes back an addition while nothing of it is logged, and offers recent exercises before anything is typed', async () => {
+    const plan = await start();
+    const squat = plan.exercises[0]!;
+    const set = await call(client, 'add_set', { workoutId: plan.workoutId, exerciseId: squat.uid });
+    const before = planOf(set).exercises[0]!.sets.length;
+    const undone = await call(client, 'remove_from_workout', { workoutId: plan.workoutId, exerciseIds: [squat.uid], setId: set.data.added });
+    expect(planOf(undone).exercises[0]!.sets).toHaveLength(before - 1);
+
+    const one = planOf(await call(client, 'add_to_workout', { workoutId: plan.workoutId, exercise_id: 'ex:Pullups' })).exercises[1]!;
+    expect(planOf(await call(client, 'remove_from_workout', { workoutId: plan.workoutId, exerciseIds: [one.uid] })).exercises).toHaveLength(1);
+    // The only exercise stays, and so does anything logged.
+    expect((await call(client, 'remove_from_workout', { workoutId: plan.workoutId, exerciseIds: [squat.uid] })).isError).toBe(true);
+    await call(client, 'log_set', { workoutId: plan.workoutId, setId: squat.sets[0]!.id, reps: 5, weightKg: 80 });
+    expect((await call(client, 'remove_from_workout', { workoutId: plan.workoutId, exerciseIds: [squat.uid], setId: squat.sets[0]!.id })).isError).toBe(true);
+
+    await call(client, 'log_past_workout', { day: new Date().toISOString().slice(0, 10), name: 'Arms', minutes: 30, exercises: [{ id: 'ex:Barbell_Curl', sets: [{ reps: 10, weight_kg: 20 }] }] });
+    const found = (await call(client, 'find_exercises_to_add', { workoutId: plan.workoutId, query: '' })).data as { exercises: { id: string }[] };
+    expect(found.exercises.map((e) => e.id)).toContain('ex:Barbell_Curl');
+  });
+
   it('refuses a finished workout and more than the limit', async () => {
     const plan = await start();
     for (let i = 0; i < 18; i++) await call(client, 'add_set', { workoutId: plan.workoutId, exerciseId: plan.exercises[0]!.uid });

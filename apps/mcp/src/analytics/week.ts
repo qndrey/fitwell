@@ -13,13 +13,13 @@ export type WeekDeps = ShoppingDeps & { workouts: WorkoutData; programs: Program
 const weekday = (d: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 const minutesOf = (w: Workout) => w.cardio?.durationMin ?? w.session?.durationMin ?? (w.startedAt && w.finishedAt ? Math.round((w.finishedAt - w.startedAt) / 60000) : null);
 
-/** One week: the training (program or saved workouts, and what was done), the meal plan and its shopping list. `week` is a Monday; default this week, or the next when only that one has a meal plan. */
+/** One week: the training (program or saved workouts, and what was done), the meal plan and its shopping list. `week` is a Monday; default this week. */
 export async function buildWeek(deps: WeekDeps, week?: string): Promise<WeekData> {
   const { data, plans, workouts, programs, households } = deps;
   const today = todayIn((await data.profile()).timeZone);
   const thisWeek = weekStart(today);
   const next = addDays(thisWeek, 7);
-  const w = week ?? (!(await plans.plan(thisWeek)) && (await plans.plan(next)) ? next : thisWeek);
+  const w = week ?? thisWeek;
 
   const lib = new Map((await loadExercises()).exercises.map((e) => [e.ref, e.name]));
   const lines = (items: TemplateExercise[]) => items.map((e) => `${lib.get(e.id) ?? e.id} ${e.sets}×${e.seconds ? `${e.seconds} s` : e.reps}`);
@@ -52,7 +52,8 @@ export async function buildWeek(deps: WeekDeps, week?: string): Promise<WeekData
 
   const meals = await buildMealPlan({ data, plans, households }, w);
   const plan = meals ? await plans.plan(w) : null;
-  const shopping = plan ? await buildShopping(deps, { week_start: w }) : null;
+  // A week that follows the household's plan shops from the household's list, with its ticks.
+  const shopping = plan ? await buildShopping(deps, { week_start: w, ...(meals?.household ? { household: true } : {}) }) : null;
 
   return {
     weekStart: w,

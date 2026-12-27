@@ -4,6 +4,7 @@ import type { CoachRoster, RosterPerson, RosterTrainee } from '../../src/analyti
 import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
 import { textButton } from '../shared/icons';
+import { hasChat } from '../shared/chat';
 
 const state = { roster: null as CoachRoster | null, error: '' };
 
@@ -60,7 +61,7 @@ function card(t: RosterTrainee, today: string): Node {
       ? h('p', { className: 'stat' }, t.food && t.food.loggedDays > 0 ? `Food: logged ${t.food.loggedDays} of the last 7 days, averaging ${n0(t.food.kcal ?? 0)}${t.food.goalKcal ? ` of ${n0(t.food.goalKcal)}` : ''} kcal and ${n0(t.food.proteinG ?? 0)}${t.food.goalProteinG ? ` of ${n0(t.food.goalProteinG)}` : ''} g protein` : 'Food: nothing logged in the last 7 days')
       : null,
     t.targetsWaiting ? h('p', { className: 'meta' }, 'Targets proposed, not answered yet.') : null,
-    textButton(null, 'Ask Claude to review', () => review(t), { label: `Ask Claude to review how ${name(t.who)} is doing` }),
+    hasChat(app) && textButton(null, 'Ask Claude to review', () => review(t), { className: 'action', label: `Ask Claude to review how ${name(t.who)} is doing` }),
   );
 }
 

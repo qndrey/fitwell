@@ -24,4 +24,9 @@ section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); 
 .item .what { overflow-wrap: anywhere; }
 .item[aria-checked='true'] .what { text-decoration: line-through; color: var(--muted); }
 .item .amount { font-weight: 600; white-space: nowrap; }
-.ask { justify-self: start; padding: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.ask { justify-self: start; font-weight: 600; }
+
+/* A past day is one line until it is opened. */
+.pastday > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); cursor: pointer; }
+.pastday > summary > span:first-child::before { content: '▸ '; }
+.pastday[open] > summary > span:first-child::before { content: '▾ '; }

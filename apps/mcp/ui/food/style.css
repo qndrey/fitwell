@@ -42,7 +42,7 @@ p { margin: 0; }
 
 .items { border-top: 1px solid var(--border); padding: var(--s2) 0 0; display: grid; gap: 6px; margin: 0; list-style: none; }
 .items li { display: grid; grid-template-columns: 1fr auto; gap: 10px; font-size: var(--fs-small); }
-.items .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.items .nm { overflow-wrap: anywhere; }
 .items .kc { color: var(--muted); }
 .warn { border: 1px solid var(--color-border-danger, var(--danger)); border-radius: var(--radius-sm); padding: var(--s2); font-size: var(--fs-small); display: grid; gap: 2px; }
 

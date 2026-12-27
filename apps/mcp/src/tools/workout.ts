@@ -807,7 +807,11 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
       const profile = await data.profile();
       const hurt = await activeInjuries(profile.timeZone);
       const q = query.trim();
-      const hits = q ? plainFirst(q, searchExercises(index, lib.exercises, { query: q }, 60)) : [];
+      // Nothing typed yet: what they trained lately, so the panel never opens empty.
+      const today = todayIn(profile.timeZone);
+      const inIt = new Set(w.exercises.map((e) => e.exerciseRef));
+      const lately = q ? [] : (await workouts.between(addDays(today, -60), today)).flatMap((x) => (x.type === 'strength' ? x.exercises.map((e) => e.exerciseRef) : []));
+      const hits = q ? plainFirst(q, searchExercises(index, lib.exercises, { query: q }, 60)) : [...new Set(lately)].filter((id) => !inIt.has(id)).flatMap((id) => byId.get(id) ?? []);
       // Equipment they have comes first; what is left still shows, because they asked for it by name.
       const kit = (s: string) => s.trim().toLowerCase().replace(/s$/, '');
       const have = new Set(profile.equipment.map(kit));
@@ -866,6 +870,31 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
       const exercises = [...w.exercises, ...added];
       await workouts.saveExercises(workoutId, exercises);
       return json({ added: added.map((x) => x.uid), workout: await planOf({ ...w, exercises }) });
+    },
+  );
+
+  registerAppTool(
+    server,
+    'remove_from_workout',
+    {
+      title: 'Take back an addition',
+      description: 'Called by the workout player to undo what was just added: one set (give its id), or whole exercises. Anything already logged stays.',
+      inputSchema: z.object({ workoutId: z.uuid(), exerciseIds: z.array(z.string().max(20)).min(1).max(MAX_EXERCISES), setId: z.string().max(20).optional() }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      _meta: { ui: { resourceUri: WORKOUT_VIEW_URI, visibility: ['app'] } },
+    },
+    async ({ workoutId, exerciseIds, setId }) => {
+      const w = await inProgress(workoutId);
+      if (!w) return toolError('No such workout in progress.');
+      const chosen = w.exercises.filter((e) => exerciseIds.includes(e.uid ?? ''));
+      const logged = chosen.flatMap((e) => e.sets).filter((s) => (setId ? s.id === setId : true) && s.done !== false);
+      if (logged.length) return toolError('That is already logged, so it stays.');
+      const exercises = setId
+        ? w.exercises.map((e) => (exerciseIds.includes(e.uid ?? '') ? { ...e, sets: e.sets.filter((s) => s.id !== setId) } : e))
+        : w.exercises.filter((e) => !exerciseIds.includes(e.uid ?? ''));
+      if (!exercises.length || exercises.some((e) => !e.sets.length)) return toolError('That is all there is of it.');
+      await workouts.saveExercises(workoutId, exercises);
+      return json({ workout: await planOf({ ...w, exercises }) });
     },
   );
 

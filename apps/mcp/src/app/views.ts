@@ -25,7 +25,7 @@ export const MINI_APP_VIEWS = {
     tool: 'start_workout',
     args: {},
     uri: 'ui://fitwell/workout.html',
-    tools: ['get_workout', 'set_rest', 'log_set', 'log_cardio_block', 'set_exercise_note', 'finish_workout', 'get_exercise_guide', 'get_substitutes', 'swap_exercise', 'add_set', 'find_exercises_to_add', 'add_to_workout'],
+    tools: ['get_workout', 'set_rest', 'log_set', 'log_cardio_block', 'set_exercise_note', 'finish_workout', 'get_exercise_guide', 'get_substitutes', 'swap_exercise', 'add_set', 'find_exercises_to_add', 'add_to_workout', 'remove_from_workout'],
   },
 } as const satisfies Record<string, MiniAppView>;
 

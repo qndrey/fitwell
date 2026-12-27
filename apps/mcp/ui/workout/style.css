@@ -176,3 +176,8 @@ html.fullscreen #app { display: flex; flex-direction: column; height: 100vh; hei
 html.fullscreen .head { flex: none; }
 html.fullscreen .track { flex: 1 1 auto; min-height: 0; height: auto !important; align-items: stretch; }
 html.fullscreen .slide { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
+
+.planname { font-weight: 600; overflow-wrap: anywhere; }
+.ovrow .sub .line { display: block; }
+.ovhead { flex-wrap: wrap; }
+.ovhead .planname { flex-basis: 100%; order: 1; }

@@ -30,7 +30,7 @@ export function registerWeekTools(server: McpServer, deps: WeekDeps) {
       description:
         'Opens one week on three tabs: the workout plan (the active program\'s sessions, or saved workouts, and what was trained), the meal prep plan (meals per day with calories and protein, and what to batch-cook) and the shopping list with tick boxes. ' +
         'Use it when they ask what the week looks like, for "my week", or to check the workout plan, meal plan and shopping list together. For only the meals use show_meal_plan, for only the list show_grocery_list. ' +
-        'Defaults to this week, or the next when only that one has a meal plan.' +
+        'Defaults to this week.' +
         VIEW_ONLY,
       inputSchema: input,
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },

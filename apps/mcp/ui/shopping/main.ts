@@ -29,7 +29,7 @@ function itemRow(d: ShoppingData, item: ShoppingData['sections'][number]['items'
     h('span', { className: 'box', 'aria-hidden': 'true' }, item.checked && icon('check')),
     h('span', { className: 'what' }, item.name, item.cooked && h('span', { className: 'muted small' }, ' (cooked weight)')),
     h('span', { className: 'amount' }, item.buy),
-    item.usedIn.length > 0 && h('span', { className: 'where' }, item.usedIn.join(', ')),
+    item.usedIn.length > 0 && h('span', { className: 'where' }, item.usedIn.length > 2 ? `For ${item.usedIn.length} meals` : item.usedIn.join(', ')),
   );
 }
 

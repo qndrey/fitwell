@@ -12,7 +12,7 @@ import { icon, type IconName } from '../shared/icons';
 import { caption, empty, heading, hrow, subhead, tint, toggle } from '../shared/blocks';
 
 const RANGES = [{ days: 30, short: '30d', long: '30 days' }, { days: 90, short: '90d', long: '90 days' }, { days: 365, short: '1y', long: '1 year' }] as const;
-type CardKey = 'weight' | 'nutrition' | 'energy' | 'training' | 'volume' | 'strength' | 'habits' | 'measures';
+type CardKey = 'weight' | 'nutrition' | 'training' | 'strength' | 'habits' | 'measures';
 const state = { progress: null as Progress | null, days: 90 as number, loading: false, error: '', cardKey: 'weight' as CardKey, openLift: '', measure: '', habit: 'sleep' as 'sleep' | 'steps' | 'water', volume: 'sets' as 'sets' | 'volume' };
 
 const root = document.getElementById('app')!;
@@ -172,17 +172,15 @@ function nutritionCard(p: Progress): Built {
   };
 }
 
-function energyCard(p: Progress): Built {
+function energyCard(p: Progress) {
   const v = energyView(p.energy);
   const name = 'Energy';
-  if (v.empty) return { key: 'energy', name, body: [heading(name), empty(v.empty), v.reason && empty(v.reason)] };
+  if (v.empty) return { name, body: [heading(name), empty(v.empty), v.reason && empty(v.reason)] };
   const top = Math.max(v.burned ?? 0, v.eaten ?? 0, 1);
   const bar = (label: string, kcal: number, cls: string) =>
     h('div', { className: 'row' }, h('span', { className: 'name' }, label), h('span', { className: 'val' }, `~${num(kcal, 0)} kcal`), h('div', { className: `meter ${cls}`, 'aria-hidden': 'true' }, h('span', { css: { width: `${Math.round((kcal / top) * 100)}%` } })));
   return {
-    key: 'energy',
     name,
-    say: v.headline,
     body: [
       heading(name),
       tint(null, null, h('p', { className: 'lead' }, v.headline), h('div', { className: 'rows' }, v.eaten !== null && bar('Eaten (average)', v.eaten, 'eaten'), bar('Burned (estimate)', v.burned!, 'burned'))),
@@ -218,11 +216,11 @@ function trainingCard(p: Progress): Built {
   };
 }
 
-function volumeCard(p: Progress): Built {
+function volumeCard(p: Progress) {
   const t = p.training;
   const name = 'Volume';
   const total = t.sessions.strength + t.sessions.cardio + t.sessions.session;
-  if (total === 0) return { key: 'volume', name, body: [heading(name), empty('No workouts in this period. Tell Claude about a workout to start the chart.')] };
+  if (total === 0) return { name, body: [heading(name), empty('No workouts in this period. Tell Claude about a workout to start the chart.')] };
   const chart = volumeChart(p);
   const { low, high } = WEEKLY_SET_RANGE;
   const scale = Math.max(high * 1.1, ...t.setsPerWeekByMuscle.map((m) => m.sets)); // room past 20, so its tick is inside the bar
@@ -230,7 +228,6 @@ function volumeCard(p: Progress): Built {
   const tick = (at: number, of: number) => h('i', { className: 'tick', css: { left: `${(at / of) * 100}%` } });
   const partial = t.weeks.some((w) => w.partial) ? ' · outline: week not complete' : '';
   return {
-    key: 'volume',
     name,
     body: [
       heading(name),
@@ -333,9 +330,15 @@ function habitsCard(p: Progress): Built | null {
 
 // ---------- the pager ----------
 /** The glyph of each card's tab: the card's name is the tab's name, and the label row under the strip names the chosen one. */
-const TAB_ICON: Partial<Record<string, IconName>> = { weight: 'weight', nutrition: 'utensils', energy: 'flame', training: 'dumbbell', volume: 'bars', strength: 'trending-up', habits: 'list-check', measures: 'ruler' };
+const TAB_ICON: Partial<Record<string, IconName>> = { weight: 'weight', nutrition: 'utensils', training: 'dumbbell', strength: 'trending-up', habits: 'list-check', measures: 'ruler' };
 
-const cardsOf = (p: Progress): Built[] => [weightCard(p), nutritionCard(p), energyCard(p), trainingCard(p), volumeCard(p), strengthCard(p), habitsCard(p), measuresCard(p)].filter((c): c is Built => c !== null);
+/** A card with more on it: what belongs to the same subject shares its tab, so the tabs stay wide enough to tap. */
+const plus = (card: Built, more: { name: string; body: Child[] } | null): Built => (more ? { ...card, body: [...card.body, subhead(more.name), ...more.body.slice(1)] } : card);
+const cardsOf = (p: Progress): Built[] => {
+  const t = p.training.sessions;
+  const trained = t.strength + t.cardio + t.session > 0;
+  return [plus(weightCard(p), energyCard(p)), nutritionCard(p), plus(trainingCard(p), trained ? volumeCard(p) : null), strengthCard(p), habitsCard(p), measuresCard(p)].filter((c): c is Built => c !== null);
+};
 
 const rangeText = (p: Progress) => `${rangeLabel(startOf(p), p.to)}${startOf(p) > p.from ? ' · since your first log' : ''}`;
 

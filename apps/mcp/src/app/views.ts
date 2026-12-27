@@ -17,6 +17,8 @@ export const MINI_APP_VIEWS = {
   dashboard: { label: 'Dashboard', tool: 'show_dashboard', args: { days: 90 }, uri: 'ui://fitwell/dashboard.html', tools: ['get_dashboard_data'] },
   review: { label: 'Weekly review', tool: 'show_weekly_review', args: {}, uri: 'ui://fitwell/review.html', tools: ['get_review_data'] },
   meal_plan: { label: 'Meal plan', tool: 'show_meal_plan', args: {}, uri: 'ui://fitwell/mealplan.html', tools: ['get_meal_plan_data', 'plan_eat_meal', 'plan_swap_recipe', 'plan_copy_meal', 'plan_repeat_day'] },
+  week: { label: 'Week plan', tool: 'show_week', args: {}, uri: 'ui://fitwell/week.html', tools: ['get_week_data', 'set_grocery_checked'] },
+  shopping: { label: 'Shopping list', tool: 'show_grocery_list', args: {}, uri: 'ui://fitwell/shopping.html', tools: ['set_grocery_checked'] },
   muscles: { label: 'Muscle map', tool: 'show_muscle_map', args: { weeks: 4 }, uri: 'ui://fitwell/exercise.html', tools: ['get_muscle_map'] },
   lift: { label: 'Lift progress', tool: 'show_lift_progress', args: {}, uri: 'ui://fitwell/lift.html', tools: [] },
   // The workout player. What it starts comes in the address (see workoutStartArgs); the tools are the ones the player calls itself, all on the person's own workout.
@@ -25,7 +27,7 @@ export const MINI_APP_VIEWS = {
     tool: 'start_workout',
     args: {},
     uri: 'ui://fitwell/workout.html',
-    tools: ['get_workout', 'set_rest', 'log_set', 'log_cardio_block', 'set_exercise_note', 'finish_workout', 'get_exercise_guide', 'get_substitutes', 'swap_exercise'],
+    tools: ['get_workout', 'set_rest', 'log_set', 'log_cardio_block', 'set_exercise_note', 'finish_workout', 'get_exercise_guide', 'get_substitutes', 'swap_exercise', 'add_set', 'find_exercises_to_add', 'add_to_workout', 'remove_from_workout'],
   },
 } as const satisfies Record<string, MiniAppView>;
 

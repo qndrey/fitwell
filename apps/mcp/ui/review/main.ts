@@ -10,7 +10,7 @@ import { notesCard } from '../shared/notes';
 import { icon, type IconName } from '../shared/icons';
 import { addDays, CONFIDENCE_WORD, gain, mondayOf, monthTitle, shortName, weekTitle } from './copy';
 
-type CardKey = 'week' | 'training-notes' | 'nutrition-notes' | 'food' | 'training' | 'muscles' | 'body' | 'energy' | 'consider';
+type CardKey = 'week' | 'food' | 'training' | 'muscles' | 'body' | 'consider';
 const state = { review: null as WeekReview | null, cardKey: 'week' as CardKey, loading: false, error: '' };
 /** What the numbers are compared with, in the review's own words. */
 const against = () => (state.review?.period === 'month' ? 'the 4 weeks before' : 'last week');
@@ -61,7 +61,8 @@ function weekCard(r: WeekReview): Built {
   };
 }
 
-const notesBuilt = (key: 'training-notes' | 'nutrition-notes', name: string, r: WeekReview): Built => ({ key, name, body: notesCard(name, key === 'training-notes' ? r.notes.training : r.notes.nutrition, r.period) });
+/** The written note about this subject, under its numbers. */
+const noteOn = (name: string, note: WeekReview['notes']['training'], period: WeekReview['period']): Child[] => [subhead(name), ...notesCard(name, note, period).slice(1)];
 
 function foodCard(r: WeekReview): Built {
   const n = r.nutrition;
@@ -147,16 +148,14 @@ function bodyCard(r: WeekReview): Built {
   };
 }
 
-function energyCard(r: WeekReview): Built {
+function energyCard(r: WeekReview) {
   const en = r.energy;
   const name = 'Energy';
-  if (en.expenditureKcal === null) return { key: 'energy', name, body: [heading(name), tint(MISSING, 'No estimate yet.'), empty(en.reason ?? 'It needs about 4 weeks of logged food and weigh-ins.')] };
+  if (en.expenditureKcal === null) return { name, body: [heading(name), tint(MISSING, 'No estimate yet.'), empty(en.reason ?? 'It needs about 4 weeks of logged food and weigh-ins.')] };
   const number = `${num(en.expenditureKcal)} kcal`;
   const word = en.confidence ? CONFIDENCE_WORD[en.confidence] : 'rough';
   return {
-    key: 'energy',
     name,
-    say: `${number} burned a day`,
     body: [
       heading(name),
       tint(number, `burned a day, ${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word} estimate · ${en.daysCounted} days, ${en.weighIns} weigh-ins`),
@@ -182,7 +181,16 @@ function considerCard(r: WeekReview): Built {
   };
 }
 
-const cardsOf = (r: WeekReview): Built[] => [weekCard(r), notesBuilt('training-notes', 'Training notes', r), notesBuilt('nutrition-notes', 'Nutrition notes', r), foodCard(r), trainingCard(r), musclesCard(r), bodyCard(r), energyCard(r), considerCard(r)];
+/** A card with more on it: what belongs to the same subject shares its tab, so the tabs stay wide enough to tap. */
+const plus = (card: Built, ...more: Child[]): Built => ({ ...card, body: [...card.body, ...more] });
+const cardsOf = (r: WeekReview): Built[] => [
+  weekCard(r),
+  plus(foodCard(r), ...noteOn('Nutrition notes', r.notes.nutrition, r.period)),
+  plus(trainingCard(r), ...noteOn('Training notes', r.notes.training, r.period)),
+  musclesCard(r),
+  plus(bodyCard(r), subhead('Energy'), ...energyCard(r).body.slice(1)),
+  considerCard(r),
+];
 
 // ---------- the pager ----------
 const titleOf = (r: WeekReview) => (r.period === 'month' ? monthTitle(lastWeekOf(r), today()) : weekTitle(r.weekStart, today()));
@@ -200,8 +208,7 @@ function periodButtons(r: WeekReview) {
 }
 
 /** The glyph of each card's tab: the card's name is the tab's name, and the label row under the strip names the chosen one. */
-const TAB_ICON: Record<CardKey, IconName> = { week: 'calendar', 'training-notes': 'dumbbell', 'nutrition-notes': 'utensils', food: 'bars', training: 'trending-up',
-  muscles: 'dumbbell', body: 'heart-pulse', energy: 'flame', consider: 'lightbulb' };
+const TAB_ICON: Record<CardKey, IconName> = { week: 'calendar', food: 'utensils', training: 'dumbbell', muscles: 'bars', body: 'heart-pulse', consider: 'lightbulb' };
 
 /** Previous, this week and next, at the bottom of every card. An ended button is aria-disabled: it keeps its place and does nothing. */
 function dock(r: WeekReview) {

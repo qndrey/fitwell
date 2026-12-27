@@ -29,8 +29,9 @@ describe('the meal plan view', () => {
     const v = await openView(mealplanHtml, result(plan));
     await pwExpect(v.frame.getByRole('heading', { name: 'Meal plan', exact: true })).toBeVisible();
     await pwExpect(v.frame.getByText(/goal 2,300 kcal · 150 g protein a day/)).toBeVisible();
+    await v.frame.locator('.pastday > summary').click(); // Monday is past: one line until opened
     await pwExpect(v.frame.getByText('Dinner: Salmon with potatoes')).toBeVisible();
-    await pwExpect(v.frame.getByText('✓ Eaten')).toBeVisible(); // Monday's only
+    await pwExpect(v.frame.getByText('✓ Logged')).toBeVisible(); // Monday's only
     await pwExpect(v.frame.getByText('Lunch: Chicken and rice (2 servings)')).toBeVisible();
     await pwExpect(v.frame.getByText('2,290 kcal · 145 g protein')).toBeVisible();
     await pwExpect(v.frame.getByText('on the calorie goal · protein on goal')).toBeVisible();
@@ -60,6 +61,7 @@ describe('the meal plan view', () => {
   it('shows each member\'s portion for a household week, and says that changing a meal makes the week one\'s own', async () => {
     const household: MealPlanView = { ...plan, household: { members: [{ label: 'ana@example.com', portion: 1, you: true }, { label: 'bo.lifts', portion: 0.5, you: false }] }, days: plan.days.map((d) => ({ ...d, meals: d.meals.map((m) => ({ ...m, memberKcal: [m.kcal, Math.round(m.kcal / 2)] })) })) };
     const v = await openView(mealplanHtml, result(household));
+    await v.frame.locator('.pastday > summary').click();
     await pwExpect(v.frame.getByText('You (1): 860 kcal · bo.lifts (0.5): 430 kcal')).toBeVisible();
     await pwExpect(v.frame.getByText(/Follows your household's plan, for you \(1\), bo.lifts \(0.5\)\. Changing a meal makes this week yours alone/)).toBeVisible();
     const plain = await openView(mealplanHtml, result(plan));

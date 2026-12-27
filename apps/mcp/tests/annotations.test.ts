@@ -9,6 +9,7 @@ const DESTRUCTIVE = [
   'delete_item',
   'delete_my_account',
   'edit_food_entry', // changes a logged entry
+  'remove_logged_food', // the food view's Undo
   'edit_workout_set', // changes a logged set
   'end_injury', // sets the end day of a saved injury
   'decline_household_invite', // deletes an invitation

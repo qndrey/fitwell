@@ -7,6 +7,7 @@ import { UserData } from './data/userData';
 import type { User } from './data/users';
 import { WorkoutData } from './data/workoutData';
 import { SERVER_INSTRUCTIONS, withRoles } from './instructions';
+import { skills } from './skills';
 import { registerAccountTools } from './tools/account';
 import { registerCookTools } from './tools/cook';
 import { registerDeleteTool } from './tools/deleteItem';
@@ -22,6 +23,7 @@ import { registerProgramTools } from './tools/programs';
 import { registerInjuryTools } from './tools/injuries';
 import { registerMealPlanTools } from './tools/mealPlan';
 import { registerTodayTools } from './tools/today';
+import { registerWeekTools } from './tools/week';
 import { registerStreakTools } from './tools/streaks';
 import { FriendsData } from './data/friends';
 import { ChallengeData } from './data/challenges';
@@ -83,7 +85,7 @@ export interface ServerDeps {
 
 /** A fresh server per request (stateless serving); module-level caches keep the datasets warm between requests. */
 export async function createServer(deps: ServerDeps): Promise<McpServer> {
-  const full = new McpServer({ name: 'fitwell', title: 'Fitwell', version: '0.2.0' }, { instructions: SERVER_INSTRUCTIONS });
+  const full = new McpServer({ name: 'fitwell', title: 'Fitwell', version: '0.2.0' }, { instructions: SERVER_INSTRUCTIONS, ...(deps.onlyTools ? {} : { extensions: [await skills()] }) });
   const mcp = deps.onlyTools ? restrictTools(full, deps.onlyTools) : full;
   const data = new UserData(deps.db, deps.user.id);
   const workouts = new WorkoutData(deps.db, deps.user.id);
@@ -132,6 +134,7 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerDeleteTool(server, { data, workouts, body, plans, injuries });
   registerTodayTools(server, { data, plans, workouts, body, coaching });
   registerMealPlanTools(server, { data, plans, households });
+  registerWeekTools(server, { off: deps.off, data, plans, households, workouts, programs });
   registerFriendTools(server, friends, nicknames);
   registerTransferTools(server, transfers);
   registerCoachingTools(server, coaching, data);

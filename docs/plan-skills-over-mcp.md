@@ -1,5 +1,7 @@
 # Plan: serve Fitwell's skills over MCP
 
+**Status:** the server part is built (`apps/mcp/src/skills`, SDK 2.6.0), with five skills: `getting-started`, `log-food`, `weekly-review`, `train` and `plan-week`. Still open: step 5 (trying it in the real apps) and the ChatGPT plugin route.
+
 Status: proposal, nothing built. Written 2026-12-19 for an implementing agent. Branch off `main`; do not mix it with other work.
 
 ## Goal

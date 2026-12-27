@@ -45,7 +45,7 @@ describe('the Today view', () => {
     await pwExpect(v.frame.getByText(/8,200/)).toBeVisible();
     await pwExpect(v.frame.getByText('Push day')).toBeVisible();
     await pwExpect(v.frame.getByText(/Suggested: Leg day, 9 days since you did it/)).toBeVisible();
-    await pwExpect(v.frame.getByText(/adds go to dinner/)).toBeVisible();
+    await pwExpect(v.frame.getByText(/adding to dinner/)).toBeVisible();
   }, 30_000);
 
   it('one tap logs a planned meal and shows the fresh day', async () => {

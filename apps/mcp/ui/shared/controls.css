@@ -16,6 +16,8 @@ button:disabled { cursor: default; opacity: 0.45; }
 
 .quiet { display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); min-width: var(--h-secondary); min-height: var(--h-secondary); padding: 0 var(--s2); color: var(--muted); white-space: nowrap; }
 .quiet:hover, .quiet[aria-pressed='true'] { color: var(--text); }
+/* An action on the person's data ("Ate it", "Add", "Kudos"): a flat tint, so it never reads as a label. */
+.quiet.action { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); }
 /* A word inside a sentence ("Change", "Try again") reads as a link. */
 .quiet.inline { min-width: 0; text-decoration: underline; text-underline-offset: 2px; }
 

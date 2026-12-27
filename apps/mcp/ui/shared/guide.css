@@ -24,3 +24,5 @@
 .guide .motion-controls { display: flex; justify-content: flex-end; gap: 0; flex-wrap: wrap; }
 .guide .sw.hot { background: #e4572e; }
 .guide .sw.warm { background: #e4572e; opacity: 0.45; }
+.guide .sw.hollow, .musclemap .sw.hollow { border: 1.5px solid var(--muted); }
+.guide details.more > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: var(--fs-small, 13px); }

@@ -98,6 +98,14 @@ ol.sets { list-style: none; margin: 0; padding: 0; display: grid; grid-template-
 li.editor { display: grid; gap: var(--s2); padding: 10px var(--s3); border: 0; border-radius: var(--radius-sm); background: var(--surface); }
 li.zonerow { display: block; padding: var(--s1) 0; border-bottom: 0; }
 
+/* Add a set (under the sets) and add an exercise (Overview and Finish). */
+.addbtn { justify-self: start; min-height: var(--h-secondary); padding: 0; font-weight: 600; color: var(--text); }
+.addbox input { width: 100%; box-sizing: border-box; min-height: var(--h-secondary); font: inherit; font-size: max(1rem, 16px); color: inherit; background: transparent; border: 1px solid var(--border, currentColor); border-radius: var(--radius-sm); padding: 6px 10px; }
+.addbox input:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+.addsearch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); }
+.swaps button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.swaps button > span + span { flex: none; }
+
 /* the one tinted block of the exercise card */
 .zone { container-type: inline-size; display: grid; align-content: start; gap: var(--s2); min-height: var(--zone-h); padding: var(--s3); border: 0; border-radius: var(--radius); background: var(--surface); }
 .zone.auto { min-height: 0; }
@@ -168,3 +176,8 @@ html.fullscreen #app { display: flex; flex-direction: column; height: 100vh; hei
 html.fullscreen .head { flex: none; }
 html.fullscreen .track { flex: 1 1 auto; min-height: 0; height: auto !important; align-items: stretch; }
 html.fullscreen .slide { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
+
+.planname { font-weight: 600; overflow-wrap: anywhere; }
+.ovrow .sub .line { display: block; }
+.ovhead { flex-wrap: wrap; }
+.ovhead .planname { flex-basis: 100%; order: 1; }

@@ -328,11 +328,11 @@ describe('Specs: Overview, beat last (FR15)', () => {
   const lt = '5 @ 80, 5 @ 80, 5 @ 80 kg (2026-10-09)';
 
   it('is a plain rep difference when weight is equal', () => {
-    expect(beatLast(ex('Squat', [set('1', { targetReps: 6, weightKg: 80 })], { lastTime: lt }))).toBe('beat last: +1 rep');
+    expect(beatLast(ex('Squat', [set('1', { targetReps: 6, weightKg: 80 })], { lastTime: lt }))).toBe('+1 rep on last time');
   });
 
   it('is a plain weight difference when reps are equal', () => {
-    expect(beatLast(ex('Squat', [set('1', { targetReps: 5, weightKg: 82.5 })], { lastTime: lt }))).toBe('beat last: +2.5 kg');
+    expect(beatLast(ex('Squat', [set('1', { targetReps: 5, weightKg: 82.5 })], { lastTime: lt }))).toBe('+2.5 kg on last time');
   });
 
   it('is omitted when the last-time text does not parse', () => {
@@ -342,15 +342,15 @@ describe('Specs: Overview, beat last (FR15)', () => {
 
   it('reads the server\'s grouped form, so a weighted lift gets "+2.5 kg"', () => {
     const grouped = '3×5 @ 80 kg (2026-10-09)';
-    expect(beatLast(ex('Squat', [set('1', { targetReps: 5, weightKg: 82.5 })], { lastTime: grouped }))).toBe('beat last: +2.5 kg');
-    expect(beatLast(ex('Squat', [set('1', { targetReps: 6, weightKg: 80 })], { lastTime: grouped }))).toBe('beat last: +1 rep');
+    expect(beatLast(ex('Squat', [set('1', { targetReps: 5, weightKg: 82.5 })], { lastTime: grouped }))).toBe('+2.5 kg on last time');
+    expect(beatLast(ex('Squat', [set('1', { targetReps: 6, weightKg: 80 })], { lastTime: grouped }))).toBe('+1 rep on last time');
     expect(beatLast(ex('Squat', [set('1', { targetReps: 5, weightKg: 80 })], { lastTime: grouped }))).toBeNull();
   });
 
   it('compares with the last set when the weights differed, and with reps for a grouped bodyweight form', () => {
-    expect(beatLast(ex('Squat', [set('1', { targetReps: 5, weightKg: 110 })], { lastTime: '5 @ 105, 4 @ 107.5 kg (2026-10-09)' }))).toBe('beat last: +2.5 kg');
+    expect(beatLast(ex('Squat', [set('1', { targetReps: 5, weightKg: 110 })], { lastTime: '5 @ 105, 4 @ 107.5 kg (2026-10-09)' }))).toBe('+2.5 kg on last time');
     const pushup = ex('Push-up', [set('1', { weightKg: undefined, targetReps: 12 })], { bodyweight: true, lastTime: '3×10 @ BW (2026-10-09)' });
-    expect(beatLast(pushup)).toBe('beat last: +2 reps');
+    expect(beatLast(pushup)).toBe('+2 reps on last time');
   });
 
   it('is omitted when today\'s target is not numeric', () => {

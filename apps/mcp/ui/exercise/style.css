@@ -4,8 +4,11 @@
 .musclemap .legend { margin: 0; display: flex; flex-wrap: wrap; gap: 4px var(--s3); font-size: var(--fs-label); }
 .musclemap .group h3 { margin: var(--s2) 0 var(--s1); font-size: var(--fs-small); color: var(--muted); }
 .musclemap .muscles { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.musclemap summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); min-height: var(--h-row-compact); cursor: pointer; }
-.musclemap summary .delta { flex-basis: 100%; margin: -4px 0 4px 20px; font-size: var(--fs-label); color: var(--muted); }
+.musclemap summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); min-height: 44px; cursor: pointer; }
+.musclemap summary::after { content: '▸'; color: var(--muted); }
+.musclemap details[open] > summary::after { content: '▾'; }
+.musclemap summary::after { order: 0; }
+.musclemap summary .delta { order: 1; flex-basis: 100%; margin: -4px 0 4px 20px; font-size: var(--fs-label); color: var(--muted); }
 .musclemap summary .sets { margin-left: auto; color: var(--muted); }
 .musclemap details p { margin: 0 0 6px 20px; }
 .musclemap .head { margin-right: calc(-1 * var(--s2)); }

@@ -4,6 +4,7 @@ import type { LiftProgress } from '../../src/analytics/types';
 import { crossesYear, fmtDay, lineChart, num } from '../shared/chart';
 import { dayNum } from '../shared/chartMath';
 import { h } from '../shared/dom';
+import { hasChat } from '../shared/chat';
 import { icon, textButton } from '../shared/icons';
 import { shortName } from '../shared/names';
 
@@ -97,7 +98,7 @@ function draw() {
         ),
       ),
     ]),
-    h('p', { className: 'muted small' }, 'Ask Claude for a progression plan.'),
+    ...(hasChat(app) ? [h('p', { className: 'muted small' }, 'Ask Claude for a progression plan.')] : []),
   );
 }
 

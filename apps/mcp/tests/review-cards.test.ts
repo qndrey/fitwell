@@ -23,7 +23,7 @@ const today = new Date().toISOString().slice(0, 10);
 const THIS_WEEK = mondayOf(today);
 const LAST_WEEK = addDays(THIS_WEEK, -7);
 const review = async (args: Record<string, unknown>) => ((await call(client, 'show_weekly_review', args)).data as unknown as { review: WeekReview }).review;
-const keys = (period: 'week' | 'month') => [['week', period === 'week' ? 'The week' : 'The 4 weeks'], ['training-notes', 'Training notes'], ['nutrition-notes', 'Nutrition notes'], ['food', 'Food'], ['training', 'Training'], ['body', 'Body'], ['energy', 'Energy'], ['consider', 'To consider']] as const;
+const keys = (period: 'week' | 'month') => [['week', period === 'week' ? 'The week' : 'The 4 weeks'], ['food', 'Food'], ['training', 'Training'], ['muscles', 'Muscles'], ['body', 'Body'], ['consider', 'To consider']] as const;
 
 /** Six weeks of food, weigh-ins, lifts that set records, sleep, steps and water. */
 async function seed() {
@@ -75,7 +75,7 @@ describe('review cards: height and dock (AC1, AC2)', () => {
       const v = await open(r, { width });
       await v.frame.locator('section.pcard').first().waitFor();
       const first = await sizes(v);
-      expect(first.cards).toHaveLength(9);
+      expect(first.cards).toHaveLength(6);
       expect(Math.min(...first.cards)).toBe(440); // --track-h
       expect(first.inner).toBe(0);
       for (const [key, name] of keys(period)) {
@@ -155,7 +155,7 @@ describe('review cards: paging (AC3)', () => {
     await v.frame.locator('section.pcard').first().waitFor();
     await v.frame.locator('section.pcard:not([inert])').getByRole('button', { name: 'Previous week' }).click();
     await pwExpect(v.frame.getByText('Could not load that week. Try again.')).toBeVisible();
-    await pwExpect(v.frame.locator('section.pcard')).toHaveCount(9);
+    await pwExpect(v.frame.locator('section.pcard')).toHaveCount(6);
     await pwExpect(v.frame.getByRole('button', { name: 'Week', exact: true })).toBeEnabled();
   }, 60_000);
 });
@@ -167,7 +167,7 @@ describe('review cards: structure (AC4)', () => {
     const v = await open(r);
     await v.frame.locator('section.pcard').first().waitFor();
     for (const sel of ['.tiles', '.tabs', 'section.card', 'footer', '.nav']) await pwExpect(v.frame.locator(sel)).toHaveCount(0);
-    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 9');
+    await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 6');
     await pwExpect(v.frame.locator('section.pcard[data-key="week"] svg.chart')).toHaveCount(1);
     await pwExpect(v.frame.locator('.labelrow strong')).toHaveText('The week');
     await pwExpect(v.frame.locator('.labelrow')).toContainText('Last week');
@@ -175,33 +175,34 @@ describe('review cards: structure (AC4)', () => {
     await pwExpect(v.frame.locator('.labelrow strong')).toHaveText('Body');
     await pwExpect(v.frame.locator('.labelrow')).toContainText('vs last week');
     for (const row of ['Weigh-ins', 'Sleep', 'Steps', 'Water']) await pwExpect(body.locator('.hrow', { hasText: row })).toBeVisible();
-    await pwExpect(body.locator('.big')).toContainText('kg');
+    await pwExpect(body.locator('.big').first()).toContainText('kg');
     const food = await showCard(v, 'food', 'Food');
     await pwExpect(food.locator('.big')).toContainText('kcal');
     await pwExpect(food.getByText(/^a day · goal 2,300/)).toBeVisible();
     await pwExpect(food.locator('.hrow', { hasText: 'Days logged' })).toContainText(/\d of 7/);
     const training = await showCard(v, 'training', 'Training');
     await pwExpect(training.getByText(/strength · \d+ cardio/)).toBeVisible();
-    const energy = await showCard(v, 'energy', 'Energy');
-    await pwExpect(energy.locator('.big')).toHaveText(/kcal|–/);
+    await pwExpect(body.locator('h3', { hasText: 'Energy' })).toBeVisible(); // energy shares Body's tab
+    await pwExpect(body.locator('.big').last()).toHaveText(/kcal|–/);
     // no colour carries a meaning: changes are plain text
     await pwExpect(food.locator('.delta, .up, .down')).toHaveCount(0);
   }, 90_000);
 
-  it('has eight icon tabs that share the width, named like their cards, and a dock with chevron icons and no boxes', async () => {
+  it('has six icon tabs that share the width, named like their cards, and a dock with chevron icons and no boxes', async () => {
     await seed();
     const v = await open(await review({ week_start: LAST_WEEK }));
     await v.frame.locator('section.pcard').first().waitFor();
     const tabs = v.frame.locator('.strip.icons > .tab');
-    await pwExpect(tabs).toHaveCount(9);
-    await pwExpect(tabs.first()).toHaveAttribute('aria-label', 'The week, 1 of 9');
+    await pwExpect(tabs).toHaveCount(6);
+    await pwExpect(tabs.first()).toHaveAttribute('aria-label', 'The week, 1 of 6');
     for (const t of await tabs.all()) {
       expect((await t.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await t.boundingBox())!.width).toBeGreaterThanOrEqual(44);
       await pwExpect(t.locator('svg.icon')).toHaveAttribute('aria-hidden', 'true');
     }
     expect(await v.frame.locator('.strip').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
-    await pwExpect(v.frame.locator('[data-key=dock-prev] svg.icon')).toHaveCount(9); // the dock is on every card
-    await pwExpect(v.frame.locator('[data-key=dock-next] svg.icon')).toHaveCount(9);
+    await pwExpect(v.frame.locator('[data-key=dock-prev] svg.icon')).toHaveCount(6); // the dock is on every card
+    await pwExpect(v.frame.locator('[data-key=dock-next] svg.icon')).toHaveCount(6);
     const border = await v.frame.locator('[data-key=dock-this]').first().evaluate((e) => (globalThis as unknown as { getComputedStyle(el: unknown): { borderTopWidth: string } }).getComputedStyle(e).borderTopWidth);
     expect(border).toBe('0px'); // nothing is outlined
   }, 60_000);
@@ -212,7 +213,7 @@ describe('review cards: structure (AC4)', () => {
     await v.frame.locator('section.pcard').first().waitFor();
     await pwExpect(v.frame.locator('section.pcard[data-key="food"]')).toContainText('No food logged this week. Tell Claude what you eat to fill this card.');
     await pwExpect(v.frame.locator('section.pcard[data-key="training"]')).toContainText('No workouts logged this week.');
-    await pwExpect(v.frame.locator('section.pcard[data-key="body"] .big')).toHaveText('–');
+    await pwExpect(v.frame.locator('section.pcard[data-key="body"] .big').first()).toHaveText('–');
     await pwExpect(v.frame.locator('section.pcard[data-key="body"]')).toContainText('The average needs 3 weigh-ins in a week.');
     if (empty.inProgress) await pwExpect(v.frame.locator('.labelrow')).toContainText(/\d of 7 days/);
   }, 60_000);

@@ -1,5 +1,5 @@
 import { ACTIVITIES, SESSION_CATEGORIES } from '@fitwell/core/data/activities';
-import { loadExercises, substitutes, type Exercise } from '@fitwell/core/data/exercises';
+import { loadExercises, plainFirst, prepareExercises, searchExercises, substitutes, type Exercise } from '@fitwell/core/data/exercises';
 import { addDays, isDay } from '@fitwell/core/domain/dates';
 import { muscleCredit } from '../analytics/muscles';
 import { estimateKcal } from '@fitwell/core/domain/met';
@@ -241,6 +241,7 @@ interface History {
 export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps) {
   const lib = await loadExercises();
   const byId = new Map(lib.exercises.map((e) => [e.ref, e]));
+  const index = prepareExercises(lib.exercises);
   const { data, workouts, injuries, programs, coaching } = deps;
 
   /** The exercises of a plan that load an area the person said hurts (or that they said to avoid), with why, in their own words. Not a clearance: an exercise without a flag is not called safe. */
@@ -732,6 +733,168 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
       const exercises = w.exercises.map((x, k) => (k === i ? next : x));
       await workouts.saveExercises(workoutId, exercises);
       return json({ swapped: { from: old.exerciseName, to: next.exerciseName }, workout: await withCoach(toPlan({ ...w, exercises }, profile.gym, await bestsFor({ ...w, exercises }), await planContext(w, profile.weightKg)), coaching, w.id) });
+    },
+  );
+
+  /** The player's additions to a workout in progress: how many exercises one workout can hold, and working sets one exercise can have. */
+  const MAX_EXERCISES = 20;
+  const MAX_SETS = 20;
+  const inProgress = async (workoutId: string) => {
+    const w = await workouts.get(workoutId);
+    return w && w.type === 'strength' && w.finishedAt === null ? w : null;
+  };
+  const planOf = async (w: Workout) => {
+    const profile = await data.profile();
+    return withCoach(toPlan(w, profile.gym, await bestsFor(w), await planContext(w, profile.weightKg)), coaching, w.id);
+  };
+  /** The number in "e3": ids of new sets and exercises are built from it, so they stay unique in the workout. */
+  const uidNumber = (e: StoredExercise, i: number) => Number(/^e(\d+)$/.exec(e.uid ?? '')?.[1] ?? i + 1);
+
+  registerAppTool(
+    server,
+    'add_set',
+    {
+      title: 'Add a set',
+      description: 'Called by the workout player when the person wants one more set of an exercise: a working set with the same target as the last one, at the weight last used.',
+      inputSchema: z.object({ workoutId: z.uuid(), exerciseId: z.string().max(20) }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      _meta: { ui: { resourceUri: WORKOUT_VIEW_URI, visibility: ['app'] } },
+    },
+    async ({ workoutId, exerciseId }) => {
+      const w = await inProgress(workoutId);
+      if (!w) return toolError('No such workout in progress.');
+      const i = w.exercises.findIndex((x) => x.uid === exerciseId);
+      const e = w.exercises[i];
+      if (!e) return toolError('No such exercise in this workout.');
+      const working = e.sets.filter((s) => s.type === 'working');
+      if (working.length >= MAX_SETS) return toolError(`${e.exerciseName} already has ${MAX_SETS} sets.`);
+      const last = working.at(-1);
+      const done = working.filter((s) => s.done !== false).at(-1);
+      const n = uidNumber(e, i);
+      const next = 1 + Math.max(0, ...e.sets.map((s) => (s.type === 'working' ? Number(/\.(\d+)$/.exec(s.id)?.[1] ?? 0) : 0)));
+      const timed = e.mode === 'time';
+      const reps = timed ? 0 : (last?.targetReps ?? last?.reps ?? 8);
+      const seconds = timed ? (last?.targetSec ?? last?.durationSec ?? 30) : undefined;
+      const added: StoredSet = {
+        id: `s${n}.${next}`,
+        type: 'working',
+        reps,
+        targetReps: reps,
+        ...(seconds !== undefined ? { durationSec: seconds, targetSec: seconds } : {}),
+        weightKg: done?.weightKg ?? last?.weightKg ?? 0,
+        ...(last?.bodyweightKg ? { bodyweightKg: last.bodyweightKg } : {}),
+        done: false,
+      };
+      const exercises = w.exercises.map((x, k) => (k === i ? { ...x, sets: [...x.sets, added] } : x));
+      await workouts.saveExercises(workoutId, exercises);
+      return json({ added: added.id, workout: await planOf({ ...w, exercises }) });
+    },
+  );
+
+  registerAppTool(
+    server,
+    'find_exercises_to_add',
+    {
+      title: 'Exercises to add to a workout',
+      description: 'Called by the workout player when the person wants to add to the workout: library exercises matching what they typed (within their equipment), and their saved workouts.',
+      inputSchema: z.object({ workoutId: z.uuid(), query: z.string().max(60).default('') }),
+      annotations: { readOnlyHint: true },
+      _meta: { ui: { resourceUri: WORKOUT_VIEW_URI, visibility: ['app'] } },
+    },
+    async ({ workoutId, query }) => {
+      const w = await inProgress(workoutId);
+      if (!w) return toolError('No such workout in progress.');
+      const profile = await data.profile();
+      const hurt = await activeInjuries(profile.timeZone);
+      const q = query.trim();
+      // Nothing typed yet: what they trained lately, so the panel never opens empty.
+      const today = todayIn(profile.timeZone);
+      const inIt = new Set(w.exercises.map((e) => e.exerciseRef));
+      const lately = q ? [] : (await workouts.between(addDays(today, -60), today)).flatMap((x) => (x.type === 'strength' ? x.exercises.map((e) => e.exerciseRef) : []));
+      const hits = q ? plainFirst(q, searchExercises(index, lib.exercises, { query: q }, 60)) : [...new Set(lately)].filter((id) => !inIt.has(id)).flatMap((id) => byId.get(id) ?? []);
+      // Equipment they have comes first; what is left still shows, because they asked for it by name.
+      const kit = (s: string) => s.trim().toLowerCase().replace(/s$/, '');
+      const have = new Set(profile.equipment.map(kit));
+      const usable = new Set(hits.filter((x) => !have.size || have.has(kit(x.equipment)) || x.equipment === 'body only' || x.equipment === 'none').map((x) => x.ref));
+      const sorted = unflaggedFirst([...hits.filter((x) => usable.has(x.ref)), ...hits.filter((x) => !usable.has(x.ref))], hurt).slice(0, 8);
+      const templates = (await workouts.templates()).slice(0, 5);
+      return json({
+        exercises: sorted.map((x) => ({ id: x.ref, name: x.name, equipment: x.equipment === 'none' || x.equipment === 'body only' ? 'bodyweight' : x.equipment, ...(flagExercise(x, hurt).length ? { flagged: true } : {}) })),
+        templates: templates.map((t) => ({ id: t.id, name: t.name, exercises: t.exercises.length })),
+      });
+    },
+  );
+
+  registerAppTool(
+    server,
+    'add_to_workout',
+    {
+      title: 'Add to a workout',
+      description: 'Called by the workout player: appends one exercise (as many sets and reps as last time, else 3×10; weight from the progression) or every exercise of a saved workout to the workout in progress.',
+      inputSchema: z.object({ workoutId: z.uuid(), exercise_id: exerciseId.optional(), template_id: z.uuid().optional() }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      _meta: { ui: { resourceUri: WORKOUT_VIEW_URI, visibility: ['app'] } },
+    },
+    async ({ workoutId, exercise_id, template_id }) => {
+      const w = await inProgress(workoutId);
+      if (!w) return toolError('No such workout in progress.');
+      if (!exercise_id === !template_id) return toolError('Give exercise_id or template_id.');
+      let items: TemplateExercise[];
+      if (template_id) {
+        const t = await workouts.template(template_id);
+        if (!t) return toolError('That saved workout is not there any more.');
+        items = t.exercises.filter((x) => byId.has(x.id));
+        await workouts.touchTemplate(t.id);
+      } else {
+        if (!byId.has(exercise_id!)) return toolError(`Unknown exercise id ${exercise_id}.`);
+        const last = (await workouts.recentSessions([exercise_id!], 1, w.id)).get(exercise_id!)?.[0]?.exercise;
+        const working = last?.sets.filter((s) => s.done !== false && s.type === 'working') ?? [];
+        const seconds = last?.mode === 'time' ? (working[0]?.targetSec ?? working[0]?.durationSec) : undefined;
+        items = [{ id: exercise_id!, sets: working.length || 3, reps: seconds ? 0 : (working[0]?.targetReps ?? working[0]?.reps ?? 10), ...(seconds ? { seconds } : {}), restSec: last?.restSec ?? 90, warmup: false }];
+      }
+      if (w.exercises.length + items.length > MAX_EXERCISES) return toolError(`A workout holds ${MAX_EXERCISES} exercises at most.`);
+      const past = await history(items.map((x) => x.id), w.id);
+      const profile = await data.profile();
+      const first = 1 + Math.max(0, ...w.exercises.map(uidNumber));
+      // Supersets of an added saved workout get ids of their own, so they never join one already in the workout.
+      const added = normalizeSupersets(
+        items.map((item, k) => {
+          const built = buildExercise(item, first + k - 1, past.get(item.id)!, profile.weightKg, null, profile.gym);
+          return built.supersetId ? { ...built, supersetId: `${built.supersetId}-${first}` } : built;
+        }),
+        (() => {
+          let n = 0;
+          return () => `ss${first}.${++n}`;
+        })(),
+      ) as StoredExercise[];
+      const exercises = [...w.exercises, ...added];
+      await workouts.saveExercises(workoutId, exercises);
+      return json({ added: added.map((x) => x.uid), workout: await planOf({ ...w, exercises }) });
+    },
+  );
+
+  registerAppTool(
+    server,
+    'remove_from_workout',
+    {
+      title: 'Take back an addition',
+      description: 'Called by the workout player to undo what was just added: one set (give its id), or whole exercises. Anything already logged stays.',
+      inputSchema: z.object({ workoutId: z.uuid(), exerciseIds: z.array(z.string().max(20)).min(1).max(MAX_EXERCISES), setId: z.string().max(20).optional() }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      _meta: { ui: { resourceUri: WORKOUT_VIEW_URI, visibility: ['app'] } },
+    },
+    async ({ workoutId, exerciseIds, setId }) => {
+      const w = await inProgress(workoutId);
+      if (!w) return toolError('No such workout in progress.');
+      const chosen = w.exercises.filter((e) => exerciseIds.includes(e.uid ?? ''));
+      const logged = chosen.flatMap((e) => e.sets).filter((s) => (setId ? s.id === setId : true) && s.done !== false);
+      if (logged.length) return toolError('That is already logged, so it stays.');
+      const exercises = setId
+        ? w.exercises.map((e) => (exerciseIds.includes(e.uid ?? '') ? { ...e, sets: e.sets.filter((s) => s.id !== setId) } : e))
+        : w.exercises.filter((e) => !exerciseIds.includes(e.uid ?? ''));
+      if (!exercises.length || exercises.some((e) => !e.sets.length)) return toolError('That is all there is of it.');
+      await workouts.saveExercises(workoutId, exercises);
+      return json({ workout: await planOf({ ...w, exercises }) });
     },
   );
 

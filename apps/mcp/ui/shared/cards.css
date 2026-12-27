@@ -1,11 +1,12 @@
 /* The card pager (shared/cardPager.ts): header, strip, track, cards and the dock. */
-header.head { display: grid; gap: var(--s1); }
+/* minmax(0, 1fr): a long title must shorten with "…" and never widen the header, which would push › off the screen. */
+header.head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
 .titlebar { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
 .navbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; }
 .titleextra { flex: none; display: inline-flex; align-items: center; gap: var(--s1); }
 .navbtn .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .navbtn[aria-disabled='true'] { opacity: 0.3; cursor: default; }
-.titlebar strong { flex: 1 1 auto; min-width: 0; font-size: var(--fs-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titlebar strong { flex: 1 1 auto; min-width: 0; font-size: var(--fs-title); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .counter { flex: none; font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .strip { display: flex; align-items: center; gap: 2px; width: 100%; height: var(--h-strip); min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .strip:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
@@ -54,5 +55,5 @@ header.head { display: grid; gap: var(--s1); }
 /* The dock: the card's main action(s), at the bottom of every card (a short card's minimum height keeps it in the same place). */
 .dock { position: sticky; bottom: 0; z-index: 1; flex: none; margin-top: auto; display: grid; gap: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--border); background: var(--bg); }
 .dock.split { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-.dock > button { width: 100%; }
-.dock.stack button { white-space: nowrap; }
+.dock > button { width: 100%; padding-block: var(--s1); }
+.dock.stack button { min-width: 0; overflow-wrap: anywhere; }

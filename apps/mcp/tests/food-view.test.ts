@@ -44,6 +44,6 @@ describe('food summary', () => {
     const f = v.frame;
     await pwExpect(f.getByText('Calories today')).toBeVisible();
     await pwExpect(f.getByRole('img', { name: /calorie goal/ })).toHaveCount(0);
-    await pwExpect(f.getByText('No limits set. Ask Claude to set fibre or sugar goals.')).toBeVisible();
+    await pwExpect(f.getByText('No limits set. Ask Claude to set fiber or sugar goals.')).toBeVisible();
   }, 60_000);
 });

@@ -105,7 +105,7 @@ describe('muscle rows', () => {
     const sets = (n: number) => Array.from({ length: n }, () => ({ reps: 8, weight_kg: 40 }));
     for (const off of [-2, -3, -4]) expect((await call(client, 'log_past_workout', { day: addD(today, off), exercises: [{ id: BENCH, sets: sets(8) }, ...(off === -2 ? [{ id: 'ex:Barbell_Squat', sets: sets(4) }] : [])] })).isError).toBe(false);
     const v = await open(await progress(30));
-    const card = await showCard(v, 'volume', 'Volume');
+    const card = await showCard(v, 'training', 'Training');
     await pwExpect(card.getByText('Hard sets a week, by muscle')).toBeVisible();
     await pwExpect(card.getByText('Working sets')).toHaveCount(0);
     await pwExpect(card.locator('.row', { hasText: 'chest' })).toContainText('over 20');

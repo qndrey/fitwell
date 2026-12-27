@@ -231,6 +231,23 @@ export function registerFoodLogTools(server: McpServer, deps: FoodLogDeps) {
     },
   );
 
+  registerAppTool(
+    server,
+    'remove_logged_food',
+    {
+      title: 'Undo a logged meal',
+      description: 'Called by the food summary when the person taps Undo: removes the entries that were just logged.',
+      inputSchema: z.object({ ids: z.array(z.uuid()).min(1).max(100) }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+      _meta: { ui: { resourceUri: FOOD_VIEW_URI, visibility: ['app'] } },
+    },
+    async ({ ids }) => {
+      let removed = 0;
+      for (const id of ids) if (await data.deleteFoodEntry(id)) removed++;
+      return json({ removed });
+    },
+  );
+
   server.registerTool(
     'save_custom_food',
     {

@@ -68,7 +68,7 @@ const COACH_VIEW_NAMES = MINI_APP_VIEW_NAMES.filter((v) => v !== 'workout');
 const OPEN_VIEW: CoachTool = {
   name: 'open_view',
   description:
-    'Puts a button under your reply that opens one of the person\'s Fitwell views inside this chat: today (the day so far, the plan, the training), dashboard (progress charts), review (the weekly review), meal_plan (the week\'s meals), muscles (the muscle map) or lift (strength progress for one exercise: give exercise). ' +
+    'Puts a button under your reply that opens one of the person\'s Fitwell views inside this chat: today (the day so far, the plan, the training), dashboard (progress charts), review (the weekly review), meal_plan (the week\'s meals), week (the week\'s workouts, meals and shopping), shopping (the shopping list), muscles (the muscle map) or lift (strength progress for one exercise: give exercise). ' +
     'Use it when a view shows more than words can, after you have said the two or three things that matter. One or two buttons at most. Do not describe the view; say that the button is there.',
   inputSchema: { type: 'object', properties: { view: { type: 'string', enum: COACH_VIEW_NAMES }, exercise: { type: 'string', maxLength: LIFT_QUERY_MAX, description: 'For lift: the exercise by name, e.g. "bench press"' } }, required: ['view'], additionalProperties: false },
   destructive: false,

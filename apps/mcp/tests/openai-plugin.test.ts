@@ -2,10 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import worker from '../src/index';
+import { createTestEnv, ctx } from './support/env';
 import { assetInPackage, PLUGIN_DIR, validatePlugin } from '../scripts/openai-plugin';
 
 interface Manifest { extensions: { 'com.openai': { interface: Record<string, string> } } }
-interface McpConfig { mcpServers: { fitwell: { url: string } } }
+interface McpConfig { mcpServers: { fitwell: { url: string; extensions: { 'com.openai': { auth: Record<string, unknown> } } } } }
 const read = <T>(f: string) => JSON.parse(readFileSync(join(PLUGIN_DIR, f), 'utf8')) as T;
 
 describe('OpenAI plugin package', () => {
@@ -19,6 +21,26 @@ describe('OpenAI plugin package', () => {
     expect(ui.termsOfServiceURL).toBe('https://mcp.fitwell.fyi/terms');
     expect(ui.supportURL).toBe('https://mcp.fitwell.fyi/support');
     expect(read<McpConfig>('mcp.json').mcpServers.fitwell.url).toBe('https://mcp.fitwell.fyi/mcp');
+  });
+
+  it('declares the sign-in addresses the Worker publishes', async () => {
+    const res = await worker.fetch(new Request('https://mcp.fitwell.test/.well-known/oauth-authorization-server'), createTestEnv().env, ctx);
+    const published = (await res.json()) as Record<string, string>;
+    const auth = read<McpConfig>('mcp.json').mcpServers.fitwell.extensions['com.openai'].auth;
+    const path = (u: unknown) => new URL(String(u)).pathname;
+    expect(path(auth.authorizationUrl)).toBe(path(published.authorization_endpoint));
+    expect(path(auth.tokenUrl)).toBe(path(published.token_endpoint));
+    expect(path(auth.registrationUrl)).toBe(path(published.registration_endpoint));
+    expect(auth.client).toEqual({ mode: 'dcr' });
+  });
+
+  it('catches OAuth without its addresses or client mode', () => {
+    const server = (auth: unknown) => ({ mcpServers: { fitwell: { type: 'streamable-http', url: 'https://mcp.fitwell.fyi/mcp', extensions: { 'com.openai': { auth } } } } });
+    const errors = validatePlugin(read('plugin.json'), server({ type: 'oauth' }), assetInPackage).join('\n');
+    expect(errors).toMatch(/authorizationUrl must be/);
+    expect(errors).toMatch(/tokenUrl must be/);
+    expect(errors).toMatch(/client\.mode must be/);
+    expect(validatePlugin(read('plugin.json'), server({ type: 'oauth', authorizationUrl: 'https://a.b/c', tokenUrl: 'https://a.b/d', client: { mode: 'dcr' } }), assetInPackage)).toEqual(['mcp.json fitwell: auth.registrationUrl must be an https:// URL']);
   });
 
   it('catches what the portal would refuse', () => {

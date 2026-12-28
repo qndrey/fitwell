@@ -17,9 +17,9 @@ Record the answers here:
 | Microphone / speech to text | Microphone yes; speech recognition refused | | |
 | Camera | Yes | | |
 | Location | Yes | | |
-| Sound / vibration / screen awake | Sound played (heard: not recorded); no vibration; screen wake lock blocked | | |
+| Sound / vibration / screen awake | Sound played and heard; no vibration; screen wake lock blocked | | |
 | Clipboard | Yes | | |
-| Drag with a finger | Yes, in full screen; inline not tried | | |
+| Drag with a finger | In full screen only; in the chat the swipe scrolls it | | |
 
 So on the phone: no picture-in-picture rest timer and no answers from the model inside a card. Scanning a barcode in the food view is possible. Voice logging would need the recording transcribed on the server.
 

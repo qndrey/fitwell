@@ -10,8 +10,8 @@ afterAll(closeAll);
 
 const ex = (uid: string, name: string, done = false): PlannedExercise => ({ uid, id: 'ex:x', name, equipment: 'barbell', restSec: 0, bodyweight: false, sets: [{ id: `s${uid}`, targetReps: 8, weightKg: 60, done, ...(done ? { reps: 8 } : {}) }] });
 const plan = (o: Partial<WorkoutPlan> = {}): WorkoutPlan => ({ workoutId: 'w1', name: 'Full body', startedAt: Date.now(), finished: false, cardio: [], exercises: [ex('e1', 'Squat', true)], ...o });
-const open = async (p: WorkoutPlan, tools: (name: string) => unknown, width = 390) => {
-  const v = await openView(viewHtml, { content: [], structuredContent: { workout: p } }, { width, tools: (name) => tools(name) ?? { content: [], structuredContent: { workout: p } } });
+const open = async (p: WorkoutPlan, tools: (name: string) => unknown, width = 390, hostContext: Record<string, unknown> = {}) => {
+  const v = await openView(viewHtml, { content: [], structuredContent: { workout: p } }, { width, hostContext, tools: (name) => tools(name) ?? { content: [], structuredContent: { workout: p } } });
   await v.frame.locator('[aria-roledescription="carousel"]').waitFor();
   return v;
 };
@@ -74,6 +74,21 @@ describe('adding in the workout player', () => {
     await v.page.mouse.up();
     await pwExpect(v.frame.locator('.ovrow .name')).toHaveText(['Barbell Curl', 'Dips', 'Squat']);
     expect(v.calls.find((c) => c.name === 'move_exercise')?.args).toEqual({ workoutId: 'w1', exerciseId: 'e1', by: 2 });
+  });
+
+  it('goes full screen to reorder on a phone, where a swipe would scroll the chat, and back when done', async () => {
+    const v = await open(plan({ exercises: [ex('e1', 'Squat'), ex('e2', 'Dips')] }), () => null, 390, { platform: 'mobile', availableDisplayModes: ['inline', 'fullscreen'] });
+    await v.frame.getByRole('button', { name: 'Reorder or remove' }).click();
+    await pwExpect(v.frame.locator('[data-drag]')).toHaveCount(2);
+    await v.frame.getByRole('button', { name: 'Done reordering' }).click();
+    await expect.poll(() => v.displayRequests).toEqual(['fullscreen', 'inline']);
+  });
+
+  it('shows no drag handle on a phone that offers no full screen; the arrows stay', async () => {
+    const v = await open(plan({ exercises: [ex('e1', 'Squat'), ex('e2', 'Dips')] }), () => null, 390, { platform: 'mobile' });
+    await v.frame.getByRole('button', { name: 'Reorder or remove' }).click();
+    await pwExpect(v.frame.getByRole('button', { name: 'Move Dips up' })).toBeVisible();
+    await pwExpect(v.frame.locator('[data-drag]')).toHaveCount(0);
   });
 
   it('keeps › on screen with a long workout name', async () => {

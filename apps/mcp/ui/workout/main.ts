@@ -120,6 +120,7 @@ const state = {
   confirmTemplate: '',
   /** The overview's list is being reordered; and the exercise whose Remove was tapped once. */
   editList: false,
+  wentFull: false,
   confirmRemove: '',
   editFailed: '',
   add: null as { at: string; query: string; results: AddResults | null; busy: boolean; error: string } | null,
@@ -166,6 +167,9 @@ const fullscreen = fullscreenControl(app, {
   iconClass: 'icon',
   onMode: (mode: DisplayMode) => {
     fitFullScreen(mode === 'fullscreen');
+    // Left by the app's own ×: the handles go, and there is nothing to go back from.
+    if (mode === 'inline') state.wentFull = false;
+    if (state.editList) queueMicrotask(render);
   },
 });
 
@@ -297,6 +301,7 @@ function load(plan: WorkoutPlan) {
   state.added = null;
   state.confirmTemplate = '';
   state.editList = false;
+  state.wentFull = false;
   state.confirmRemove = '';
   state.editFailed = '';
   state.addingSet = '';
@@ -1416,6 +1421,23 @@ function startDrag(e: PointerEvent, ex: PlannedExercise) {
 
 const dragHandle = (ex: PlannedExercise) => h('span', { className: 'draghandle', 'data-drag': ex.uid, 'aria-hidden': 'true', title: 'Drag to reorder', onpointerdown: (e: PointerEvent) => startDrag(e, ex) }, '≡');
 
+/** A chat on a phone takes an upward or downward swipe for itself while the view sits in it, so nothing can be dragged there. */
+const chatTakesSwipes = () => app.getHostContext()?.platform === 'mobile' && hasChat() && fullscreen.mode() === 'inline';
+
+/** Opens or closes the list for reordering. Where dragging would not work, it opens full screen, and closing goes back. */
+function setEditList(on: boolean) {
+  state.editList = on;
+  state.confirmRemove = '';
+  if (on && chatTakesSwipes() && fullscreen.offered()) {
+    state.wentFull = true;
+    void fullscreen.request('fullscreen').then(() => render());
+  } else if (!on && state.wentFull) {
+    state.wentFull = false;
+    if (fullscreen.mode() === 'fullscreen') void fullscreen.request('inline').then(() => render());
+  }
+  render();
+}
+
 /** The controls of one row while the list is edited. */
 function editRow(ex: PlannedExercise): Node {
   const all = state.plan!.exercises;
@@ -1424,7 +1446,7 @@ function editRow(ex: PlannedExercise): Node {
   return h(
     'div',
     { className: 'editrow' },
-    all.length > 1 && dragHandle(ex),
+    all.length > 1 && !chatTakesSwipes() && dragHandle(ex),
     move('up', all.findIndex(same) === 0),
     move('down', all.map(same).lastIndexOf(true) === all.length - 1),
     removable(ex) ? removeButton(ex, 'Remove') : h('span', { className: 'muted small' }, all.length > 1 ? 'Logged, stays' : ''),
@@ -1857,7 +1879,7 @@ function overviewBody(): Child[] {
       ),
       !plan.finished &&
         plan.exercises.length > 1 &&
-        h('button', { type: 'button', className: 'addbtn', 'data-key': 'edit-list', 'aria-pressed': String(state.editList), onclick: () => ((state.editList = !state.editList), (state.confirmRemove = ''), render()) }, state.editList ? 'Done reordering' : 'Reorder or remove'),
+        h('button', { type: 'button', className: 'addbtn', 'data-key': 'edit-list', 'aria-pressed': String(state.editList), onclick: () => setEditList(!state.editList) }, state.editList ? 'Done reordering' : 'Reorder or remove'),
       !plan.finished && addPanel('overview'),
       h('p', { className: 'muted small' }, hasChat() ? 'Ask Claude to change the plan.' : 'To change the plan, use Fitwell in Claude or ChatGPT.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
     ),

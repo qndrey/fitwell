@@ -61,7 +61,7 @@ describe('strength card', () => {
     expect(await bench.locator('polygon.pr').count()).toBe(p.records.exercises.find((e) => e.id === BENCH)!.sessions.filter((s) => s.isBest).length);
     await pwExpect(bench.getByText('new best estimate')).toBeVisible();
     await pwExpect(bench.getByText('new best estimate').locator('svg.icon')).toHaveCount(1);
-    await pwExpect(bench.getByText('Open full lift page: ask Claude to show your Barbell Bench Press progress.')).toBeVisible(); // a hint, not a button
+    await pwExpect(bench.getByText('Open full lift page: ask your agent to show your Barbell Bench Press progress.')).toBeVisible(); // a hint, not a button
     await pwExpect(bench.getByRole('button')).toHaveCount(0);
     const rows = bench.locator('table.sessions tbody tr');
     await pwExpect(rows).toHaveCount(5);
@@ -111,7 +111,7 @@ describe('muscle rows', () => {
     await pwExpect(card.locator('.row', { hasText: 'chest' })).toContainText('over 20');
     await pwExpect(card.locator('.row', { hasText: 'quadriceps' })).toContainText('under 10');
     await pwExpect(card.locator('.row').first().locator('i.tick')).toHaveCount(2);
-    await pwExpect(card.getByText(/Ask Claude to show the muscle map\./)).toBeVisible();
+    await pwExpect(card.getByText(/Ask your agent to show the muscle map\./)).toBeVisible();
     await pwExpect(card.getByText(/1 for the muscles an exercise mainly works and 0\.5/)).toBeVisible();
   }, 30_000);
 });

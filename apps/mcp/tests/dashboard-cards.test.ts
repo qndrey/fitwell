@@ -164,7 +164,7 @@ describe('dashboard cards: structure (AC3, AC5)', () => {
     const v = await open(await progress(90));
     await v.frame.locator('section.pcard').first().waitFor();
     await pwExpect(v.frame.locator('.counter')).toHaveText('1 of 4');
-    await pwExpect(v.frame.locator('section.pcard[data-key="weight"]')).toContainText('No weigh-ins in this period. Tell Claude your weight to start the chart.');
+    await pwExpect(v.frame.locator('section.pcard[data-key="weight"]')).toContainText('No weigh-ins in this period. Tell your agent your weight to start the chart.');
     await pwExpect(v.frame.locator('section.pcard svg.chart')).toHaveCount(0);
     expect(new Set((await sizes(v)).cards).size).toBe(1);
   }, 60_000);

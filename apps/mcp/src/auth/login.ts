@@ -109,7 +109,7 @@ export async function handleAuthorize(request: Request, deps: LoginDeps): Promis
     return new Response('Method not allowed', { status: 405 });
   } catch (error) {
     if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
-    if (error instanceof AuthorizationError) return problem(`${error.description ?? 'This sign-in is no longer valid'}. Close this window and start again from Claude.`);
+    if (error instanceof AuthorizationError) return problem(`${error.description ?? 'This sign-in is no longer valid'}. Close this window and start again from your agent.`);
     if (error instanceof CimdFetchError) return problem('The app asking for access could not be verified.');
     throw error;
   }
@@ -147,7 +147,7 @@ async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEm
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
   // The robot check comes before anything is stored or sent. A token works once, so a failed check means starting again.
   if (deps.turnstile && !(await verifyTurnstile(deps.turnstile, robotToken, ip))) {
-    return problem('The robot check did not pass. Close this window and start signing in again from Claude.', 403);
+    return problem('The robot check did not pass. Close this window and start signing in again from your agent.', 403);
   }
   const user = await findUserByEmail(deps.db, email);
   const open = deps.signupsOpen !== false;
@@ -198,7 +198,7 @@ async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEm
   if ((user || open) && !reviewer && !throttled) {
     const link = `${deps.publicUrl}/authorize/link?l=${encodeURIComponent(id)}&t=${encodeURIComponent(token)}`;
     try {
-      await deps.mailer.send(signInMail(email, code, link, 'Claude'));
+      await deps.mailer.send(signInMail(email, code, link, 'your agent'));
     } catch (e) {
       console.error('sign-in email failed', e instanceof Error ? e.message : e);
     }
@@ -243,11 +243,11 @@ async function checkCode(request: Request, deps: LoginDeps, handle: string, logi
         .bind(login.id, now, MAX_ATTEMPTS)
         .first<{ attempts: number }>()
     : null;
-  if (!login || !counted) return problem('This code has expired or was used too many times. Close this window and start again from Claude.');
+  if (!login || !counted) return problem('This code has expired or was used too many times. Close this window and start again from your agent.');
   const ok = (login.user_id !== null || deps.signupsOpen !== false) && /^\d{6}$/.test(code) && sameDigest(await sha256(`${login.id}:${code}`), login.code_hash);
   if (!ok) {
     const left = MAX_ATTEMPTS - counted.attempts;
-    const { body, script } = codePage(handle, login.id, login.email, left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes. Start again from Claude.');
+    const { body, script } = codePage(handle, login.id, login.email, left > 0 ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes. Start again from your agent.');
     return page('Check your email', body, { script, status: 400 });
   }
   await deps.db.prepare('UPDATE login_requests SET verified_at = COALESCE(verified_at, ?) WHERE id = ?').bind(now, login.id).run();
@@ -276,7 +276,7 @@ async function openLink(request: Request, url: URL, deps: LoginDeps): Promise<Re
   const login = await loadLogin(deps.db, url.searchParams.get('l') ?? '');
   const token = url.searchParams.get('t') ?? '';
   if (!usable(login, now) || !sameDigest(await sha256(token), login.link_hash)) {
-    return html('Link expired', messageBody('This link has expired', 'Sign-in links work once, for 10 minutes. Start again from Claude.'), 400);
+    return html('Link expired', messageBody('This link has expired', 'Sign-in links work once, for 10 minutes. Start again from your agent.'), 400);
   }
   const browser = cookie(request, BROWSER_COOKIE);
   if (!browser || !login.browser_hash || !sameDigest(await sha256(browser), login.browser_hash)) {

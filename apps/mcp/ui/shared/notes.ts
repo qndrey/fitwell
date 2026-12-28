@@ -11,6 +11,6 @@ export function notesCard(name: string, note: ReviewNote, period: 'week' | 'mont
     heading(name),
     h('p', { className: 'note' }, note.text),
     note.next && h('div', { className: 'nline' }, h('span', { className: 'lab' }, period === 'month' ? 'Next 4 weeks' : 'Next week'), h('p', {}, note.next)),
-    h('div', { className: 'nline' }, h('span', { className: 'lab' }, note.source === 'claude' ? `Written by Claude from your ${noun}` : 'Auto summary from your logs'), note.source === 'auto' && h('span', { className: 'lab' }, `Ask Claude for a written review of this ${noun}.`)),
+    h('div', { className: 'nline' }, h('span', { className: 'lab' }, note.source === 'claude' ? `Written by your agent from your ${noun}` : 'Auto summary from your logs'), note.source === 'auto' && h('span', { className: 'lab' }, `Ask your agent for a written review of this ${noun}.`)),
   ];
 }

@@ -68,7 +68,7 @@ function foodCard(r: WeekReview): Built {
   const n = r.nutrition;
   const name = 'Food';
   const period = r.period === 'month' ? 'month' : 'week';
-  if (!n.average) return { key: 'food', name, body: [heading(name), empty(`No food logged this ${period}. Tell Claude what you eat to fill this card.`)] };
+  if (!n.average) return { key: 'food', name, body: [heading(name), empty(`No food logged this ${period}. Tell your agent what you eat to fill this card.`)] };
   const a = n.average;
   const e = a.extras;
   const number = `${num(a.kcal)} kcal`;
@@ -96,7 +96,7 @@ function trainingCard(r: WeekReview): Built {
   const t = r.training;
   const name = 'Training';
   const sessions = t.strength + t.cardio + t.session;
-  if (sessions === 0) return { key: 'training', name, body: [heading(name), empty(`No workouts logged this ${r.period === 'month' ? 'month' : 'week'}. Tell Claude about a workout to fill this card.`), t.goalPerWeek ? hrow('Goal', `${t.goalPerWeek} a week`) : null] };
+  if (sessions === 0) return { key: 'training', name, body: [heading(name), empty(`No workouts logged this ${r.period === 'month' ? 'month' : 'week'}. Tell your agent about a workout to fill this card.`), t.goalPerWeek ? hrow('Goal', `${t.goalPerWeek} a week`) : null] };
   const parts = [`${t.strength} strength`, `${t.cardio} cardio${t.cardioMin ? ` (${t.cardioMin} min)` : ''}`, t.session ? `${t.session} ${t.session === 1 ? 'class' : 'classes'} (${t.sessionMin} min)` : null];
   return {
     key: 'training',
@@ -176,7 +176,7 @@ function considerCard(r: WeekReview): Built {
       heading(name),
       ...r.suggestions.map((x) => h('p', { className: 'hline' }, x)),
       r.plan && hrow('Meal plan', `${r.plan.logged} of ${r.plan.meals}`, 'planned meals logged'),
-      r.suggestions.length > 0 ? empty('Ask Claude about any of these.') : !r.plan && empty('Nothing to suggest right now.'),
+      r.suggestions.length > 0 ? empty('Ask your agent about any of these.') : !r.plan && empty('Nothing to suggest right now.'),
     ],
   };
 }
@@ -320,7 +320,7 @@ app.ontoolresult = (result) => {
     state.review = review;
     render();
   } else if (result.isError) {
-    state.error = 'The review could not be opened. Claude will explain why.';
+    state.error = 'The review could not be opened. Your agent will explain why.';
     render();
   }
 };

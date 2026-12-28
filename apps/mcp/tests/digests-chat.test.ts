@@ -69,7 +69,7 @@ describe('the weekly summary by chat', () => {
     expect(chats[0]!.text).toContain('Food: logged on 3 of 7 days');
     expect(chats[0]!.text.endsWith(STOP_HINT.telegram)).toBe(true);
     // No email-only wording in a chat message.
-    expect(chats[0]!.text).not.toMatch(/ask Claude|Unsubscribe/);
+    expect(chats[0]!.text).not.toMatch(/ask your agent|Unsubscribe/);
     await run(SUNDAY_18_30_CPH + 20 * 60_000);
     expect(chats).toHaveLength(1);
   });
@@ -230,7 +230,7 @@ describe('the chat texts', () => {
   });
 
   it('speaks to the coach in the chat, not to Claude', () => {
-    expect(chatNudge({ lastDay: '2026-10-30', daysAgo: 5 })).not.toMatch(/Claude/);
+    expect(chatNudge({ lastDay: '2026-10-30', daysAgo: 5 })).not.toMatch(/Claude|your agent/);
     expect(chatAssigned({ today: '2026-11-02', items: [{ name: 'Leg day', from: 'Coach Bo', dueOn: '2026-11-02' }] })).toContain('Say "start it"');
   });
 });

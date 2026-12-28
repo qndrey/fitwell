@@ -148,7 +148,7 @@ function applyHost(ctx: McpUiHostContext | undefined) {
 app.ontoolresult = (result) => {
   const data = (result.structuredContent as { week?: WeekData } | undefined)?.week;
   if (data) state.data = data;
-  else if (result.isError) state.error = 'The week could not be opened. Claude will explain why.';
+  else if (result.isError) state.error = 'The week could not be opened. Your agent will explain why.';
   draw();
 };
 app.onhostcontextchanged = (ctx) => {

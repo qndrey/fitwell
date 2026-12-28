@@ -211,7 +211,7 @@ describe('review cards: structure (AC4)', () => {
     const empty = await review({});
     const v = await open(empty);
     await v.frame.locator('section.pcard').first().waitFor();
-    await pwExpect(v.frame.locator('section.pcard[data-key="food"]')).toContainText('No food logged this week. Tell Claude what you eat to fill this card.');
+    await pwExpect(v.frame.locator('section.pcard[data-key="food"]')).toContainText('No food logged this week. Tell your agent what you eat to fill this card.');
     await pwExpect(v.frame.locator('section.pcard[data-key="training"]')).toContainText('No workouts logged this week.');
     await pwExpect(v.frame.locator('section.pcard[data-key="body"] .big').first()).toHaveText('–');
     await pwExpect(v.frame.locator('section.pcard[data-key="body"]')).toContainText('The average needs 3 weigh-ins in a week.');

@@ -180,7 +180,7 @@ describe('automatic notes', () => {
   it('a poor week and thin data say so plainly and infer nothing', () => {
     const n = autoNotes(fixture({ workouts: {}, training: { strength: 0, cardio: 0, previousSessions: 3 }, nutrition: { daysLogged: 2 } }));
     expect(n.training.text).toBe('No workouts logged this week, against your goal of 3.');
-    expect(n.training.next).toBe('One short session counts; ask Claude for a 20-minute plan.');
+    expect(n.training.next).toBe('One short session counts; ask your agent for a 20-minute plan.');
     expect(n.nutrition.text).toBe('Food was logged on 2 of 7 days, so averages would be rough; this week is not summarised.');
     expect(n.nutrition.next).toBe('One option is logging one meal a day for a few days; that keeps the trend readable.');
     expect([n.training.lowData, n.nutrition.lowData]).toEqual([true, true]);
@@ -232,8 +232,8 @@ describe('automatic notes', () => {
     const energy = { expenditureKcal: 2640, confidence: 'high' as const, suggestedKcal: 2450, direction: 'lose' as const };
     expect(autoNotes(fixture({ nutrition: { daysLogged: 4 } })).nutrition.next).toBe('One option is logging one meal a day for a few days; that keeps the trend readable.');
     expect(autoNotes(fixture({ nutrition: { average: { kcal: 2800, protein: 100, carbs: 1, fat: 1 } } })).nutrition.next).toBe('One option is adding a protein-rich item at breakfast.');
-    expect(autoNotes(fixture({ nutrition: { average: { kcal: 2800, protein: 146, carbs: 1, fat: 1 } } })).nutrition.next).toBe('One option is asking Claude whether the goal or the eating pattern fits better.');
-    expect(autoNotes(fixture({ energy })).nutrition.next).toBe('One option is a calorie goal of about 2,450; ask Claude to update it.');
+    expect(autoNotes(fixture({ nutrition: { average: { kcal: 2800, protein: 146, carbs: 1, fat: 1 } } })).nutrition.next).toBe('One option is asking your agent whether the goal or the eating pattern fits better.');
+    expect(autoNotes(fixture({ energy })).nutrition.next).toBe('One option is a calorie goal of about 2,450; ask your agent to update it.');
     expect(autoNotes(fixture({ weight: { changeKg: null } })).nutrition.next).toBe('Repeat this week.');
   });
 });

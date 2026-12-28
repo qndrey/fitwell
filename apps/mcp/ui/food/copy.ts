@@ -5,7 +5,7 @@ export const EXTRA_NAMES: Record<ExtraKey, string> = { fiber: 'Fiber', sugar: 'S
 /** Reading order of the extras. */
 export const EXTRA_ORDER: ExtraKey[] = ['satFat', 'transFat', 'sugar', 'addedSugar', 'fiber', 'salt'];
 
-export const NO_LIMITS = 'No limits set. Ask Claude to set fiber or sugar goals.';
+export const NO_LIMITS = 'No limits set. Ask your agent to set fiber or sugar goals.';
 
 const num = (n: number, digits = 0) => n.toLocaleString('en-GB', { maximumFractionDigits: digits });
 

@@ -73,7 +73,7 @@ function trainingNote(r: Core): ReviewNote {
     return made(text, next, sessions === 0);
   }
 
-  if (sessions === 0) return made(`No workouts logged this ${noun}${goal ? `, against your goal of ${goal}` : ''}.`, 'One short session counts; ask Claude for a 20-minute plan.', true);
+  if (sessions === 0) return made(`No workouts logged this ${noun}${goal ? `, against your goal of ${goal}` : ''}.`, 'One short session counts; ask your agent for a 20-minute plan.', true);
 
   const nextFor = (): string => {
     if (goal !== null && sessions < goal) {
@@ -156,8 +156,8 @@ function nutritionNote(r: Core): ReviewNote {
   const loggingLow = n.daysLogged < (month ? 15 : Math.min(5, r.daysCounted));
   if (loggingLow) next = THIN_NUTRITION_NEXT;
   else if (share !== null && share < 0.9) next = 'One option is adding a protein-rich item at breakfast.';
-  else if (offBand) next = 'One option is asking Claude whether the goal or the eating pattern fits better.';
-  else if (en.expenditureKcal !== null && en.confidence !== 'low' && en.suggestedKcal !== null && g.kcal !== null && Math.abs(en.suggestedKcal - g.kcal) >= 100) next = `One option is a calorie goal of about ${num(r10(en.suggestedKcal))}; ask Claude to update it.`;
+  else if (offBand) next = 'One option is asking your agent whether the goal or the eating pattern fits better.';
+  else if (en.expenditureKcal !== null && en.confidence !== 'low' && en.suggestedKcal !== null && g.kcal !== null && Math.abs(en.suggestedKcal - g.kcal) >= 100) next = `One option is a calorie goal of about ${num(r10(en.suggestedKcal))}; ask your agent to update it.`;
   else {
     const change = r.weight.changeKg;
     next = `Repeat this ${noun}${change === null ? '' : change === 0 ? '; the 7-day weight average stayed level' : `; the 7-day weight average moved ${change > 0 ? '+' : '−'}${num(Math.abs(change), 1)} kg`}.`;

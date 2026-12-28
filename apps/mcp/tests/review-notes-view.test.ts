@@ -33,8 +33,8 @@ describe('notes cards', () => {
     await pwExpect(v.frame.locator('.counter')).toHaveText('3 of 6');
     await pwExpect(t.locator('.note')).toHaveText('You trained 3 times, on your goal of 3.');
     await pwExpect(t.locator('.nline', { hasText: 'Next week' })).toContainText('Repeat this rhythm.');
-    await pwExpect(t.getByText('Written by Claude from your week')).toBeVisible();
-    await pwExpect(t.getByText(/Ask Claude for a written review/)).toHaveCount(0);
+    await pwExpect(t.getByText('Written by your agent from your week')).toBeVisible();
+    await pwExpect(t.getByText(/Ask your agent for a written review/)).toHaveCount(0);
     const n = await showCard(v, 'food', 'Food');
     await pwExpect(v.frame.locator('.counter')).toHaveText('2 of 6');
     await pwExpect(n.locator('.note')).toHaveText('Calories averaged about 2,350 a day.');
@@ -46,14 +46,14 @@ describe('notes cards', () => {
     const v = await open(await review({ week_start: WEEK }));
     const t = await showCard(v, 'training', 'Training');
     await pwExpect(t.getByText('Auto summary from your logs')).toBeVisible();
-    await pwExpect(t.getByText('Ask Claude for a written review of this week.')).toBeVisible();
+    await pwExpect(t.getByText('Ask your agent for a written review of this week.')).toBeVisible();
     await pwExpect(t.locator('.note')).not.toBeEmpty();
     const m = await open(await review({ week_start: WEEK, period: 'month', nutrition_note: 'Month text.' }));
     const n = await showCard(m, 'food', 'Food');
-    await pwExpect(n.getByText('Written by Claude from your month')).toBeVisible();
+    await pwExpect(n.getByText('Written by your agent from your month')).toBeVisible();
     await pwExpect(n.getByText('Next 4 weeks')).toHaveCount(0); // no next line was given
     const t2 = await showCard(m, 'training', 'Training');
-    await pwExpect(t2.getByText('Ask Claude for a written review of this month.')).toBeVisible();
+    await pwExpect(t2.getByText('Ask your agent for a written review of this month.')).toBeVisible();
     await pwExpect(t2.locator('.nline', { hasText: 'Next 4 weeks' })).toBeVisible();
   }, 60_000);
 

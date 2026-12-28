@@ -125,7 +125,7 @@ function weightCard(p: Progress): Built {
   const w = p.weight;
   const chart = weightChart(p);
   const name = 'Weight';
-  if (w.latestKg === null) return { key: 'weight', name, body: [heading(name), empty('No weigh-ins in this period. Tell Claude your weight to start the chart.')] };
+  if (w.latestKg === null) return { key: 'weight', name, body: [heading(name), empty('No weigh-ins in this period. Tell your agent your weight to start the chart.')] };
   const number = `${num(w.trendKg ?? w.latestKg)} kg`;
   return {
     key: 'weight',
@@ -147,7 +147,7 @@ function nutritionCard(p: Progress): Built {
   const a = n.adherence;
   const name = 'Nutrition';
   const avg = n.averagePerLoggedDay;
-  if (!avg) return { key: 'nutrition', name, body: [heading(name), empty('No food logged in this period. Tell Claude what you eat to start the chart.')] };
+  if (!avg) return { key: 'nutrition', name, body: [heading(name), empty('No food logged in this period. Tell your agent what you eat to start the chart.')] };
   const chart = nutritionChart(p);
   const number = `${num(avg.kcal, 0)} kcal`;
   const g = (v: number) => `${num(v, 0)} g`;
@@ -158,7 +158,7 @@ function nutritionCard(p: Progress): Built {
     body: [
       heading(name),
       tint(number, `average on ${n.daysLogged} logged ${n.daysLogged === 1 ? 'day' : 'days'}${n.goals.kcal !== null ? `, goal ${num(n.goals.kcal, 0)}` : ''}`, chart, chart && caption(weekly(p) ? 'average calories per day, by week' : 'calories per logged day')),
-      n.goals.kcal === null && empty('Set calorie and macro goals with Claude to see them on the chart.'),
+      n.goals.kcal === null && empty('Set calorie and macro goals with your agent to see them on the chart.'),
       hrow('Protein', g(avg.protein), n.goals.proteinG !== null ? `goal ${g(n.goals.proteinG)}` : null),
       hrow('Carbs', g(avg.carbs)),
       hrow('Fat', g(avg.fat)),
@@ -198,7 +198,7 @@ function trainingCard(p: Progress): Built {
   const t = p.training;
   const name = 'Training';
   const total = t.sessions.strength + t.sessions.cardio + t.sessions.session;
-  if (total === 0) return { key: 'training', name, body: [heading(name), empty('No workouts in this period. Tell Claude about a workout to start the chart.')] };
+  if (total === 0) return { key: 'training', name, body: [heading(name), empty('No workouts in this period. Tell your agent about a workout to start the chart.')] };
   const chart = trainingChart(p);
   const number = num(t.perWeek);
   return {
@@ -220,7 +220,7 @@ function volumeCard(p: Progress) {
   const t = p.training;
   const name = 'Volume';
   const total = t.sessions.strength + t.sessions.cardio + t.sessions.session;
-  if (total === 0) return { name, body: [heading(name), empty('No workouts in this period. Tell Claude about a workout to start the chart.')] };
+  if (total === 0) return { name, body: [heading(name), empty('No workouts in this period. Tell your agent about a workout to start the chart.')] };
   const chart = volumeChart(p);
   const { low, high } = WEEKLY_SET_RANGE;
   const scale = Math.max(high * 1.1, ...t.setsPerWeekByMuscle.map((m) => m.sets)); // room past 20, so its tick is inside the bar
@@ -238,7 +238,7 @@ function volumeCard(p: Progress) {
       t.setsPerWeekByMuscle.length > 0 && subhead('Hard sets a week, by muscle'),
       t.setsPerWeekByMuscle.length > 0 &&
         h('div', { className: 'rows' }, ...t.setsPerWeekByMuscle.slice(0, 8).map((m) => h('div', { className: 'row' }, h('span', { className: 'name' }, m.muscle), h('span', { className: 'val' }, `${num(m.sets)} · ${levelWord(m.sets)}`), h('div', { className: 'meter', 'aria-hidden': 'true' }, h('span', { css: { width: `${Math.min(100, (m.sets / scale) * 100)}%` } }), tick(low, scale), tick(high, scale))))),
-      t.setsPerWeekByMuscle.length > 0 && caption(`A set counts 1 for the muscles an exercise mainly works and 0.5 for the ones that help. The ticks mark ${low} and ${high} hard sets a week, the usual range. Ask Claude to show the muscle map.`),
+      t.setsPerWeekByMuscle.length > 0 && caption(`A set counts 1 for the muscles an exercise mainly works and 0.5 for the ones that help. The ticks mark ${low} and ${high} hard sets a week, the usual range. Ask your agent to show the muscle map.`),
     ],
   };
 }
@@ -265,7 +265,7 @@ function liftRow(p: Progress, e: Progress['records']['exercises'][number]) {
         h('thead', {}, h('tr', {}, ...['Date', 'Top set', 'Est. 1RM', ''].map((c) => h('th', { scope: 'col' }, c)))),
         h('tbody', {}, ...recent.map((x) => h('tr', {}, h('td', {}, dayLabel(p, x.day)), h('td', {}, `${x.topSet.reps} × ${num(x.topSet.kg)} kg`), h('td', {}, `${num(x.e1rm)} kg`), h('td', {}, ...(x.isBest ? [icon('diamond'), h('span', { className: 'sr-only' }, 'best')] : []))))),
       ),
-      h('p', { className: 'muted small' }, `Open full lift page: ask Claude to show your ${short} progress.`),
+      h('p', { className: 'muted small' }, `Open full lift page: ask your agent to show your ${short} progress.`),
     ),
   );
 }
@@ -446,7 +446,7 @@ app.ontoolresult = (result) => {
     state.days = progress.days <= 45 ? 30 : progress.days <= 180 ? 90 : 365;
     render();
   } else if (result.isError) {
-    state.error = 'The dashboard could not be opened. Claude will explain why.';
+    state.error = 'The dashboard could not be opened. Your agent will explain why.';
     render();
   }
 };

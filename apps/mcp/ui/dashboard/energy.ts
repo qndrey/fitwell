@@ -3,7 +3,7 @@ import type { EnergyProgress } from '../../src/analytics/types';
 import { fmtDay, num } from '../shared/chartMath';
 
 export const NO_ESTIMATE = 'No estimate yet: needs about 2 weeks of logged food and 3 or more weigh-ins.';
-export const ASK_GOAL = 'Ask Claude to update your calorie goal.';
+export const ASK_GOAL = 'Ask your agent to update your calorie goal.';
 export const CONFIDENCE_WORD = { high: 'reliable', medium: 'fair', low: 'rough' } as const;
 
 const signed = (n: number, digits: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${num(Math.abs(n), digits)}`;

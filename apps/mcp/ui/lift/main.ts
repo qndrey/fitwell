@@ -98,7 +98,7 @@ function draw() {
         ),
       ),
     ]),
-    ...(hasChat(app) ? [h('p', { className: 'muted small' }, 'Ask Claude for a progression plan.')] : []),
+    ...(hasChat(app) ? [h('p', { className: 'muted small' }, 'Ask your agent for a progression plan.')] : []),
   );
 }
 
@@ -125,7 +125,7 @@ app.ontoolresult = (result) => {
     state.lift = lift;
     render();
   } else if (result.isError) {
-    state.error = 'The lift page could not be opened. Claude will explain why.';
+    state.error = 'The lift page could not be opened. Your agent will explain why.';
     render();
   }
 };

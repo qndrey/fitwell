@@ -96,7 +96,7 @@ function mealRow(plan: MealPlanView, d: PlanDay, m: PlanMeal) {
                 }),
                 plan.recipes.length > FIRST_CHOICES && !state.allRecipes && textButton(null, `Show all ${plan.recipes.length} recipes`, () => ((state.allRecipes = true), render()), { className: 'action' }),
               )
-            : h('p', { className: 'muted small' }, 'No saved recipes yet. Ask Claude to save one and it shows here.'),
+            : h('p', { className: 'muted small' }, 'No saved recipes yet. Ask your agent to save one and it shows here.'),
           others.length > 0
             ? h(
                 'div',
@@ -174,7 +174,7 @@ function draw() {
     hasChat(app) && h(
       'p',
       { className: 'muted small' },
-      textButton(null, 'Ask Claude for the shopping list', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Show my shopping list for the meal plan of the week of ${p.weekStart}.` }] }).catch(() => undefined), { className: 'action', label: 'Ask Claude for the shopping list of this week' }),
+      textButton(null, 'Ask your agent for the shopping list', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Show my shopping list for the meal plan of the week of ${p.weekStart}.` }] }).catch(() => undefined), { className: 'action', label: 'Ask your agent for the shopping list of this week' }),
     ),
   ];
   root.replaceChildren(...parts.filter((x): x is Node => x !== null && x !== false));
@@ -203,7 +203,7 @@ app.ontoolresult = (result) => {
     state.plan = plan;
     render();
   } else if (result.isError) {
-    state.error = 'The meal plan could not be opened. Claude will explain why.';
+    state.error = 'The meal plan could not be opened. Your agent will explain why.';
     render();
   }
 };

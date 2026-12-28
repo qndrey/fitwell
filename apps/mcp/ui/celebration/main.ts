@@ -98,7 +98,7 @@ app.ontoolresult = (result) => {
     state.celebrations = data.celebrations;
     render();
   } else if (result.isError) {
-    state.error = 'The milestone could not be opened. Claude will explain why.';
+    state.error = 'The milestone could not be opened. Your agent will explain why.';
     render();
   }
 };

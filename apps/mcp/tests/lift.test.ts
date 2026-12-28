@@ -90,7 +90,7 @@ describe('lift view', () => {
     await pwExpect(page.locator('section[aria-label="Last sessions"] tbody tr').first().locator('svg.icon')).toHaveCount(1);
     await pwExpect(page.getByRole('group', { name: 'Period' }).getByRole('button')).toHaveText(['90d', '1y', 'All']);
     await pwExpect(page.locator('section[aria-label="Rep records"] tbody tr')).toHaveCount(4);
-    await pwExpect(page.getByText('Ask Claude for a progression plan.')).toBeVisible();
+    await pwExpect(page.getByText('Ask your agent for a progression plan.')).toBeVisible();
     expect(await page.getByRole('button').count()).toBe(3); // the period switch only
 
     await page.getByRole('button', { name: '90 days' }).click();

@@ -108,7 +108,7 @@ export function registerProfileTools(server: McpServer, deps: { data: UserData; 
     {
       title: 'Suggest calorie and macro targets',
       description:
-        'Estimates daily calories and macros from the profile (sex, birth year, height, weight, activity level) with Mifflin-St Jeor and standard activity factors, ' +
+        'Works out how many calories and how much protein, carbs and fat to eat a day, from the profile (sex, birth year, height, weight, activity level) with Mifflin-St Jeor and standard activity factors, ' +
         'for losing, keeping or gaining weight. With expenditure_kcal (the measured burn from get_progress or the weekly review) that number replaces the formula and the activity level is not needed. ' +
         'Nothing is saved; show the numbers and call set_goals if the person agrees. An estimate, not medical advice.',
       inputSchema: z.object({ goal: z.enum(['lose', 'maintain', 'gain']), rate_kg_per_week: z.number().min(0.1).max(1).optional(), expenditure_kcal: z.number().min(1000).max(6000).optional() }),
@@ -137,7 +137,7 @@ export function registerProfileTools(server: McpServer, deps: { data: UserData; 
     'set_goals',
     {
       title: 'Set goals',
-      description: 'Save daily calorie and macro targets, a fibre target, limits for saturated fat and added sugar, hours of sleep a night, a daily water goal, workouts per week and goal weight; only the ones given change. Use null to clear one.',
+      description: 'Set goals: daily calorie, protein and other macro targets, a fibre target, limits for saturated fat and added sugar, hours of sleep a night, a daily water goal, workouts per week and goal weight; only the ones given change. Use null to clear one.',
       inputSchema: z.object({
         kcal: z.number().min(800).max(6000).nullable().optional(),
         protein_g: z.number().min(0).max(500).nullable().optional(),

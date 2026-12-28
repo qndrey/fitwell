@@ -107,12 +107,12 @@ export function registerFoodLogTools(server: McpServer, deps: FoodLogDeps) {
     {
       title: 'Log food',
       description:
-        'Record what the person ate. Several items in one call. Each item is either a food id from search_foods, lookup_barcode or save_custom_food ' +
-        '(macros come from that source) with grams, or, only when nothing suitable exists, a name with estimated per-100 g values (stored as an estimate; say so). ' +
+        'Log food: what the person ate or drank, for breakfast, lunch, dinner or a snack. Takes a meal, a photo of one, a packaged product, a saved recipe or a repeat of an earlier meal, several items in one call. ' +
+        'Each item is a food id from search_foods, lookup_barcode or save_custom_food (macros come from that source) with grams, a recipe with servings, or, only when nothing suitable exists, a name with estimated per-100 g values (stored as an estimate; say so). ' +
         "Convert portions to grams first. day defaults to today in the person's time zone, slot to the meal for the current time. Returns the day's totals, and allergyWarnings when something logged matches the person's allergies (tell them plainly). " +
-        'A meal out, or anything without a label or a database entry: use estimate_range (name, the calories as a range such as 500 to 800, protein, carbs and fat as best guesses for the whole portion); the middle is stored, the entry is marked as an estimate and shown with its range, and you tell the person it is an estimate and how wide. Do not give a restaurant meal an exact number. From a photo of a meal: name each item, find it with search_foods, estimate the grams from the plate and portion sizes, set amount_estimated, and tell the person what you assumed so they can correct it. ' +
-        'Quicker ways: copy_from repeats what was logged on another day (one meal with its slot, or the whole day), e.g. "same breakfast as yesterday"; ' +
-        'an item with recipe logs servings of a saved recipe as one entry. A meal the person eats often (their usual breakfast) can be saved once with save_recipe and logged by name.',
+        'A meal out, or anything without a label or a database entry: use estimate_range (name, the calories as a range such as 500 to 800, best guesses for protein, carbs and fat of the whole portion), never one exact number; it is shown with its range, and you tell the person it is an estimate and how wide. ' +
+        'From a photo: name each item, find it with search_foods, estimate the grams, set amount_estimated, and say what you assumed so they can correct it. ' +
+        'copy_from repeats what was logged on another day (one meal with its slot, or the whole day), e.g. "same breakfast as yesterday".',
       inputSchema: z.object({
         day: day.optional(),
         slot: slot.optional().describe('For copy_from: put everything copied in this meal; default each entry keeps its meal'),
@@ -201,7 +201,7 @@ export function registerFoodLogTools(server: McpServer, deps: FoodLogDeps) {
     {
       title: 'Food log',
       description:
-        "One day (default today): every entry with its id, the day's totals and what remains of the person's goals. " +
+        "What the person ate and what is left to eat: one day (default today) with every entry and its id, the day's calories and macros, and what remains of their goals. " +
         'With days above 1: daily totals for that many days ending on day (default today), averages over the days that have food logged, and the goals.',
       inputSchema: z.object({ day: day.optional().describe('The day, or the last day of the period'), days: z.number().int().min(1).max(92).default(1) }),
       annotations: { readOnlyHint: true },
@@ -221,7 +221,7 @@ export function registerFoodLogTools(server: McpServer, deps: FoodLogDeps) {
     'edit_food_entry',
     {
       title: 'Edit a logged food',
-      description: 'Change the grams (nutrition is rescaled), meal slot or day of an entry from get_food_log or log_food.',
+      description: 'Correct a logged food or meal: change the grams (nutrition is rescaled), meal slot or day of an entry from get_food_log or log_food.',
       inputSchema: z.object({ id: z.uuid(), grams: z.number().positive().max(5000).optional(), slot: slot.optional(), day: day.optional() }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },

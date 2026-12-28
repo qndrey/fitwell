@@ -20,11 +20,11 @@ export function registerBodyTools(server: McpServer, deps: ProgressDeps) {
     {
       title: 'Log body data',
       description:
-        'Record any of these for one day (default today in the person\'s time zone); only what is given is saved, other values of that day are kept. ' +
-        'weight_kg: a weigh-in in kg (convert pounds first), one per day, logging again replaces it. ' +
-        `measurements: tape measurements in cm and body fat in %, keyed by type: ${PRESETS.map((p) => `${p.key} (${p.label}, ${p.kind === 'percent' ? '%' : 'cm'})`).join(', ')}; Fitwell never estimates body fat, it stores the number from the person's scale or scan. ` +
-        'sleep_hours, steps, water_ml (replaces the day\'s total) or add_water_ml (adds a glass to what is logged). ' +
-        'With body fat the reply has its 14-day average and trend (talk about that, not one reading; devices differ). With a weigh-in the reply has the 7-day average and its change, which is the number to talk about (single weigh-ins swing by water and food); the latest weigh-in also updates the profile weight that calorie estimates use.',
+        "Log weight (a weigh-in), body measurements, body fat, sleep, steps or water for one day (default today in the person's time zone); only what is given is saved, other values of that day are kept. " +
+        'weight_kg: in kg (convert pounds first), one per day, logging again replaces it; the latest also updates the profile weight that calorie estimates use. ' +
+        `measurements: cm, and body-fat in %, keyed by type (${KEYS.join(', ')}); Fitwell never estimates body fat, it stores the number from the person's scale or scan. ` +
+        "water_ml replaces the day's total, add_water_ml adds a glass. " +
+        'The reply has the 7-day average weight and its change, and the 14-day average of body fat: talk about those, never a single reading.',
       inputSchema: z.object({
         day: day.optional(),
         weight_kg: z.number().min(30).max(300).optional(),
@@ -80,12 +80,11 @@ export function registerBodyTools(server: McpServer, deps: ProgressDeps) {
     {
       title: 'Progress report',
       description:
-        'How the person is doing over a period (default 90 days): weight trend and distance from goal, calories and macros against goals (days within 10 % of the calorie goal, protein reached), ' +
-        'training per week and working sets per muscle, strength records (best estimated 1RM, Epley) and measurement changes. Numbers only; show_dashboard draws charts. ' +
-        'energy: the calories the person actually burns, measured from their own logs and weigh-ins over the last 28 days (with confidence, or a reason when there is not enough data), the calories for their goal weight at the default rate, and when the goal weight is reached at the current trend. ' +
-        'Prefer it to the formula once it exists; to change the calorie goal, show the numbers and call set_goals only after the person agrees (suggest_targets with expenditure_kcal gives full macros). ' +
-        'streaks (as of today, when no end day is given): current and best runs, with the next milestone; get_streaks has the detail. Mention a streak only briefly and warmly, never as pressure. ' +
-        'Describe changes neutrally, and note that a trend needs several weigh-ins.',
+        'Progress in numbers: how the person is doing over a period (default 90 days). Weight trend and distance from goal, calories and macros against goals (days within 10 % of the calorie goal, protein reached), ' +
+        'training per week and working sets per muscle, strength records (best estimated 1RM, Epley), measurement changes and streaks (as of today, when no end day is given). show_dashboard draws charts. ' +
+        'energy: the calories the person actually burns, measured from their logs and weigh-ins over the last 28 days (with confidence, or a reason when there is not enough data), the calories for their goal weight, and when it is reached at the current trend. ' +
+        'Prefer it to the formula once it exists (suggest_targets with expenditure_kcal gives full macros); goals change only after the person agrees. ' +
+        'Describe changes neutrally, note that a trend needs several weigh-ins, and mention a streak only briefly, never as pressure.',
       inputSchema: z.object({ days: z.number().int().min(7).max(365).default(90), to: day.optional() }),
       annotations: { readOnlyHint: true },
     },

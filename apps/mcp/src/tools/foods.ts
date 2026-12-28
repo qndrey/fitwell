@@ -89,9 +89,9 @@ export function registerFoodTools(server: McpServer, deps: FoodDeps) {
     {
       title: 'Search foods',
       description:
-        "Find foods and their macros per 100 g. Searches the person's own saved foods and the Frida 5.5 Danish food database (generic foods, in English). " +
+        "Look up a food: its calories, protein, carbs and fat per 100 g, and the id log_food takes. Searches the person's own saved foods and the Frida 5.5 Danish food database (generic foods, in English). " +
         'Set include_packaged for branded or packaged products, which also searches Open Food Facts (slower, rate-limited, sometimes unavailable). ' +
-        'For a product with a barcode use lookup_barcode instead. Values are per 100 g; Frida foods have no portion sizes, so estimate grams.',
+        'For a product with a barcode use lookup_barcode instead. Frida foods have no portion sizes, so estimate grams.',
       inputSchema: z.object({
         query: z.string().min(1).max(100).describe('Food name in English, e.g. "oats", "chicken breast", "greek yoghurt"'),
         include_packaged: z.boolean().default(false).describe('Also search Open Food Facts for branded products'),
@@ -118,7 +118,7 @@ export function registerFoodTools(server: McpServer, deps: FoodDeps) {
     'lookup_barcode',
     {
       title: 'Look up a barcode',
-      description: 'Macros per 100 g (and serving size when known) for a packaged product by its EAN/UPC barcode, from Open Food Facts.',
+      description: 'Look up a packaged food by its barcode (EAN/UPC): calories and macros per 100 g, and serving size when known, from Open Food Facts.',
       inputSchema: z.object({ barcode: z.string().describe('8 to 14 digits, spaces allowed') }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

@@ -30,11 +30,9 @@ export function registerCelebrationTools(server: McpServer, deps: CelebrationDep
     {
       title: 'Show a milestone',
       description:
-        'Opens a calm page for a new milestone: 7 weeks of training, 30 days of logging, the goal weight reached. It shows the number, what it took and what is next. ' +
-        'Each milestone is shown once: it picks up what the person has not seen from the last week (the highest per streak) and marks it seen, so a second call right after shows nothing. ' +
-        'Call it after finish_workout, log_cardio or log_session, after the first food log of a day, or when you open the weekly review, and only if get_streaks reports newAchievements or you expect a milestone. ' +
-        'The page has a "Make a card" button for a picture to share (feed, story or square; light or dark), drawn on their device: nothing is stored or posted, and their name and weight are on it only if they turn them on. ' +
-        'When there is nothing new it says so and opens nothing worth showing: do not announce it. Say anything you need to before calling it and write nothing after it, except that if they ask for a caption for the card you can suggest one in the reply: warm, short, about the milestone, never their weight.',
+        'Opens a calm page for a new milestone: 7 weeks of training, 30 days of logging, the goal weight reached. It shows the number, what it took and what is next, with a "Make a card" button for a picture to share, drawn on their device: nothing is posted, and name and weight are on it only if they turn them on. ' +
+        'Each milestone is shown once and then marked seen. Use it after a workout or a log when get_streaks reports newAchievements or you expect one. ' +
+        'When there is nothing new it says so: do not announce it. Say anything you need to before calling it and write nothing after it; if they ask for a caption for the card, keep it warm and short, about the milestone, never their weight.',
       inputSchema: z.object({}),
       // It marks what it shows as seen, so a repeat call changes the answer.
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },

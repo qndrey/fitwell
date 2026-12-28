@@ -35,23 +35,25 @@ const videoFiles = import.meta.glob<string>("../assets/*.webm", { eager: true, i
 // Pixel sizes of the screenshots, so the page reserves their space. Update them when you re-shoot.
 const SIZES: Record<string, [number, number]> = {
   "demo-workout-poster": [796, 1200],
-  food: [796, 994],
-  energy: [796, 1216],
-  warmup: [796, 1166],
-  swap: [796, 1466],
+  food: [796, 880],
+  energy: [796, 680],
+  warmup: [796, 1520],
+  swap: [796, 1636],
   "guide-squat": [796, 1000],
   muscles: [796, 1010],
-  dashboard: [796, 1216],
+  dashboard: [796, 1832],
   lift: [796, 1836],
-  shopping: [796, 1200],
+  shopping: [796, 1486],
   review: [796, 1216],
   milestone: [796, 842],
-  crew: [796, 1570],
-  today: [796, 1866],
-  mealplan: [796, 1702],
-  household: [796, 1046],
-  coach: [796, 1254],
+  crew: [796, 1656],
+  today: [796, 2000],
+  mealplan: [796, 1238],
+  household: [796, 1200],
+  coach: [796, 1298],
   sharecard: [1080, 1350],
+  results: [796, 1840],
+  week: [796, 1432],
 };
 
 const TITLE = "Fitwell";
@@ -214,7 +216,7 @@ const HERO_SLIDES: { name: string; label: string; alt: string; video?: string }[
     name: "demo-workout-poster",
     label: "Workout demo",
     video: "demo-workout",
-    alt: "A short demo of a full-body workout in the player: start with the squat, log a set, rest, move on through the pull-ups and bench press, then finish with a summary that includes a new best",
+    alt: "A short demo of a full-body workout in the player: start with the squat, log a set, rest, move on through the pull-ups and bench press, then see the results with the muscles worked and a new best",
   },
 ];
 
@@ -251,7 +253,7 @@ function HeroRotator() {
             aria-hidden={n !== i}
             className={cn("col-start-1 row-start-1 transition-all duration-700 ease-out", n === i ? "opacity-100" : "pointer-events-none scale-[0.97] opacity-0")}
           >
-            <Phone name={s.name} alt={s.alt} priority={n === 0} maxH="max-h-[560px]" {...(s.video ? { video: { name: s.video, active: n === i, playing: n === i && !paused, onEnded: () => !paused && next() } } : {})} />
+            <Phone name={s.name} alt={s.alt} priority={n === 0} maxH={s.video ? undefined : "max-h-[560px]"} {...(s.video ? { video: { name: s.video, active: n === i, playing: n === i && !paused, onEnded: () => !paused && next() } } : {})} />
           </div>
         ))}
       </div>
@@ -365,7 +367,7 @@ const features: Feature[] = [
       "Describe a meal and it is logged with calories, protein, carbs, fat, fibre, sugars and salt, from 1,381 foods in the Danish national database plus packaged products via Open Food Facts.",
       "Snap a nutrition label to add a product, or log a meal from a photo, clearly marked as an estimate.",
       "Eating out? A meal is logged as a range, such as 600 to 900 kcal, never a made-up exact number. The middle counts toward your day and the weekly review says how much of your calories were estimates.",
-      "A summary card shows the day so far against your goals.",
+      "A summary card shows the day so far against your goals. Scan a barcode with your camera from the Today screen.",
     ],
     shot: "food",
     alt: "The summary the assistant shows after logging a lunch of oats and rye bread: calories today 549 of 2,300, protein, carbs and fat against their goals, then saturated fat, trans fat, sugar, added sugar, fiber and salt, and the two foods",
@@ -374,11 +376,12 @@ const features: Feature[] = [
     tab: "Today",
     title: "What's left today, on one screen",
     bullets: [
-      "Calories and protein left, today's planned meals with a one-tap eaten, and the foods you eat often to log again with the amount you had last time.",
+      "Calories and protein left, today's planned meals to tick off with one tap, and the foods you eat often to log again with the amount you had last time.",
+      "Scan a barcode with your camera, set the grams and the food is logged.",
       "Water and steps, what you trained, and the workout that has waited longest as a suggestion. Nothing changes until you tap.",
     ],
     shot: "today",
-    alt: "Today on one screen: 820 kcal left of 2,300 with a bar, a planned breakfast logged and dinner with an Eaten button, foods to log again such as skyr and banana, water and steps, and a push day done",
+    alt: "Today on one screen: 820 kcal left of 2,300 with a bar, a planned breakfast logged and dinner with an Ate it button, a barcode scanner, foods to log again such as skyr and banana, water and steps",
     maxH: "max-h-[560px]",
   },
   {
@@ -389,7 +392,7 @@ const features: Feature[] = [
       "Swap a meal for a saved recipe, repeat a day and tick what you ate. A change that would bring in an allergy is refused.",
     ],
     shot: "mealplan",
-    alt: "The meal plan for 2 to 8 November: Monday with three meals eaten, Tuesday with breakfast eaten and a panel open under the dinner to swap it for a saved recipe or copy Monday's dinner",
+    alt: "The meal plan for 2 to 8 November: Monday folded with three of three meals logged, Tuesday with breakfast logged and a panel open under the dinner to swap it for a saved recipe or copy Monday's dinner",
     maxH: "max-h-[560px]",
   },
   {
@@ -400,25 +403,27 @@ const features: Feature[] = [
       "It suggests a goal from that number. The assistant asks before changing anything.",
     ],
     shot: "energy",
-    alt: "The weekly review on its Energy card: burn a day 2,810 kcal from 28 days and 25 weigh-ins, weight trend minus 0.54 kg a week, 2,260 kcal a day to lose 0.5 kg a week against a goal of 1,800, and the goal weight reached around 8 December",
+    alt: "The measured burn in the weekly review: 2,800 kcal a day from 27 days and 21 weigh-ins, weight trend minus 0.43 kg a week, 2,250 kcal a day to lose 0.5 kg a week against a goal of 2,300, and the goal weight reached around 23 January",
   },
   {
     tab: "Workouts",
     title: "Workouts you start from the chat",
     bullets: [
-      "A workout player inside the chat with big buttons and a rest timer.",
+      "A workout player inside the chat with big buttons and a rest timer. In full screen the main button stays in one place.",
+      "Your results fill in while you train: the muscles worked, every set and new bests. Add a set or an exercise, or change the order, as you go.",
       "Weights suggested from your history: add 2.5 kg when every planned set hit its reps. Warm-up sets show plates per side; supersets work too.",
-      "A summary with new personal bests goes back to the assistant.",
+      "Finishing saves the workout. Sending the summary to the assistant is up to you.",
     ],
-    shot: "warmup",
-    alt: "A warm-up set of barbell squats: warm-up 2 of 4, 5 reps at 50 kg, 15 kg each side on a 20 kg bar",
+    shot: "results",
+    alt: "A workout in progress: 3 of 7 sets done, a 3D body with the quads and biceps coloured by the sets done so far, the squat with its sets and a new best, the exercises still to do, and the buttons Finish early and Continue",
+    maxH: "max-h-[640px]",
   },
   {
     tab: "Swaps",
     title: "Swap when the machine is busy",
     bullets: ["Similar exercises for the same muscles, within the equipment you have."],
     shot: "swap",
-    alt: "Swap exercise opened under the barbell squat, listing dumbbell lunges, front barbell squat, bodyweight squat and dumbbell squat with their equipment, and a link to show more",
+    alt: "Swap exercise opened under the barbell squat, listing dumbbell lunges, leg press, front barbell squat and bodyweight squat with their equipment, and a link to show more",
     maxH: "max-h-[520px]",
   },
   {
@@ -429,7 +434,7 @@ const features: Feature[] = [
       "The working muscles are tinted, with setup tips underneath.",
     ],
     shot: "guide-squat",
-    alt: "The barbell squat guide: a 3D body at the bottom of a back squat with the quadriceps tinted, buttons to pause and highlight, and a legend naming the main and supporting muscles",
+    alt: "The barbell squat guide: a 3D body low in a back squat, turned so the whole loaded barbell shows, with the quadriceps tinted, buttons to pause and highlight, and a legend naming the main and supporting muscles",
   },
   {
     tab: "Muscles",
@@ -442,11 +447,11 @@ const features: Feature[] = [
     tab: "Progress",
     title: "Your progress on one screen",
     bullets: [
-      "Weight, nutrition, burn, training, strength, habits and measurements: one card each, with an icon to jump to it or a swipe.",
+      "Weight with your burn, nutrition, training, strength, habits and measurements: one card each, with an icon to jump to it or a swipe.",
       "Trends use the 7-day average, so a single weigh-in does not move the line. Pick 30 days, 90 days or a year.",
     ],
     shot: "dashboard",
-    alt: "The progress dashboard for 90 days: weight trend 82.6 kg, down 5.5 kg since 28 July, with the weigh-ins, the 7-day average and the goal of 78.5 kg on a chart, and a row of icon tabs for the other cards",
+    alt: "The progress dashboard for 90 days: weight trend 79.7 kg, down 4.2 kg since 8 October, with the weigh-ins, the 7-day average and the goal of 78 kg on a chart, the calories eaten and burned below it, and a row of icon tabs for the other cards",
     maxH: "max-h-[560px]",
   },
   {
@@ -457,7 +462,7 @@ const features: Feature[] = [
       "Your rep records and your last sessions, lift by lift.",
     ],
     shot: "lift",
-    alt: "Barbell bench press progress: an estimated one-rep max of 78.8 kg as a rising line with a diamond on every new best, then the rep records and the last sessions",
+    alt: "Barbell bench press progress: an estimated one-rep max of 88.7 kg as a rising line with a diamond on every new best, then the rep records and the last sessions",
     maxH: "max-h-[520px]",
   },
   {
@@ -468,7 +473,7 @@ const features: Feature[] = [
       "A shopping checklist you tick off inside the chat.",
     ],
     shot: "shopping",
-    alt: "The week's shopping checklist: 9 of 12 items left, grouped into sections such as Produce and Meat, with some items ticked off",
+    alt: "The week's shopping checklist: 11 of 14 items left, grouped into sections such as Produce and Meat, with some items ticked off",
     maxH: "max-h-[520px]",
   },
   {
@@ -476,7 +481,7 @@ const features: Feature[] = [
     title: "A weekly review",
     bullets: ["This week next to last week, what went well and a few neutral suggestions."],
     shot: "review",
-    alt: "The weekly review for 5 to 11 October: the week's calories, workouts and weigh-ins, then a row of icon tabs and the what-went-well card",
+    alt: "The weekly review for last week: the week's calories, workouts and weigh-ins, then a row of icon tabs and the what-went-well card",
     maxH: "max-h-[520px]",
   },
   {
@@ -683,6 +688,10 @@ const faqs = [
   {
     q: "Can it remember an injury?",
     a: "If you tell your assistant and agree to it being saved. It keeps the body area, your own words, what to avoid and the dates. Searches, workouts and templates then flag exercises that load that area, and swaps put the others first. Fitwell does not diagnose, never calls an exercise safe, and never shows an injury to friends or on a card. It is in your export and deleted with your account.",
+  },
+  {
+    q: "What are Fitwell's skills?",
+    a: "Short guides that Fitwell gives your assistant for common tasks: logging food, training, planning a week, reviews, friends and coaching. Assistants that support skills from a connector, such as Claude Code, pick them up on their own; in other apps Fitwell works without them.",
   },
   {
     q: "Will Fitwell email me?",

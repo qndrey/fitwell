@@ -40,6 +40,7 @@ const SHOTS = {
   "release-notes-23-november-2026-coaching": ["coach", "today"],
   "release-notes-11-december-2026-open-sign-up-and-chat-coach": ["milestone", "coach"],
   "release-notes-18-december-2026": ["warmup", "review"],
+  "release-notes-28-december-2026-workout-player": ["results", "guide-squat"],
 };
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");

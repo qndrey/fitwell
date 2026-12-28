@@ -11,23 +11,25 @@ import { CATEGORIES, type Tool, type ToolKind } from "@/lib/tools";
 // The screenshots are shared with the home page: <name>-light.png and <name>-dark.png, taken from the real views (apps/mcp/scripts).
 const shotFiles = import.meta.glob<string>("../assets/*-{light,dark}.png", { eager: true, import: "default" });
 const SIZES: Record<string, [number, number]> = {
-  food: [796, 994],
-  warmup: [796, 1166],
-  swap: [796, 1466],
+  food: [796, 880],
+  warmup: [796, 1520],
+  swap: [796, 1636],
   "guide-squat": [796, 1000],
   muscles: [796, 1010],
-  dashboard: [796, 1216],
+  dashboard: [796, 1832],
   lift: [796, 1836],
-  shopping: [796, 1200],
+  shopping: [796, 1486],
   review: [796, 1216],
-  energy: [796, 1216],
+  energy: [796, 680],
   milestone: [796, 842],
-  crew: [796, 1570],
-  today: [796, 1866],
-  mealplan: [796, 1702],
-  household: [796, 1046],
-  coach: [796, 1254],
+  crew: [796, 1656],
+  today: [796, 2000],
+  mealplan: [796, 1238],
+  household: [796, 1200],
+  coach: [796, 1298],
   sharecard: [1080, 1350],
+  results: [796, 1840],
+  week: [796, 1432],
 };
 
 const TITLE = "Fitwell tools: everything your assistant can do";

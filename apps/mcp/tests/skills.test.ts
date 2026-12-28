@@ -14,7 +14,7 @@ beforeAll(async () => {
   user = await signedInUser(env, 'ana@example.com');
 });
 
-const names = ['getting-started', 'log-food', 'plan-week', 'train', 'weekly-review'];
+const names = ['coaching', 'friends-and-household', 'getting-started', 'log-food', 'plan-week', 'train', 'weekly-review'];
 
 describe('skills over MCP', () => {
   it('lists every skill folder, and each file verifies against its digest', async () => {
@@ -39,6 +39,8 @@ describe('skills over MCP', () => {
       expect(text, file).not.toMatch(/allowed-tools|```|scripts\//);
       const used = [...text.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((m) => m[1]!);
       expect(used.filter((t) => !tools.has(t)), file).toEqual([]);
+      // Loaded into the chat whole, so a skill stays short.
+      expect(text.length, file).toBeLessThanOrEqual(3500);
     }
   });
 

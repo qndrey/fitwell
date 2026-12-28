@@ -16,10 +16,10 @@ export function registerStreakTools(server: McpServer, deps: StreakToolDeps) {
     {
       title: 'Get streaks',
       description:
-        'The person\'s streaks, from their own logs: training (consecutive weeks with at least their weekly workout target), logging days (days with food logged), logging weeks (weeks with 5 days logged), protein days (days at 90 % of the protein goal) and the goal weight (reached after 7 trend days at the goal). ' +
-        'Each streak has current (weeks or days), startedOn, running (this week or today so far), forgiven (one week below target is forgiven), best, next ({ threshold, remaining }) and the milestones reached with the day. ' +
-        'frozenWeeks lists the Mondays of recent and coming weeks the person froze (set_streak_freeze). atLeast true means the run reaches the first day Fitwell looked at, so say "at least". A streak with status none has a reason: no_target (suggest set_goals), too_few_weigh_ins, keeping_weight, not_reached. ' +
-        'Use it for "what is my streak" and when celebrating a milestone. Describe the numbers plainly and warmly: a streak at 0 or a best that is behind is neither good nor bad, never shame, never call a missed day a failure, and never tie weight to worth. Tell them how far the next milestone is.',
+        "The person's streaks and milestones, from their own logs: training (weeks in a row with at least their weekly workout target), logging days, logging weeks (5 days logged), protein days (90 % of the protein goal) and the goal weight (7 trend days at the goal). " +
+        'Each has current (weeks or days), startedOn, running (this week or today so far), forgiven (one week below target is forgiven), best, next ({ threshold, remaining }) and the milestones reached. ' +
+        'frozenWeeks lists the Mondays the person froze (set_streak_freeze). atLeast true: say "at least". Status none has a reason: no_target (goals can set one), too_few_weigh_ins, keeping_weight, not_reached. ' +
+        'Describe the numbers plainly and warmly, with how far the next milestone is: never shame, never call a missed day a failure, and never tie weight to worth.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },

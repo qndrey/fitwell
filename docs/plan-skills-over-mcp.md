@@ -1,6 +1,8 @@
 # Plan: serve Fitwell's skills over MCP
 
-**Status:** the server part is built (`apps/mcp/src/skills`, SDK 2.6.0), with five skills: `getting-started`, `log-food`, `weekly-review`, `train` and `plan-week`. Still open: step 5 (trying it in the real apps) and the ChatGPT plugin route.
+**Status:** the server part is built (`apps/mcp/src/skills`, SDK 2.6.0), with seven skills: `getting-started`, `log-food`, `weekly-review`, `train`, `plan-week`, `coaching` and `friends-and-household`. Claude Code lists them from the live connector (seen 2026-12-28, with the first five). Still open: the rest of step 5 (whether they are used for a real request, in Claude's apps and ChatGPT) and the ChatGPT plugin route.
+
+**Instructions and skills (2026-12-28):** Claude Code cut the 16,285 characters of server instructions at 2,048, so most of them, the line naming the skills included, never arrived. `src/instructions/server.md` is now under 2,000 characters: the safety rules, then the skills, then the most used tools. The steps moved to the skills, and each rule that must hold without them is also in the description of its tool. The long text stays as `src/instructions/guide.md`, for the coach in chat only. `tests/instructions.test.ts` guards the length, the rules and the opening words of the everyday tools, which tool search matches.
 
 Status: proposal, nothing built. Written 2026-12-19 for an implementing agent. Branch off `main`; do not mix it with other work.
 

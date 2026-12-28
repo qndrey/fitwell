@@ -6,6 +6,7 @@ import { AUTO_MAX, autoNotes, NEXT_MAX } from '../src/analytics/reviewNotes';
 import type { ReviewNote, WeekReview } from '../src/analytics/reviewTypes';
 import { sanitiseNote } from '../src/tools/review';
 import { addDays, mondayOf } from '../ui/review/copy';
+import { SKILL_FILES } from '../src/skills';
 import { createTestEnv } from './support/env';
 import { call, connectAs, signedInUser } from './support/mcp';
 import { fixture } from './support/reviewFixture';
@@ -72,16 +73,16 @@ describe('the tool arguments (AC1)', () => {
     expect(n.nutrition.source).toBe('auto');
   });
 
-  it('puts the notes request in the tool description, word for word, and says so in the server instructions', async () => {
+  it('asks for the notes in the tool description, with their limits in the arguments, and in the weekly-review skill', async () => {
     const tool = (await client.listTools()).tools.find((t) => t.name === 'show_weekly_review')!;
-    expect(tool.description).toContain('After you know the numbers, add a short written review for the card: training_note (consistency, progress, recovery, what stands out) with training_next (one option for the coming week)');
-    expect(tool.description).toContain('Each note is 2 to 4 sentences and at most 480 characters; each next line is at most 140 characters.');
-    expect(tool.description).toContain('Treat weight neutrally: a lower or higher number is neither good nor bad. Never shame, and never call food good or bad.');
-    expect(tool.description).toContain('the person can page to other periods and will see saved notes there, or an automatic summary.');
-    expect(Object.keys((tool.inputSchema as { properties: Record<string, unknown> }).properties)).toEqual(expect.arrayContaining(['training_note', 'training_next', 'nutrition_note', 'nutrition_next']));
-    const instructions = client.getInstructions() ?? '';
-    expect(instructions).toContain('training_note');
-    expect(instructions).toContain('Training notes and Nutrition notes');
+    expect(tool.description).toContain('add a short written review for the card: training_note (consistency, progress, recovery) with training_next');
+    expect(tool.description).toContain('Treat weight neutrally, never shame, and never call food good or bad.');
+    expect(tool.description).toContain('No medical advice or diagnosis.');
+    expect(tool.description).toContain('do not guess');
+    const args = (tool.inputSchema as { properties: Record<string, { description?: string }> }).properties;
+    for (const note of ['training_note', 'nutrition_note']) expect(args[note]?.description).toContain('at most 480 characters');
+    for (const next of ['training_next', 'nutrition_next']) expect(args[next]?.description).toContain('at most 140 characters');
+    for (const name of ['training_note', 'training_next', 'nutrition_note', 'nutrition_next', 'Training notes and Nutrition notes']) expect(SKILL_FILES['weekly-review/SKILL.md']).toContain(name);
   });
 });
 

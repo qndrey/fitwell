@@ -1,13 +1,21 @@
 // The server instructions and the role Claude takes for each group of tools, written as Markdown next to this file
 // (imported as text: a Wrangler rule for the Worker, a small Vite plugin for the tests).
 import type { CallToolResult, McpServer } from '@modelcontextprotocol/server';
+import guide from './guide.md';
 import nutritionist from './nutritionist.md';
 import progressCoach from './progress-coach.md';
 import server from './server.md';
 import setup from './setup.md';
 import trainer from './trainer.md';
 
+/**
+ * What an MCP client gets at the start of a session. Kept short on purpose: Claude Code was seen to cut it at 2,048 characters, mid-sentence, so what must
+ * never be lost (safety, privacy, the skills) comes first and the whole text fits (tests/instructions.test.ts). The steps of a task are in src/skills.
+ */
 export const SERVER_INSTRUCTIONS = server.trim();
+
+/** The long version, for the coach in chat only (src/coach/prompt.ts): it runs on our own prompt, which nothing cuts, and it cannot load skills. */
+export const FULL_GUIDE = guide.trim();
 
 /** The guided first session, added once to get_profile's result for a new account. */
 export const SETUP_GUIDE = setup.trim();

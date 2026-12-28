@@ -418,16 +418,14 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     {
       title: 'Start a workout',
       description:
-        'Opens the interactive workout player and saves the workout. Give either a saved template (template_id from list_workout_templates) or exercises ' +
+        'Start a workout now: opens the interactive workout player, where the person logs sets, and saves the workout. Give either a saved template (template_id from list_workout_templates) or exercises ' +
         '(ids from search_exercises) with sets, target reps, weight in kg and rest. Leave weight_kg out to let Fitwell fill it from past sessions ' +
         '(progression rule: add a step when every set hit its reps, repeat after a miss, deload after two). Bodyweight exercises need no weight. ' +
-        'Each exercise shows "last time" in the player. The person logs sets there; at the end the player sends you a summary. ' +
-        'The player is the last thing in your reply: put any planning notes before calling this tool and write nothing after it, because text under the player makes the chat scroll away from it. ' +
-        'cardio adds cardio blocks to the workout: when "before" is a warm-up ahead of the lifting, "after" a finisher; the player runs them as steps and they count toward cardio minutes. ' +
-        'Each exercise can carry a note, and the note from the last session shows as a reminder. save_as_template stores the plan (with cardio and notes) under a name for next time. ' +
-        'seconds instead of reps makes a timed exercise (plank, hold) with a countdown in the player. Neighbouring exercises with the same superset letter are done back to back with rest after the round. ' +
-        'Heavy barbell compound lifts get warm-up sets automatically (a ramp from the empty bar for the first, a short one for later lifts; they never count in records); warmup: false turns that off, true adds a ramp to another exercise. ' +
-        'The player shows the plates for each side from the person\'s bar and plates (update_profile bar_kg, plates_kg).',
+        'At the end the player sends you a summary. Put any planning notes before calling this tool and write nothing after it, because text under the player makes the chat scroll away from it. ' +
+        'cardio adds a warm-up (when "before") or a finisher ("after"). An exercise can carry a note, shown again next time. save_as_template keeps the plan under a name. ' +
+        'seconds instead of reps makes a timed exercise (plank, hold). Neighbouring exercises with the same superset letter are done back to back. ' +
+        'Heavy barbell compound lifts get warm-up sets automatically (they never count in records); warmup: false turns that off, true adds them to another exercise. ' +
+        "The player shows the plates for each side from the person's bar and plates (update_profile bar_kg, plates_kg).",
       inputSchema: z.object({
         name: z.string().min(1).max(60).optional(),
         template_id: z.uuid().optional(),
@@ -997,7 +995,7 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     {
       title: 'Log a workout done earlier',
       description:
-        'Record a strength workout that is already done (no player), e.g. "I benched 3 sets of 8 at 60 kg yesterday". Give the day, and for each exercise (ids from search_exercises) the sets actually done: ' +
+        'Log a strength workout that is already done (no player), e.g. "I benched 3 sets of 8 at 60 kg yesterday". Give the day, and for each exercise (ids from search_exercises) the sets actually done: ' +
         'reps and weight in kg (omit weight for bodyweight), and an optional note per exercise. cardio adds a warm-up or finisher that was part of the session. All sets count as done. Returns the same summary as finishing a workout, with personal records measured against sessions up to that day.',
       inputSchema: z.object({
         day,
@@ -1074,7 +1072,7 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     'suggest_progression',
     {
       title: 'Suggest next weights',
-      description: 'For each exercise (or every exercise of a template): what was done last time and what to do next, from a fixed rule (add 2.5 kg, 2 kg for dumbbells, when every set hit its reps; repeat after a miss; deload ~10 % after two misses; bodyweight: one more rep). The effort logged in the player adjusts a hit: every set Easy adds two steps, any set Max holds, Solid or Hard adds one; no effort keeps the plain rule. The reason says which applied.',
+      description: 'What weight and reps to do next, for each exercise (or every exercise of a template), with what was done last time. From a fixed rule (add 2.5 kg, 2 kg for dumbbells, when every set hit its reps; repeat after a miss; deload ~10 % after two misses; bodyweight: one more rep). The effort logged in the player adjusts a hit: every set Easy adds two steps, any set Max holds, Solid or Hard adds one; no effort keeps the plain rule. The reason says which applied.',
       inputSchema: z.object({ exercise_ids: z.array(exerciseId).min(1).max(15).optional(), template_id: z.uuid().optional() }),
       annotations: { readOnlyHint: true },
     },
@@ -1112,7 +1110,7 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
 
   server.registerTool(
     'list_workout_templates',
-    { title: 'Workout templates', description: 'Saved workout templates, most recently used first.', inputSchema: z.object({}), annotations: { readOnlyHint: true } },
+    { title: 'Workout templates', description: "The person's saved workouts (templates, plans), most recently used first, with the ids start_workout takes.", inputSchema: z.object({}), annotations: { readOnlyHint: true } },
     async () => {
       const hurt = await activeInjuries((await data.profile()).timeZone);
       return json({ templates: (await workouts.templates()).map((t) => ({ id: t.id, name: t.name, ...(flagsFor(t.exercises.map((e) => e.id), hurt).length ? { injuryFlags: flagsFor(t.exercises.map((e) => e.id), hurt) } : {}), exercises: t.exercises.map((e) => `${byId.get(e.id)?.name ?? e.id} ${e.sets}×${e.reps}${e.weightKg !== undefined ? ` @ ${e.weightKg} kg` : ''}${e.notes ? ` (${e.notes})` : ''}`), ...(t.cardio.length ? { cardio: t.cardio.map((c) => `${c.minutes} min ${ACTIVITIES.find((a) => a.id === c.activityId)?.name ?? c.activityId} (${c.when === 'before' ? 'warm-up' : 'finisher'})`) } : {}) })) });
@@ -1125,9 +1123,8 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     {
       title: 'Log cardio',
       description:
-        'Record a cardio session or activity (runs, rides, swims, walks, sports). Pilates, yoga, HIIT, CrossFit, Hyrox and functional classes are not cardio: use log_session for those. activity_id is one of the listed Compendium activities (MET values); calories are estimated as MET × body weight × hours ' +
-        "from the profile weight, unless the person gives a number (e.g. from a watch) as kcal. day defaults to today. " +
-        `activity_id is a descriptive id from the Compendium list, e.g. ${[...new Map(ACTIVITIES.map((a) => [a.group, a])).values()].slice(0, 6).map((a) => `${a.id} (${a.name})`).join(', ')}; pick the closest one.`,
+        'Log cardio: a run, ride, swim, walk, hike or sport. Pilates, yoga, HIIT, CrossFit, Hyrox and functional classes are not cardio: log_session takes those. ' +
+        'Pick the closest activity_id. Calories are estimated as MET × body weight × hours from the profile weight, unless the person gives a number (e.g. from a watch) as kcal. day defaults to today.',
       inputSchema: z.object({
         activity_id: z.enum(activityIds),
         duration_min: z.number().min(1).max(1440),
@@ -1176,11 +1173,10 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     {
       title: 'Log a whole-body session',
       description:
-        'Record a class or mixed session that trains the whole body: Pilates, yoga, HIIT, CrossFit, Hyrox, functional training or boot camp. It is its own kind of workout in the history and review, ' +
-        'and it credits the muscle map (core and glutes for Pilates, legs, shoulders and core for Hyrox and CrossFit, and so on) in proportion to its length. ' +
+        'Log a class or whole-body session: Pilates, yoga, HIIT, CrossFit, Hyrox, functional training or boot camp. It shows in the history and review as its own kind of workout and credits the muscle map in proportion to its length. ' +
         'category is the closest of the list; activity_id picks the intensity (its MET value) and defaults to a typical one for the category ' +
-        `(${sessionActivities.map((x) => `${x.id} ${x.name}`).join('; ')}). Calories are MET × body weight × hours from the profile unless the person gives a measured number (kcal). ` +
-        'notes can hold what was done ("Fran, then a 5 km row"). Use start_workout for a session built from library exercises with sets and weights, and log_cardio for runs and rides. day defaults to today.',
+        `(${sessionActivities.map((x) => x.id).join(', ')}). Calories are MET × body weight × hours from the profile unless the person gives a measured number (kcal). ` +
+        'notes can hold what was done ("Fran, then a 5 km row"). For sets and weights use start_workout or log_past_workout, for runs and rides log_cardio. day defaults to today.',
       inputSchema: z.object({
         category: z.enum(SESSION_CATEGORIES),
         duration_min: z.number().min(1).max(600),

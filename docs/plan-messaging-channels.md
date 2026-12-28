@@ -94,7 +94,7 @@ Each PR passes `npm run check -w @fitwell/mcp`. New logic gets vitest tests with
 - `run(name, args)` returns the tool result's text (the JSON plus the role instructions `withRoles` adds) and whether it was an error.
 
 **`src/coach/prompt.ts`:**
-- The system prompt is `SERVER_INSTRUCTIONS` plus a new `src/instructions/chat.md`. That file covers:
+- The system prompt is `FULL_GUIDE` (`src/instructions/guide.md`; it was `SERVER_INSTRUCTIONS` until that became the short text for MCP clients) plus a new `src/instructions/chat.md`. That file covers:
   - short messages, no tables, at most one question at a time;
   - no widgets: summarise a view's JSON in two or three lines and offer the view if the app can open it;
   - stay on fitness, food and training, and politely turn down anything else (WhatsApp policy needs this, see Phase 2);

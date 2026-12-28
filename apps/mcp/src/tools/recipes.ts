@@ -90,7 +90,7 @@ export function registerRecipeTools(server: McpServer, deps: RecipeDeps) {
     'get_recipes',
     {
       title: 'Saved recipes',
-      description: "Without arguments: the person's saved recipes with servings and nutrition per serving. With id or name: that one recipe with all its ingredients, method and source.",
+      description: "The person's saved recipes, with servings and nutrition per serving. With id or name: that one recipe with all its ingredients, method and source.",
       inputSchema: z.object({ id: z.uuid().optional(), name: z.string().optional() }),
       annotations: { readOnlyHint: true },
     },

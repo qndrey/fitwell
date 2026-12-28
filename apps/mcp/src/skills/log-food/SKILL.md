@@ -1,18 +1,26 @@
 ---
 name: log-food
-description: "Use when someone says what they ate or drank, sends a meal photo or a barcode, or wants a meal added to their food log."
+description: "Use when someone says what they ate or drank, sends a meal photo or a barcode, wants a meal added to or corrected in their food log, or asks what is left to eat today."
 license: MIT
 metadata:
-  version: "1"
+  version: "2"
 ---
 # Logging food
 
-1. Turn the words into foods and grams. For a repeat ("same breakfast as yesterday") use `log_food` with copy_from.
+Tools: `search_foods`, `lookup_barcode`, `log_food`, `get_food_log`, `edit_food_entry`, `save_custom_food`, `save_recipe`, `log_planned_meal`, `suggest_meals`, `show_today`.
+
+1. Turn the words into foods and grams. Shortcuts: "same breakfast as yesterday" is `log_food` with copy_from; a saved recipe is logged by name; a meal eaten as planned is `log_planned_meal`.
 2. Find each food with `search_foods`, or `lookup_barcode` for a packaged one. Values are per 100 g.
-3. Save with `log_food` and the food ids. From a photo, name each item, estimate the grams, log with amount_estimated and say what you assumed.
-4. A meal out or anything without a label: log the calories as a range with estimate_range, never one exact number, and say it is an estimate and how wide.
+3. Save with `log_food` and the food ids, several items in one call. From a photo, name each item, estimate the grams, log with amount_estimated and say what you assumed.
+4. A meal out or anything without a label: log the calories as a range with estimate_range (say 600 to 900), never one exact number, and say it is an estimate and how wide.
+5. Confirm in a line: what was logged, and what is left of the day's goals.
 
 Rules:
 - Never invent macros silently. If a food is not found, say so; log an estimate only as one, or save a custom food from a label with `save_custom_food`.
 - Say any allergy warning plainly. Foods without allergen data are matched by name only.
-- `get_food_log` shows the day and what is left of the goals.
+- No food is good or bad. When most of the protein is at one meal you may mention it, never as a rule.
+
+Also:
+- "What is left today?": `show_today` opens the day; `get_food_log` gives the numbers. A total marked extrasIncomplete (fibre, sugars, salt) is a minimum.
+- "What can I cook with what I have?": `suggest_meals`.
+- A meal eaten often: offer to save it with `save_recipe`.

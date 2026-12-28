@@ -1,8 +1,8 @@
-import { SERVER_INSTRUCTIONS } from '../instructions';
+import { FULL_GUIDE } from '../instructions';
 import chat from '../instructions/chat.md';
 
 /** The fixed system prompt: identical for every person and turn, so it is cached. */
-export const COACH_SYSTEM = `${SERVER_INSTRUCTIONS}\n\n${chat.trim()}`;
+export const COACH_SYSTEM = `${FULL_GUIDE}\n\n${chat.trim()}`;
 
 /** What one chat app can show; the coach is told so it never promises what is not there. */
 export interface Capabilities {

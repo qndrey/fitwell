@@ -659,7 +659,7 @@ describe('Specs: Overview', () => {
     await pwExpect(card).toContainText('Today');
     await pwExpect(card).toContainText('0 of 7 sets · 3 exercises');
     await card.getByRole('button', { name: 'Edit workout' }).click();
-    await pwExpect(card).toContainText('Ask Claude to change the plan.');
+    await pwExpect(card).toContainText('Ask your agent to change the plan.');
   });
 
   it('counts working sets only: warm-ups are not counted and skipped working sets are closed but not done', async () => {
@@ -766,9 +766,9 @@ describe('Specs: Overview', () => {
 
 // ---------- Fatal state ----------
 describe('Specs: Error/edge-case handling, Fatal', () => {
-  it('an error tool result with no plan shows "The workout could not be started. Claude will explain why." in place of the track', async () => {
+  it('an error tool result with no plan shows "The workout could not be started. Your agent will explain why." in place of the track', async () => {
     const v = await openView('error');
-    await pwExpect(v.frame.getByText('The workout could not be started. Claude will explain why.')).toBeVisible();
+    await pwExpect(v.frame.getByText('The workout could not be started. Your agent will explain why.')).toBeVisible();
     await pwExpect(trackOf(v)).toHaveCount(0);
   });
 });

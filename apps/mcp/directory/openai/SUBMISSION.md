@@ -6,7 +6,7 @@ What goes into OpenAI's plugin portal ([guide](https://developers.openai.com/app
 npm run package:openai -w @fitwell/mcp
 ```
 
-This checks the manifest against the portal's limits and writes `apps/mcp/.wrangler/openai/fitwell-plugin.zip` (`plugin.json`, `mcp.json` and `assets/` at the root of the archive). The guide does not say whether the root or a wrapper folder is expected; if the portal's checks complain, zip the folder instead.
+This checks the manifest against the portal's limits and writes `apps/mcp/.wrangler/openai/fitwell-plugin.zip` (`plugin.json`, `mcp.json` and `assets/` at the root of the archive). The guide wants `plugin.json` at the root of the archive (read 2026-12-28). For an update, raise `version`, describe the changes in `publication.release_notes`, and upload the ZIP on the existing plugin with *Upload new version*.
 
 ## Before you start
 
@@ -42,7 +42,7 @@ Already in `plugin/plugin.json`; the short one is limited to 30 characters.
 
 **Data handling, if the form asks:** the API is our own (`mcp.fitwell.fyi`, Cloudflare, database in the EU). Food searches and barcodes also go to Open Food Facts (only the search words or the barcode). The app stores health data (weight, measurements, food, training, sleep, steps) that the person chooses to share, which they can export or erase at any time (`export_my_data`, `delete_my_account`). No ads, no analytics, no sponsored content, no selling or sharing, no AI training by Fitwell.
 
-**Release notes (0.1.2):** Published by the verified individual developer, Andrii Balokha; Fitwell is the product name. Food and macro logging, meal plans and shopping lists, a workout player, progress dashboard, weekly review, muscle map and exercise guides.
+**Release notes (0.1.3):** The workout player now shows the muscles worked and the results while you train, keeps its main button in one place in full screen, asks for a weight it does not know, and lets you add sets and add, reorder or remove exercises. Finishing only saves the workout; sending the summary to the chat is a separate button. New: a week view with training, meals and shopping, and a barcode scanner in the Today view. The exercise figure shows the whole barbell from every side. Tool descriptions are shorter and clearer. Fitwell is published by its developer, Andrii Balokha (the verified individual on this account).
 
 ## Instructions for reviewers
 

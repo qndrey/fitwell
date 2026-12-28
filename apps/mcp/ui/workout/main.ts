@@ -718,11 +718,11 @@ async function finish() {
   state.summaryNote = summary ? '' : 'Could not load the full summary.'; // the Try again button follows it, so the text does not say it
   state.finished = summary ?? summaryFromPlan();
   state.finishing = false;
-  lock(); // Send to Claude is drawn where Finish was: a double tap on Finish must not send
+  lock(); // Send to agent is drawn where Finish was: a double tap on Finish must not send
   // Without a network the workout is not closed yet, or closed short of the sets still waiting: finish again once they are through.
   if ((!reopened || waiting) && (!summary || pending.size > 0)) finishLater(state.plan!.workoutId, !summary);
   render();
-  if (reopened) return; // reopened a finished workout: nothing new to tell Claude
+  if (reopened) return; // reopened a finished workout: nothing new to tell your agent
   state.plan!.finished = true;
   render();
   ui?.header.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: scrollBehavior() }); // the results start at the top of the card
@@ -765,7 +765,7 @@ function summaryText(summary: FinishSummary): string {
   return `I finished my workout "${state.plan!.name}" in ${summary.minutes} min (volume ${summary.volumeKg} kg). ${summary.exercises.map((e) => `${e.name}: ${e.done}${e.effort ? ` (effort: ${e.effort})` : ''}${e.notes ? ` (note: ${e.notes})` : ''}`).join('; ')}.${summary.cardio?.length ? ` Cardio: ${summary.cardio.map((c) => `${c.minutes} min ${c.activity}${c.distanceKm ? ` ${kg(c.distanceKm)} km` : ''}`).join('; ')}.` : ''}${prs.length ? ` Personal records: ${prs.join('; ')}.` : ''}${muscles ? ` Muscles: ${muscles}.` : ''}${unsaved}`;
 }
 
-/** "Send to Claude": posts the summary as the person's message, only when they tap it. */
+/** "Send to agent": posts the summary as the person's message, only when they tap it. */
 async function sendSummary() {
   if (!state.finished || locked() || state.send === 'sending' || state.send === 'sent') return;
   state.send = 'sending';
@@ -776,7 +776,7 @@ async function sendSummary() {
   } catch {
     state.send = 'failed';
   }
-  announce(state.send === 'sent' ? 'Sent to Claude.' : 'Could not send to Claude.');
+  announce(state.send === 'sent' ? 'Sent to agent.' : 'Could not send to your agent.');
   render();
 }
 
@@ -1190,9 +1190,9 @@ function animationSlot(g: ExerciseGuide): Node {
 async function askGuide(ex: PlannedExercise) {
   try {
     const res = await app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Show me the full guide for ${ex.name} (show_exercise, id ${ex.id}).` }] });
-    announce(res.isError ? 'Could not ask Claude.' : `Asked Claude for the ${ex.name} guide. It will reply below.`);
+    announce(res.isError ? 'Could not ask your agent.' : `Asked your agent for the ${ex.name} guide. It will reply below.`);
   } catch {
-    announce('Could not ask Claude.');
+    announce('Could not ask your agent.');
   }
 }
 
@@ -1978,7 +1978,7 @@ function overviewBody(): Child[] {
           h('button', { type: 'button', className: 'addbtn', 'data-key': 'edit-list', 'aria-expanded': String(state.editList), onclick: () => setEditList(!state.editList) }, state.editList ? 'Done editing' : 'Edit workout'),
           state.editList && addPanel('overview'),
           state.editList && isFresh(stepsOf(plan)) && h('button', { type: 'button', className: 'addbtn', 'data-key': 'finish-early', onclick: askFinish }, 'End workout'),
-          state.editList && h('p', { className: 'muted small' }, hasChat() ? 'Ask Claude to change the plan.' : 'To change the plan, use Fitwell in Claude or ChatGPT.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
+          state.editList && h('p', { className: 'muted small' }, hasChat() ? 'Ask your agent to change the plan.' : 'To change the plan, use Fitwell in Claude or ChatGPT.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
         ),
     ),
     overviewDock(ov.action),
@@ -1992,15 +1992,15 @@ function askFinish() {
   render();
 }
 
-/** The dock of the first card: Start, then Continue beside Finish early, then Finish workout, and after that Send to Claude. */
+/** The dock of the first card: Start, then Continue beside Finish early, then Finish workout, and after that Send to agent. */
 function overviewDock(action: { label: string; stepIndex: number } | null): Node | null {
   const steps = stepsOf(state.plan!);
   const fs = finishState(steps);
   const button = (key: string, label: Child, onclick: () => void, primary = true, disabled = false) => h('button', { type: 'button', ...(primary ? { className: 'primary' } : {}), 'data-key': key, disabled, onclick }, label);
   if (state.finished) {
     if (!hasChat()) return null; // nobody to tell here
-    if (state.send === 'sent') return dock('', h('p', { className: 'muted center-text' }, 'Sent to Claude'));
-    return dock('', state.send === 'failed' && h('p', { className: 'muted small center-text' }, `Could not send to Claude. ${failed.size === 0 ? 'Your workout is saved.' : `${unsavedText()} not saved.`}`), button('send', state.send === 'failed' ? 'Send again' : 'Send to Claude', () => void sendSummary(), true, state.send === 'sending'));
+    if (state.send === 'sent') return dock('', h('p', { className: 'muted center-text' }, 'Sent to agent'));
+    return dock('', state.send === 'failed' && h('p', { className: 'muted small center-text' }, `Could not send to your agent. ${failed.size === 0 ? 'Your workout is saved.' : `${unsavedText()} not saved.`}`), button('send', state.send === 'failed' ? 'Send again' : 'Send to agent', () => void sendSummary(), true, state.send === 'sending'));
   }
   if (state.finishing) return dock('', button('finish', 'Saving…', () => undefined, true, true));
   if (state.confirmFinish && !fs.canFinishDirectly) {
@@ -2706,7 +2706,7 @@ function exerciseBody(i: number, ex: PlannedExercise): Child[] {
       !readOnly && !moved && effortRow(ex),
       !readOnly && exerciseMenu(ex),
       showHint && h('p', { className: 'muted small' }, stepsHint(d)),
-      ex.injury && h('p', { className: 'small injury' }, `Flagged for what you told Fitwell about an injury: ${ex.injury}. ${hasChat() ? 'Swap it or ask Claude for options' : 'Swap it for another exercise'}; Fitwell cannot say whether it is right for you.`),
+      ex.injury && h('p', { className: 'small injury' }, `Flagged for what you told Fitwell about an injury: ${ex.injury}. ${hasChat() ? 'Swap it or ask your agent for options' : 'Swap it for another exercise'}; Fitwell cannot say whether it is right for you.`),
       ex.lastNotes && !ex.notes && h('p', { className: 'muted small' }, `Last note: ${ex.lastNotes}`),
       (ex.notes || state.noteSaved === ex.uid) && h('p', { className: 'small' }, ex.notes ? `Note: ${ex.notes}` : 'Note removed', state.noteSaved === ex.uid && h('span', { className: 'muted' }, ' · saved')),
       swappedFrom &&
@@ -2939,15 +2939,15 @@ async function openReport(workoutId: string) {
   } catch {
     /* offline: the message below */
   }
-  showError('The workout report could not be loaded. Claude will explain why.');
+  showError('The workout report could not be loaded. Your agent will explain why.');
 }
 
 app.ontoolresult = (result) => {
   const content = result.structuredContent as { workout?: WorkoutPlan; workoutId?: string } | undefined;
   if (content?.workout) void open(content.workout);
-  else if (result.isError) showError('The workout could not be started. Claude will explain why.');
+  else if (result.isError) showError('The workout could not be started. Your agent will explain why.');
   else if (typeof content?.workoutId === 'string') void openReport(content.workoutId);
-  else showError('This workout could not be shown. Claude will explain why.');
+  else showError('This workout could not be shown. Your agent will explain why.');
 };
 app.onhostcontextchanged = (ctx) => {
   applyHost(ctx);

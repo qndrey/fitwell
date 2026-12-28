@@ -77,7 +77,7 @@ describe('the Today view', () => {
     await pwExpect(over.frame.getByText('200 kcal over')).toBeVisible();
     await pwExpect(over.frame.getByText('5 g protein over the goal')).toBeVisible();
     const empty = await openView(todayHtml, result({ ...today, goals: { kcal: null, proteinG: null }, remaining: { kcal: null, protein: null }, planned: [], quickAdd: [], training: { doneToday: [], suggested: null }, steps: null }));
-    await pwExpect(empty.frame.getByText(/Ask Claude to set calorie goals/)).toBeVisible();
+    await pwExpect(empty.frame.getByText(/Ask your agent to set calorie goals/)).toBeVisible();
     await pwExpect(empty.frame.getByText('Nothing logged today yet.')).toBeVisible();
     await pwExpect(empty.frame.getByRole('heading', { name: 'Planned' })).toHaveCount(0);
     await pwExpect(empty.frame.getByRole('heading', { name: 'Log again' })).toHaveCount(0);
@@ -85,9 +85,9 @@ describe('the Today view', () => {
 
   it('asks Claude to start the suggested workout through the chat, not by itself', async () => {
     const v = await openView(todayHtml, result(today));
-    await pwExpect(v.frame.getByRole('button', { name: 'Ask Claude to start Leg day' })).toBeVisible();
+    await pwExpect(v.frame.getByRole('button', { name: 'Ask your agent to start Leg day' })).toBeVisible();
     expect(v.calls).toEqual([]);
-    await v.frame.getByRole('button', { name: 'Ask Claude to start Leg day' }).click();
+    await v.frame.getByRole('button', { name: 'Ask your agent to start Leg day' }).click();
     await expect.poll(() => v.calls.length).toBe(1);
     expect(v.calls[0]!.name).toBe('ui/message');
     expect(JSON.stringify(v.calls[0]!.args)).toContain('start_workout with template_id t-leg'); // the exact template, not a name to be guessed at

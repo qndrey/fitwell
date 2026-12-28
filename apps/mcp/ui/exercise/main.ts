@@ -97,7 +97,7 @@ app.ontoolresult = (result) => {
     guide = g;
     render();
   } else if (result.isError) {
-    root.replaceChildren(h('p', { className: 'error center' }, 'The guide could not be opened. Claude will explain why.'));
+    root.replaceChildren(h('p', { className: 'error center' }, 'The guide could not be opened. Your agent will explain why.'));
   }
 };
 app.onhostcontextchanged = (ctx) => {

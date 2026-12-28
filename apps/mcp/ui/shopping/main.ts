@@ -159,7 +159,7 @@ app.ontoolresult = (result) => {
     state.data = data;
     render();
   } else if (result.isError) {
-    state.error = 'The list could not be opened. Claude will explain why.';
+    state.error = 'The list could not be opened. Your agent will explain why.';
     render();
   }
 };

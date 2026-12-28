@@ -65,12 +65,12 @@ describe('Specs: Overview, the Start button is in the dock (A3; FR4)', () => {
     expect(await bottomOf(list)).toBeLessThan((await box(dockOf(card))).y - 40);
   });
 
-  it('says Continue once something is logged, and "Ask Claude to change the plan." stays in the body, not the dock', async () => {
+  it('says Continue once something is logged, and "Ask your agent to change the plan." stays in the body, not the dock', async () => {
     const { card } = await onCard(plan([ex('Squat', [closed('1'), set('2')])]), 0);
     await pwExpect(dockOf(card).getByRole('button', { name: 'Continue: Squat' })).toBeVisible();
     await btn(card, 'Edit workout').click();
-    await pwExpect(card.getByText('Ask Claude to change the plan.')).toBeVisible();
-    await pwExpect(dockOf(card).getByText('Ask Claude to change the plan.')).toHaveCount(0);
+    await pwExpect(card.getByText('Ask your agent to change the plan.')).toBeVisible();
+    await pwExpect(dockOf(card).getByText('Ask your agent to change the plan.')).toHaveCount(0);
   });
 
   it('Start takes the person to the first step', async () => {
@@ -382,10 +382,10 @@ describe('Specs: Finishing on the first card, the buttons are in the dock (A3; F
 });
 
 describe('Specs: a finished workout has nothing left to do (A3)', () => {
-  it('only the first card keeps a dock once the workout is finished: Send to Claude', async () => {
+  it('only the first card keeps a dock once the workout is finished: Send to agent', async () => {
     const v = await openView(plan([ex('Squat', [closed('1'), closed('2')])], [], { finished: true }));
     await settled(v);
-    expect(await v.inView(() => Array.from((globalThis as unknown as Dom).document.querySelectorAll('.dock')).map((d) => d.textContent))).toEqual(['Send to Claude']);
+    expect(await v.inView(() => Array.from((globalThis as unknown as Dom).document.querySelectorAll('.dock')).map((d) => d.textContent))).toEqual(['Send to agent']);
     await jumpTo(v, 1);
     await settled(v);
     await pwExpect(dockOf(cardsOf(v).nth(1))).toHaveCount(0);

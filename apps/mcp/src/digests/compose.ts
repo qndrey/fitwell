@@ -68,8 +68,8 @@ export function weeklyFacts(p: Progress, streaks: { trainingWeeks: number; loggi
 export function weeklyMail(i: WeeklyInput): Mail {
   const p = i.progress;
   const lines = weeklyFacts(p, i.streaks);
-  lines.push('', 'For the full picture with charts, ask Claude to show your weekly review.');
-  const { text, html } = wrap(lines, ['You get this because you turned on the weekly summary in Fitwell. To change that, ask Claude, or use the link below.'], i.url);
+  lines.push('', 'For the full picture with charts, ask your agent to show your weekly review.');
+  const { text, html } = wrap(lines, ['You get this because you turned on the weekly summary in Fitwell. To change that, ask your agent, or use the link below.'], i.url);
   return { to: i.to, subject: `Your week in Fitwell, ${short(p.from)} to ${short(p.to)}`, text, html, headers: headers(i.url) };
 }
 
@@ -86,9 +86,9 @@ export function nudgeMail(i: NudgeInput): Mail {
   const lines = [
     `Nothing logged since ${weekdayOf(i.lastDay)} ${short(i.lastDay)}, ${plural(i.daysAgo, 'day')} ago.`,
     '',
-    'Whenever it suits you, tell Claude what you ate or how you trained and it will log it with you. Yesterday counts too. If this is a break you meant to take, that is fine.',
+    'Whenever it suits you, tell your agent what you ate or how you trained and it will log it with you. Yesterday counts too. If this is a break you meant to take, that is fine.',
   ];
-  const { text, html } = wrap(lines, ['You get this because you turned on a reminder after a few quiet days in Fitwell. To change that, ask Claude, or use the link below.'], i.url);
+  const { text, html } = wrap(lines, ['You get this because you turned on a reminder after a few quiet days in Fitwell. To change that, ask your agent, or use the link below.'], i.url);
   return { to: i.to, subject: `Fitwell: nothing logged since ${weekdayOf(i.lastDay)}`, text, html, headers: headers(i.url) };
 }
 
@@ -108,9 +108,9 @@ export function assignedMail(i: AssignedInput): Mail {
     '',
     ...i.items.map((a) => `${a.name} (from ${a.from}), ${a.dueOn === i.today ? 'due today' : `due ${weekdayOf(a.dueOn)} ${short(a.dueOn)}`}`),
     '',
-    'Ask Claude to start it and it opens in the player. If it does not suit this week, you can ask Claude to dismiss it.',
+    'Ask your agent to start it and it opens in the player. If it does not suit this week, you can ask your agent to dismiss it.',
   ];
-  const { text, html } = wrap(lines, ['You get this because you turned on reminders for assigned workouts in Fitwell. To change that, ask Claude, or use the link below.'], i.url);
+  const { text, html } = wrap(lines, ['You get this because you turned on reminders for assigned workouts in Fitwell. To change that, ask your agent, or use the link below.'], i.url);
   return { to: i.to, subject: i.items.length === 1 ? `Fitwell: ${first.name} is ${first.dueOn === i.today ? 'due today' : 'waiting'}` : `Fitwell: ${i.items.length} workouts from your coach`, text, html, headers: headers(i.url) };
 }
 
@@ -144,7 +144,7 @@ export function coachMail(i: CoachInput): Mail {
   const active = i.roster.trainees.filter((t) => t.status === 'active');
   const lines = [`Your trainees, as of ${weekdayOf(i.roster.today)} ${short(i.roster.today)}.`, ''];
   for (const t of active) lines.push(...traineeLines(t), '');
-  lines.push('For the detail and what to change, ask Claude to show your trainees.');
-  const { text, html } = wrap(lines, ['You get this because you turned on the weekly summary of your trainees in Fitwell. Each trainee decides what you see, so a number here is only what they share. To change that, ask Claude, or use the link below.'], i.url);
+  lines.push('For the detail and what to change, ask your agent to show your trainees.');
+  const { text, html } = wrap(lines, ['You get this because you turned on the weekly summary of your trainees in Fitwell. Each trainee decides what you see, so a number here is only what they share. To change that, ask your agent, or use the link below.'], i.url);
   return { to: i.to, subject: `Your trainees in Fitwell, ${short(i.roster.today)}`, text, html, headers: headers(i.url) };
 }

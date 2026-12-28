@@ -50,12 +50,12 @@ export async function handleImport(request: Request, deps: { db: D1Database; now
   const link = await authorize(deps.db, url, now);
 
   if (url.pathname === '/import' && request.method === 'GET') {
-    if (!link) return page('Link expired', messageBody('This link has expired', 'Import links work for 30 minutes and once. Ask Claude for a new one.'), { status: 400 });
+    if (!link) return page('Link expired', messageBody('This link has expired', 'Import links work for 30 minutes and once. Ask your agent for a new one.'), { status: 400 });
     return page('Import a Fitwell backup', importPageBody(), { script: importScript(url.searchParams.get('l')!, url.searchParams.get('t')!) });
   }
 
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-  if (!link) return jsonResponse({ error: 'This link has expired. Ask Claude for a new one.' }, 401);
+  if (!link) return jsonResponse({ error: 'This link has expired. Ask your agent for a new one.' }, 401);
   if (!(request.headers.get('content-type') ?? '').includes('application/json')) return jsonResponse({ error: 'Expected JSON.' }, 415);
   const text = await request.text();
   if (text.length > MAX_BODY) return jsonResponse({ error: 'That chunk is too large.' }, 413);
@@ -152,7 +152,7 @@ go.addEventListener('click', async () => {
     }
     status.textContent = 'Finishing…';
     const done = await post('/import/finish', {});
-    status.textContent = 'Done. You can close this page and tell Claude.';
+    status.textContent = 'Done. You can close this page and tell your agent.';
     for (const line of done.lines) { const li = document.createElement('li'); li.textContent = line; list.append(li); }
   } catch (e) {
     status.textContent = 'Stopped: ' + e.message + ' What was already imported is kept, and trying again skips it.';

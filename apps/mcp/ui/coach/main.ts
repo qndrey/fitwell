@@ -61,7 +61,7 @@ function card(t: RosterTrainee, today: string): Node {
       ? h('p', { className: 'stat' }, t.food && t.food.loggedDays > 0 ? `Food: logged ${t.food.loggedDays} of the last 7 days, averaging ${n0(t.food.kcal ?? 0)}${t.food.goalKcal ? ` of ${n0(t.food.goalKcal)}` : ''} kcal and ${n0(t.food.proteinG ?? 0)}${t.food.goalProteinG ? ` of ${n0(t.food.goalProteinG)}` : ''} g protein` : 'Food: nothing logged in the last 7 days')
       : null,
     t.targetsWaiting ? h('p', { className: 'meta' }, 'Targets proposed, not answered yet.') : null,
-    hasChat(app) && textButton(null, 'Ask Claude to review', () => review(t), { className: 'action', label: `Ask Claude to review how ${name(t.who)} is doing` }),
+    hasChat(app) && textButton(null, 'Ask your agent to review', () => review(t), { className: 'action', label: `Ask your agent to review how ${name(t.who)} is doing` }),
   );
 }
 
@@ -74,7 +74,7 @@ function draw() {
   if (r.trainees.length === 0) {
     root.replaceChildren(
       h('header', {}, h('h1', {}, 'Coaching')),
-      h('section', { className: 'card empty' }, h('p', {}, 'You are not coaching anyone yet.'), h('p', { className: 'muted small' }, 'Ask Claude to offer coaching to a friend. Nothing is assigned or shared until they accept, and they choose what you see.')),
+      h('section', { className: 'card empty' }, h('p', {}, 'You are not coaching anyone yet.'), h('p', { className: 'muted small' }, 'Ask your agent to offer coaching to a friend. Nothing is assigned or shared until they accept, and they choose what you see.')),
     );
     return;
   }
@@ -110,7 +110,7 @@ app.ontoolresult = (result) => {
     state.roster = roster;
     render();
   } else if (result.isError) {
-    state.error = 'Coaching could not be opened. Claude will explain why.';
+    state.error = 'Coaching could not be opened. Your agent will explain why.';
     render();
   }
 };

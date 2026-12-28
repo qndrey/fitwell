@@ -48,7 +48,7 @@ function left(t: TodayView) {
     { className: 'card', 'aria-label': 'Left today' },
     h('h2', {}, 'Left today'),
     kcal === null
-      ? h('p', { className: 'muted' }, `${plural(t.eaten.kcal, 'kcal')} eaten so far. Ask Claude to set calorie goals and the rest shows here.`)
+      ? h('p', { className: 'muted' }, `${plural(t.eaten.kcal, 'kcal')} eaten so far. Ask your agent to set calorie goals and the rest shows here.`)
       : h('p', { className: 'headline' }, kcal >= 0 ? `${kcal.toLocaleString('en-US')} kcal ` : `${(-kcal).toLocaleString('en-US')} kcal over `, h('small', {}, kcal >= 0 ? `left of ${goal!.toLocaleString('en-US')}` : `of ${goal!.toLocaleString('en-US')}`)),
     goal ? h('div', { className: 'bar', role: 'img', 'aria-label': `${pct} % of the calorie goal eaten` }, h('i', { className: kcal! < 0 ? 'over' : '', css: { width: `${pct}%` } })) : null,
     h(
@@ -127,7 +127,7 @@ function draw() {
                   // The coach's note is another person's text: drawn as text, never as markup.
                   a.note ? h('span', { className: 'meta' }, `“${a.note}”`) : null,
                 ),
-                hasChat(app) && textButton(null, a.started ? 'Ask Claude to open it' : 'Ask Claude to start it', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Start the workout my coach assigned: call start_workout with assignment_id ${a.assignmentId}.` }] }).catch(() => undefined), { className: 'action', label: `Ask Claude to start ${a.name}` }),
+                hasChat(app) && textButton(null, a.started ? 'Ask your agent to open it' : 'Ask your agent to start it', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Start the workout my coach assigned: call start_workout with assignment_id ${a.assignmentId}.` }] }).catch(() => undefined), { className: 'action', label: `Ask your agent to start ${a.name}` }),
               ),
             ),
           )
@@ -139,7 +139,7 @@ function draw() {
             `Suggested: ${t.training.suggested.name}, `,
             t.training.suggested.daysSince === null ? 'not done yet' : `${plural(t.training.suggested.daysSince, 'day')} since you did it`,
             '. ',
-            hasChat(app) && textButton(null, 'Ask Claude to start it', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Start my ${t.training.suggested!.name} workout: call start_workout with template_id ${t.training.suggested!.templateId}.` }] }).catch(() => undefined), { className: 'action', label: `Ask Claude to start ${t.training.suggested.name}` }),
+            hasChat(app) && textButton(null, 'Ask your agent to start it', () => void app.sendMessage({ role: 'user', content: [{ type: 'text', text: `Start my ${t.training.suggested!.name} workout: call start_workout with template_id ${t.training.suggested!.templateId}.` }] }).catch(() => undefined), { className: 'action', label: `Ask your agent to start ${t.training.suggested.name}` }),
           )
         : null,
     ),
@@ -170,7 +170,7 @@ app.ontoolresult = (result) => {
     state.today = today;
     render();
   } else if (result.isError) {
-    state.error = 'Today could not be opened. Claude will explain why.';
+    state.error = 'Today could not be opened. Your agent will explain why.';
     render();
   }
 };

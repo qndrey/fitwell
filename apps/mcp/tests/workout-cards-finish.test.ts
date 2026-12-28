@@ -43,11 +43,11 @@ async function onFinish(p: WorkoutPlan, o: HostOptions = {}) {
   return { v, card: finishCard(v) };
 }
 
-/** Taps Send to Claude once the tap lock of Finish is over. */
+/** Taps Send to agent once the tap lock of Finish is over. */
 const send = async (card: Locator) => {
-  await pwExpect(btn(card, 'Send to Claude')).toBeVisible();
+  await pwExpect(btn(card, 'Send to agent')).toBeVisible();
   await wait(LOCK);
-  await btn(card, 'Send to Claude').click();
+  await btn(card, 'Send to agent').click();
 };
 
 const allClosed = () => plan([ex('Squat', [closed('1'), closed('2')])]);
@@ -132,7 +132,7 @@ describe('Specs: Finishing rule 1, before finishing (P8.1; FR14, FR15, AC7)', ()
 });
 
 describe('Specs: Finishing rules 2 and 3, finishing and the finished card (P8.2, P8.3; FR14, FR15, AC7, AC8)', () => {
-  it('calls finish_workout once, shows the summary with its new best, and sends nothing until Send to Claude is tapped', async () => {
+  it('calls finish_workout once, shows the summary with its new best, and sends nothing until Send to agent is tapped', async () => {
     const { v, card } = await onFinish(allClosed(), { tools: finishWith(true) });
     await btn(card, 'Finish workout').click();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
@@ -142,14 +142,14 @@ describe('Specs: Finishing rules 2 and 3, finishing and the finished card (P8.2,
     await pwExpect(card).toContainText('estimated 1RM: 102.1 kg (was 96.3)');
     await wait(LOCK);
     expect(v.messages).toHaveLength(0);
-    await btn(card, 'Send to Claude').click();
-    await pwExpect(card).toContainText('Sent to Claude');
+    await btn(card, 'Send to agent').click();
+    await pwExpect(card).toContainText('Sent to agent');
     expect(v.messages).toHaveLength(1);
     expect(finishCalls(v)).toHaveLength(1);
     expect(v.messages[0]).toContain('Full body A');
   });
 
-  it('a double tap on Finish workout does not send: Send to Claude is drawn in the same place', async () => {
+  it('a double tap on Finish workout does not send: Send to agent is drawn in the same place', async () => {
     const { v, card } = await onFinish(allClosed(), { tools: finishWith(true) });
     // The second tap is made inside the page, the moment the button is drawn: a click from here could come after the lock on a busy computer.
     await v.inView(() => {
@@ -165,7 +165,7 @@ describe('Specs: Finishing rules 2 and 3, finishing and the finished card (P8.2,
       seen.observe(doc.body, { childList: true, subtree: true });
     });
     await btn(card, 'Finish workout').dblclick();
-    await pwExpect(btn(card, 'Send to Claude')).toBeVisible();
+    await pwExpect(btn(card, 'Send to agent')).toBeVisible();
     expect(await v.inView(() => (globalThis as unknown as { tappedSend?: boolean }).tappedSend)).toBe(true);
     await wait(LOCK);
     expect(v.messages).toHaveLength(0);
@@ -225,14 +225,14 @@ describe('Specs: Finishing rule 4, send failure (P8.4; FR14, AC21)', () => {
     await btn(card, 'Finish workout').click();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
     await send(card);
-    await pwExpect(card).toContainText('Could not send to Claude.');
+    await pwExpect(card).toContainText('Could not send to your agent.');
     await pwExpect(card).toContainText('Your workout is saved.');
     await pwExpect(btn(card, 'Send again')).toBeVisible();
     expect(v.messages).toHaveLength(1);
     fail = false;
     await btn(card, 'Send again').click();
     await expect.poll(() => v.messages.length).toBe(2);
-    await pwExpect(card).not.toContainText('Could not send to Claude.');
+    await pwExpect(card).not.toContainText('Could not send to your agent.');
     expect(finishCalls(v)).toHaveLength(1);
   });
 });

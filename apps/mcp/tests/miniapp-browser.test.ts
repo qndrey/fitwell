@@ -150,10 +150,10 @@ describe('the workout in the Mini App', () => {
     expect(await page.locator('#view').evaluate((el) => el.getBoundingClientRect().height)).toBe(800);
     expect(await page.evaluate(() => (globalThis as unknown as { __swipesOff?: boolean }).__swipesOff)).toBe(true);
     // The host has no chat: nothing that would talk to one is offered, and the icon for full screen is not either (the frame already is).
-    expect(await viewText(page)).not.toMatch(/Plan my next workout|in the chat|Ask Claude/);
+    expect(await viewText(page)).not.toMatch(/Plan my next workout|in the chat|Ask your agent/);
     await frame(page).getByRole('button', { name: 'Edit workout' }).click();
     await expect.poll(() => viewText(page)).toContain('To change the plan, use Fitwell in Claude or ChatGPT.');
-    expect(await viewText(page)).not.toMatch(/Ask Claude/);
+    expect(await viewText(page)).not.toMatch(/Ask your agent/);
     await frame(page).getByRole('button', { name: 'Done editing' }).click();
     expect(await frame(page).locator('.fs-icon').count()).toBe(1);
     expect(await frame(page).locator('.fs-icon').isHidden()).toBe(true);
@@ -230,7 +230,7 @@ describe('the page opened from a link in WhatsApp', () => {
     const { page } = await openLink(`/app/view?v=workout&template=${pushDayId}`, await pass());
     await expect.poll(() => viewText(page).catch(() => ''), { timeout: 20_000 }).toMatch(/Push day/);
     await expect.poll(() => frame(page).locator('html.fullscreen').count(), { timeout: 10_000 }).toBe(1);
-    expect(await viewText(page)).not.toMatch(/Plan my next workout|in the chat|Ask Claude/);
+    expect(await viewText(page)).not.toMatch(/Plan my next workout|in the chat|Ask your agent/);
     await page.context().close();
   }, 60_000);
 

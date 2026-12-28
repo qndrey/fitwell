@@ -115,21 +115,21 @@ describe('the muscles of the report', () => {
 });
 
 describe('the rest of the report', () => {
-  it('drops what is not needed: no "No new bests", no echoed notes, no weekly count, no "about 48 hours", no "Sent to Claude"', async () => {
+  it('drops what is not needed: no "No new bests", no echoed notes, no weekly count, no "about 48 hours", no "Sent to agent"', async () => {
     const { v, card } = await report({ muscles: PUSH, next: NEXT });
     await pwExpect(card).not.toContainText('No new bests');
     await pwExpect(card).not.toContainText('Felt heavy');
     await pwExpect(card).not.toContainText('strength session');
     await pwExpect(card).not.toContainText('48 hours');
     await pwExpect(card).not.toContainText("What's next");
-    await pwExpect(card).not.toContainText('Sent to Claude');
+    await pwExpect(card).not.toContainText('Sent to agent');
     expect(v.messages).toHaveLength(0); // an opened old report tells Claude nothing
   });
 
-  it('says what is next in one line, with a link to ask for the next workout, and only Send to Claude in the dock', async () => {
+  it('says what is next in one line, with a link to ask for the next workout, and only Send to agent in the dock', async () => {
     const { v, card } = await report({ muscles: PUSH, next: NEXT });
     await pwExpect(card.locator('.next-line')).toHaveText('Worked hardest: chest and triceps. Due next: hamstrings.');
-    await pwExpect(card.locator('.dock')).toHaveText('Send to Claude');
+    await pwExpect(card.locator('.dock')).toHaveText('Send to agent');
     const link = card.getByRole('button', { name: 'Plan my next workout' });
     await pwExpect(link).toBeVisible();
     await link.click();
@@ -155,14 +155,14 @@ describe('on a host with no chat behind it (the Telegram Mini App)', () => {
     expect(v.messages).toHaveLength(0);
   });
 
-  it('says to change the plan in Claude or ChatGPT instead of asking Claude, and keeps the chat link on every other host', async () => {
+  it('says to change the plan in Claude or ChatGPT instead of asking your agent, and keeps the chat link on every other host', async () => {
     const v = await openView(plan([ex('Bench Press', [closed('1'), closed('2')])]), NO_CHAT);
     await v.frame.getByRole('button', { name: 'Edit workout' }).click();
     await pwExpect(cardsOf(v).first()).toContainText('To change the plan, use Fitwell in Claude or ChatGPT.');
-    await pwExpect(cardsOf(v).first()).not.toContainText('Ask Claude');
+    await pwExpect(cardsOf(v).first()).not.toContainText('Ask your agent');
     const normal = await openView(plan([ex('Bench Press', [closed('1'), closed('2')])]));
     await normal.frame.getByRole('button', { name: 'Edit workout' }).click();
-    await pwExpect(cardsOf(normal).first()).toContainText('Ask Claude to change the plan.');
+    await pwExpect(cardsOf(normal).first()).toContainText('Ask your agent to change the plan.');
   });
 });
 

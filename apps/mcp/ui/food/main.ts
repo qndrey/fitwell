@@ -185,7 +185,7 @@ app.ontoolresult = (result) => {
     state = data;
     undo = 'no';
     error = '';
-  } else if (result.isError) error = 'Nothing was logged. Claude will explain why.';
+  } else if (result.isError) error = 'Nothing was logged. Your agent will explain why.';
   render();
 };
 app.onhostcontextchanged = (ctx) => {

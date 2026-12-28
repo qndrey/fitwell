@@ -53,7 +53,7 @@ function draw() {
   if (f.friends.length === 0) {
     root.replaceChildren(
       h('header', {}, h('h1', {}, 'Crew')),
-      h('section', { className: 'card empty' }, h('p', {}, 'No friend shares anything with you yet.'), h('p', { className: 'muted small' }, 'Ask Claude to connect with a friend by nickname. Each of you then chooses what to share, and only that shows here.')),
+      h('section', { className: 'card empty' }, h('p', {}, 'No friend shares anything with you yet.'), h('p', { className: 'muted small' }, 'Ask your agent to connect with a friend by nickname. Each of you then chooses what to share, and only that shows here.')),
     );
     return;
   }
@@ -131,7 +131,7 @@ app.ontoolresult = (result) => {
     state.feed = feed;
     render();
   } else if (result.isError) {
-    state.error = 'The crew feed could not be opened. Claude will explain why.';
+    state.error = 'The crew feed could not be opened. Your agent will explain why.';
     render();
   }
 };

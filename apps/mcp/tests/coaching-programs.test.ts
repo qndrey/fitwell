@@ -231,7 +231,7 @@ describe('the roster view', () => {
   it('asks Claude to review one trainee through the chat, naming the coaching id and the tools, and never by itself', async () => {
     const v = await openView(coachHtml, result([trainee({ shareFood: true })]));
     expect(v.calls).toEqual([]);
-    await v.frame.getByRole('button', { name: 'Ask Claude to review how bo.lifts is doing' }).click();
+    await v.frame.getByRole('button', { name: 'Ask your agent to review how bo.lifts is doing' }).click();
     await expect.poll(() => v.calls.length).toBe(1);
     expect(v.calls[0]!.name).toBe('ui/message');
     expect(JSON.stringify(v.calls[0]!.args)).toContain('list_assignments with coaching_id c1');

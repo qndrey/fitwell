@@ -1,10 +1,14 @@
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
+import { looksLikeBarcode, normalizeBarcode } from '@fitwell/core/ean';
+import { roundForDisplay, scale, scaleExtras } from '@fitwell/core/domain/nutrition';
 import { buildToday, type TodayDeps } from '../analytics/today';
 import { SLOT_NAMES } from '../planning/check';
 import { logPlannedMeals } from '../planning/logPlanned';
 import { termsIn } from '../safety/allergens';
+import { allergyNotes } from './foodLog';
+import { resolveFood, type FoodDeps } from './foods';
 import todayHtml from '../ui/generated/today';
 import { toolError, VIEW_ONLY } from './result';
 
@@ -13,12 +17,13 @@ export const TODAY_VIEW_URI = 'ui://fitwell/today.html';
 const WATER = z.number().int().min(50).max(1000);
 
 /** The Today view: the day so far, today's planned meals, foods to log again, water and steps, and today's training, with one-tap actions. */
-export function registerTodayTools(server: McpServer, deps: TodayDeps) {
+export function registerTodayTools(server: McpServer, deps: TodayDeps & Pick<FoodDeps, 'off'>) {
   const fresh = async () => ({ content: [{ type: 'text' as const, text: 'Done.' }], structuredContent: { today: await buildToday(deps) } as unknown as Record<string, unknown> });
   const appOnly = { ui: { resourceUri: TODAY_VIEW_URI, visibility: ['app'] } };
 
   registerAppResource(server, 'Today', TODAY_VIEW_URI, { description: 'What is left today, what is planned, foods to log again in one tap, water and steps, and today\'s training.' }, async () => ({
-    contents: [{ uri: TODAY_VIEW_URI, mimeType: RESOURCE_MIME_TYPE, text: todayHtml }],
+    // The camera is for scanning a barcode, and is only opened when the person asks.
+    contents: [{ uri: TODAY_VIEW_URI, mimeType: RESOURCE_MIME_TYPE, text: todayHtml, _meta: { ui: { permissions: { camera: {} } } } }],
   }));
 
   registerAppTool(
@@ -27,7 +32,7 @@ export function registerTodayTools(server: McpServer, deps: TodayDeps) {
     {
       title: 'Show today',
       description:
-        "Opens today on one screen: calories and protein left against the goals, today's planned meals with a one-tap \"eaten\", foods the person eats often to log again in one tap, water and steps, and what they trained (with the workout that has waited longest as a suggestion). " +
+        "Opens today on one screen: calories and protein left against the goals, today's planned meals with a one-tap \"eaten\", foods the person eats often to log again in one tap, a barcode scanner for packaged food (open this when they want to scan something), water and steps, and what they trained (with the workout that has waited longest as a suggestion). " +
         'Use it at the start of the day, or when they ask "what is left today?". For other days use get_food_log. It changes nothing until they tap.' +
         VIEW_ONLY,
       inputSchema: z.object({}),
@@ -109,6 +114,64 @@ export function registerTodayTools(server: McpServer, deps: TodayDeps) {
     },
     async ({ ml }) => {
       await deps.body.setMetrics((await buildToday(deps)).day, { addWaterMl: ml });
+      return fresh();
+    },
+  );
+
+  /** The product behind a scanned or typed number, with what on the profile it matches. */
+  const product = async (barcode: string) => {
+    const code = looksLikeBarcode(barcode) ? normalizeBarcode(barcode) : null;
+    if (!code) return { error: 'That is not a barcode number. Check the digits under the bars.' };
+    try {
+      const food = await resolveFood(`off:${code}`, deps);
+      if (!food) return { error: `Open Food Facts does not know ${code}. Tell the chat what the label says instead.` };
+      const terms = (await deps.data.profile()).diet.allergies.map((x) => x.trim().toLowerCase()).filter(Boolean);
+      const allergies = allergyNotes(food.name, terms, food).map((note) => note.replace(/^ALLERGY( \(may contain traces\))?: /, '').replace(/\.$/, ''));
+      return { code, food, allergies };
+    } catch {
+      return { error: 'Open Food Facts is unavailable right now. Try again shortly.' };
+    }
+  };
+
+  registerAppTool(
+    server,
+    'today_find_barcode',
+    {
+      title: 'Find a scanned product',
+      description: 'Called by the Today view: looks up a scanned or typed barcode in Open Food Facts. Logs nothing.',
+      inputSchema: z.object({ barcode: z.string().min(8).max(20) }),
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+      _meta: appOnly,
+    },
+    async ({ barcode }) => {
+      const hit = await product(barcode);
+      if ('error' in hit) return toolError(hit.error!);
+      const { food, code, allergies } = hit;
+      const n = roundForDisplay(food.per100g);
+      return {
+        content: [{ type: 'text' as const, text: 'Found.' }],
+        structuredContent: { product: { barcode: code, name: food.name, brand: food.brand ?? null, kcal: n.kcal, protein: n.protein, carbs: n.carbs, fat: n.fat, servingG: food.portions[0]?.grams ?? null, allergies } } as Record<string, unknown>,
+      };
+    },
+  );
+
+  registerAppTool(
+    server,
+    'today_log_barcode',
+    {
+      title: 'Log a scanned product',
+      description: 'Called by the Today view: logs a product found by its barcode, for today, in the meal for the current time.',
+      inputSchema: z.object({ barcode: z.string().min(8).max(20), grams: z.number().min(1).max(5000) }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      _meta: appOnly,
+    },
+    async ({ barcode, grams }) => {
+      // The values come from the database again, not from the view.
+      const hit = await product(barcode);
+      if ('error' in hit) return toolError(hit.error!);
+      const { food } = hit;
+      const { day, slot } = await buildToday(deps);
+      await deps.data.addFoodEntries([{ day, slot, foodRef: food.id, foodName: food.name, brand: food.brand ?? null, grams, ...scale(food.per100g, grams), ...(food.extras ? { extras: scaleExtras(food.extras, grams) } : {}), estimated: false }]);
       return fresh();
     },
   );

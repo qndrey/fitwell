@@ -12,3 +12,9 @@
 .row .meta { color: var(--muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
 .done { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
 header { flex-wrap: wrap; }
+.scanbody { display: grid; gap: var(--s2); justify-items: start; }
+.scanbody video { width: 100%; max-height: 40vh; object-fit: cover; border-radius: var(--radius-sm); background: #000; }
+.scanrow { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.scanbody input { min-height: var(--h-secondary); box-sizing: border-box; font: inherit; font-size: max(1rem, 16px); color: inherit; background: transparent; border: 1px solid var(--border, currentColor); border-radius: var(--radius-sm); padding: 6px 10px; }
+.scanbody input[type='number'] { width: 6.5em; }
+.found { display: grid; gap: var(--s2); }

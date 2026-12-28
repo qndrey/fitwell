@@ -120,6 +120,7 @@ const state = {
   confirmTemplate: '',
   /** The overview's list is being reordered; and the exercise whose Remove was tapped once. */
   editList: false,
+  wentFull: false,
   confirmRemove: '',
   editFailed: '',
   add: null as { at: string; query: string; results: AddResults | null; busy: boolean; error: string } | null,
@@ -140,10 +141,12 @@ let flushing = false;
 
 /** "1 set", "2 sets" when only sets failed to save, else "1 change", "3 changes": what the header and the announcement say is not saved. */
 function unsavedText(): string {
-  const sets = [...failed].every((k) => k.startsWith('set:'));
+  const sets = [...failed].every((k) => k === 'finish' || k.startsWith('set:')) && !(failed.size === 1 && failed.has('finish'));
   const word = sets ? 'set' : 'change';
-  return `${failed.size} ${word}${failed.size === 1 ? '' : 's'}`;
+  return `${unsavedCount()} ${word}${unsavedCount() === 1 ? '' : 's'}`;
 }
+/** A finish that only waits for the sets before it is not a change of its own. */
+const unsavedCount = () => failed.size - (failed.size > 1 && failed.has('finish') ? 1 : 0);
 /** True while the save of this set (logged, skipped or edited) is failing. */
 const setUnsaved = (ex: PlannedExercise, set: PlannedSet) => failed.has(`set:${set.id}:${ex.uid}`);
 let lastFlushAt = 0;
@@ -166,6 +169,9 @@ const fullscreen = fullscreenControl(app, {
   iconClass: 'icon',
   onMode: (mode: DisplayMode) => {
     fitFullScreen(mode === 'fullscreen');
+    // Left by the app's own ×: the handles go, and there is nothing to go back from.
+    if (mode === 'inline') state.wentFull = false;
+    if (state.editList) queueMicrotask(render);
   },
 });
 
@@ -213,6 +219,8 @@ function wakeAudio() {
 }
 window.addEventListener('pointerdown', wakeAudio, { capture: true });
 window.addEventListener('keydown', wakeAudio, { capture: true });
+// The network is back: no need to wait for the next try.
+window.addEventListener('online', () => failed.size > 0 && void flush());
 
 function beep(times = 1) {
   if (!audio || audio.state !== 'running') return;
@@ -297,6 +305,7 @@ function load(plan: WorkoutPlan) {
   state.added = null;
   state.confirmTemplate = '';
   state.editList = false;
+  state.wentFull = false;
   state.confirmRemove = '';
   state.editFailed = '';
   state.addingSet = '';
@@ -687,6 +696,9 @@ async function finish() {
     state.summaryFailed = false;
   } else state.finishing = true;
   render();
+  // Tried again now, by this call.
+  const waiting = pending.delete('finish');
+  failed.delete('finish');
   if (pending.size > 0) await flush(); // what is still unsaved gets one more try before the workout is closed
   let summary: FinishSummary | null = null;
   try {
@@ -702,10 +714,27 @@ async function finish() {
   state.summaryNote = summary ? '' : 'Could not load the full summary.'; // the Try again button follows it, so the text does not say it
   state.finished = summary ?? summaryFromPlan();
   state.finishing = false;
+  // Without a network the workout is not closed yet, or closed short of the sets still waiting: finish again once they are through.
+  if ((!reopened || waiting) && (!summary || pending.size > 0)) finishLater(state.plan!.workoutId, !summary);
   render();
   if (reopened) return; // reopened a finished workout: nothing new to tell Claude
   state.plan!.finished = true;
   void sendSummary(summary);
+}
+
+/** Keeps finishing (it is safe to repeat) until every earlier change is saved too, so the server's summary counts them all. */
+function finishLater(workoutId: string, notClosed: boolean) {
+  pending.set('finish', async () => {
+    const res = await app.callServerTool({ name: 'finish_workout', arguments: { workoutId } });
+    if (res.isError) return false;
+    if (state.plan?.workoutId === workoutId) {
+      state.finished = res.structuredContent as unknown as FinishSummary;
+      state.summaryNote = '';
+      state.summaryFailed = false;
+    }
+    return pending.size === 1;
+  });
+  if (notClosed) failed.add('finish');
 }
 
 /** What the plan itself knows, when the server's summary is not available (or not here yet): time, volume, the sets that were logged and the cardio. */
@@ -723,7 +752,7 @@ function summaryFromPlan(): FinishSummary {
 async function sendSummary(summary: FinishSummary | null) {
   if (!hasChat()) return; // nobody to tell here: the workout is saved, and the summary card shows what was done
   const prs = summary?.exercises.filter((e) => e.personalRecord).map((e) => `${e.name}: ${e.personalRecord}`) ?? [];
-  const unsaved = failed.size > 0 ? ` ${failed.size} change${failed.size === 1 ? ' was' : 's were'} not saved to Fitwell.` : '';
+  const unsaved = failed.size > 0 ? ` ${unsavedCount()} change${unsavedCount() === 1 ? ' was' : 's were'} not saved to Fitwell.` : '';
   const text = summary
     ? `I finished my workout "${state.plan!.name}" in ${summary.minutes} min (volume ${summary.volumeKg} kg). ${summary.exercises.map((e) => `${e.name}: ${e.done}${e.effort ? ` (effort: ${e.effort})` : ''}${e.notes ? ` (note: ${e.notes})` : ''}`).join('; ')}.${summary.cardio?.length ? ` Cardio: ${summary.cardio.map((c) => `${c.minutes} min ${c.activity}${c.distanceKm ? ` ${kg(c.distanceKm)} km` : ''}`).join('; ')}.` : ''}${prs.length ? ` Personal records: ${prs.join('; ')}.` : ''}${muscleSetsText(state.plan!) ? ` Muscles: ${muscleSetsText(state.plan!)}.` : ''}${unsaved}`
     : `I finished my workout. ${progressText()}${unsaved}`;
@@ -1416,6 +1445,23 @@ function startDrag(e: PointerEvent, ex: PlannedExercise) {
 
 const dragHandle = (ex: PlannedExercise) => h('span', { className: 'draghandle', 'data-drag': ex.uid, 'aria-hidden': 'true', title: 'Drag to reorder', onpointerdown: (e: PointerEvent) => startDrag(e, ex) }, '≡');
 
+/** A chat on a phone takes an upward or downward swipe for itself while the view sits in it, so nothing can be dragged there. */
+const chatTakesSwipes = () => app.getHostContext()?.platform === 'mobile' && hasChat() && fullscreen.mode() === 'inline';
+
+/** Opens or closes the list for reordering. Where dragging would not work, it opens full screen, and closing goes back. */
+function setEditList(on: boolean) {
+  state.editList = on;
+  state.confirmRemove = '';
+  if (on && chatTakesSwipes() && fullscreen.offered()) {
+    state.wentFull = true;
+    void fullscreen.request('fullscreen').then(() => render());
+  } else if (!on && state.wentFull) {
+    state.wentFull = false;
+    if (fullscreen.mode() === 'fullscreen') void fullscreen.request('inline').then(() => render());
+  }
+  render();
+}
+
 /** The controls of one row while the list is edited. */
 function editRow(ex: PlannedExercise): Node {
   const all = state.plan!.exercises;
@@ -1424,7 +1470,7 @@ function editRow(ex: PlannedExercise): Node {
   return h(
     'div',
     { className: 'editrow' },
-    all.length > 1 && dragHandle(ex),
+    all.length > 1 && !chatTakesSwipes() && dragHandle(ex),
     move('up', all.findIndex(same) === 0),
     move('down', all.map(same).lastIndexOf(true) === all.length - 1),
     removable(ex) ? removeButton(ex, 'Remove') : h('span', { className: 'muted small' }, all.length > 1 ? 'Logged, stays' : ''),
@@ -1857,7 +1903,7 @@ function overviewBody(): Child[] {
       ),
       !plan.finished &&
         plan.exercises.length > 1 &&
-        h('button', { type: 'button', className: 'addbtn', 'data-key': 'edit-list', 'aria-pressed': String(state.editList), onclick: () => ((state.editList = !state.editList), (state.confirmRemove = ''), render()) }, state.editList ? 'Done reordering' : 'Reorder or remove'),
+        h('button', { type: 'button', className: 'addbtn', 'data-key': 'edit-list', 'aria-pressed': String(state.editList), onclick: () => setEditList(!state.editList) }, state.editList ? 'Done reordering' : 'Reorder or remove'),
       !plan.finished && addPanel('overview'),
       h('p', { className: 'muted small' }, hasChat() ? 'Ask Claude to change the plan.' : 'To change the plan, use Fitwell in Claude or ChatGPT.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
     ),
@@ -1940,7 +1986,7 @@ function summaryBody(): Child[] {
               'Send again',
             ),
         ),
-      state.sendFailed && h('p', { className: 'muted small' }, failed.size === 0 ? 'Your workout is saved.' : `${failed.size} change${failed.size === 1 ? ' was' : 's were'} not saved to Fitwell.`),
+      state.sendFailed && h('p', { className: 'muted small' }, failed.size === 0 ? 'Your workout is saved.' : `${unsavedCount()} change${unsavedCount() === 1 ? ' was' : 's were'} not saved to Fitwell.`),
     ),
   ];
 }
@@ -2889,9 +2935,11 @@ function updateClocks() {
 
 // Once a second: update the clocks, and notice a rest or a hold that ran out. Times are absolute, so a throttled tab catches up.
 function tick() {
-  if (!state.plan || state.finished) return;
+  if (!state.plan) return;
   const now = Date.now();
+  // Also after finishing: a set logged without a network is still waiting.
   if (failed.size > 0 && now - lastFlushAt > 15_000) void flush();
+  if (state.finished) return;
   if (state.straight && state.straight.until <= now) {
     state.straight = null;
     render();

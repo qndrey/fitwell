@@ -91,6 +91,11 @@ export interface FullscreenControl {
   element: HTMLButtonElement;
   /** Reads the host's context again. Call once after `app.connect()` (before it there is no context), for a control made earlier. */
   sync(): void;
+  /** The mode the view is in, and whether the host offers full screen at all. */
+  mode(): DisplayMode;
+  offered(): boolean;
+  /** Asks the host for a mode, for a view that needs one without its button being pressed. Follows what the host answers. */
+  request(mode: DisplayMode): Promise<void>;
 }
 
 export interface FullscreenOptions {
@@ -137,12 +142,12 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
     render();
   };
 
-  button.addEventListener('click', () => {
-    if (busy) return;
+  const request = (wanted: DisplayMode) => {
+    if (busy) return Promise.resolve();
     busy = true;
     // The host answers with the mode it actually set, which may not be the one asked for: the button follows the answer, not the wish.
-    app
-      .requestDisplayMode({ mode: mode === 'fullscreen' ? 'inline' : 'fullscreen' })
+    return app
+      .requestDisplayMode({ mode: wanted })
       .then((res) => {
         mode = res.mode === 'fullscreen' ? 'fullscreen' : 'inline';
       })
@@ -151,11 +156,12 @@ export function fullscreenControl(app: App, opts: FullscreenOptions = {}, doc: D
         busy = false;
         render();
       });
-  });
+  };
+  button.addEventListener('click', () => void request(mode === 'fullscreen' ? 'inline' : 'fullscreen'));
 
   app.addEventListener('hostcontextchanged', sync);
   render();
-  return { element: button, sync };
+  return { element: button, sync, request, mode: () => mode, offered: () => Boolean(ctx?.availableDisplayModes?.includes('fullscreen')) };
 }
 
 /** Where a page's icon goes: an empty `.titleextra` slot of a card title bar, else the end of its first header line or title row, else (nothing like it) it floats in the corner. */

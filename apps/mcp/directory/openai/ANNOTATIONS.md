@@ -8,15 +8,16 @@ Rules used:
 - **destructive**: can delete or overwrite something the person saved or entered, or cannot be undone (an email sent, data shown to a friend).
 - **open-world**: reaches outside Fitwell (Open Food Facts, a web page).
 
-## Read-only, closed-world (38)
+## Read-only, closed-world (37)
 
-`show_coach_roster list_coaching list_assignments get_trainee_food suggest_targets get_food_log export_my_data search_exercises show_exercise get_exercise_guide check_app_support get_workout get_substitutes find_exercises_to_add show_week get_week_data get_workout_history suggest_progression list_workout_templates get_program list_challenges get_progress get_recipes get_planning_context get_meal_plan list_household show_grocery_list suggest_meals show_dashboard get_dashboard_data show_muscle_map get_muscle_map show_lift_progress get_review_data show_today get_today_data show_meal_plan get_meal_plan_data list_friends list_received_items show_crew_feed `
+`show_coach_roster list_coaching list_assignments get_trainee_food suggest_targets get_food_log export_my_data search_exercises show_exercise get_exercise_guide get_workout get_substitutes find_exercises_to_add show_week get_week_data get_workout_history suggest_progression list_workout_templates get_program list_challenges get_progress get_recipes get_planning_context get_meal_plan list_household show_grocery_list suggest_meals show_dashboard get_dashboard_data show_muscle_map get_muscle_map show_lift_progress get_review_data show_today get_today_data show_meal_plan get_meal_plan_data list_friends list_received_items show_crew_feed `
 
 They only read the signed-in person's own data (or compute from it) and return it or open a view of it.
 
-## Read-only, open-world (3)
+## Read-only, open-world (4)
 
 - `search_foods`, `lookup_barcode`: query Open Food Facts (public). The only write is a shared cache of public Open Food Facts results (`off_cache`); it holds no user data and no link to the person.
+- `today_find_barcode` (called by the Today view only): looks up a scanned barcode in Open Food Facts; logs nothing.
 - `import_recipe`: fetches a web page the person named and parses the recipe; nothing is saved until `save_recipe`.
 
 ## Not read-only, not destructive (37)
@@ -26,6 +27,10 @@ Additive or transient edits: they add rows or change short-lived state, and neve
 `get_profile` (on a new account's first call it records that the setup guide was offered; otherwise reads), `offer_coaching accept_coaching assign_workout add_injury log_food save_custom_food start_workout log_set set_rest log_cardio_block swap_exercise add_set add_to_workout remove_from_workout move_exercise finish_workout log_past_workout log_cardio log_session create_challenge invite_to_challenge accept_challenge log_planned_meal invite_to_household accept_household_invite set_grocery_checked import_fitwell_backup show_weekly_review get_streaks set_streak_freeze show_celebration today_eat_planned today_quick_add today_add_water plan_eat_meal request_friend accept_friend send_to_friend accept_received_item give_kudos `
 
 Notes: `log_set` with `reopen` and `set_rest` change the current workout's transient state; `swap_exercise` only works while no sets are logged; `import_fitwell_backup` never changes existing entries; `show_celebration` marks a milestone as seen; `set_grocery_checked` toggles a tick box.
+
+## Not read-only, not destructive, open-world (1)
+
+- `today_log_barcode` (called by the Today view only): looks the barcode up in Open Food Facts again and adds a food log entry.
 
 ## Destructive, closed-world (36)
 

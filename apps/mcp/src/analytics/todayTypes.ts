@@ -44,3 +44,16 @@ export interface TodayView {
     assigned?: { assignmentId: string; name: string; from: string; summary: string; dueOn: string | null; note: string | null; started: boolean }[];
   };
 }
+
+/** A product found by its barcode: values per 100 g, and what on the profile it matches. */
+export interface ScannedProduct {
+  barcode: string;
+  name: string;
+  brand: string | null;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  servingG: number | null;
+  allergies: string[];
+}

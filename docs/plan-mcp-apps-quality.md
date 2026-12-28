@@ -2,26 +2,26 @@
 
 Nothing here is built except step 0. Each item gets a yes or no from evidence before any feature work.
 
-## 0. App check (built, temporary)
+## 0. App check (done, removed)
 
-Ask Claude to "check what this app supports" (`check_app_support`). Tap **Try** on each row, then **Send results to chat**. Do it in each app used: phone, desktop, web, and ChatGPT. After "Tell the chat what is on screen", ask "what is the code word?".
+A temporary tool (`check_app_support`, PR #169) tried each feature on a real device. To check another app, bring it back from that commit.
 
 Record the answers here:
 
-| Feature | Phone | Desktop | Web |
+| Feature | Phone (iOS, 28 December 2026) | Desktop | Web |
 |---|---|---|---|
-| Picture-in-picture | | | |
-| Full screen | | | |
-| Model completions (sampling) | | | |
-| Chat reads the view's context | | | |
-| Microphone / speech to text | | | |
-| Camera | | | |
-| Location | | | |
-| Sound / vibration / screen awake | | | |
-| Clipboard | | | |
-| Drag with a finger | | | |
+| Picture-in-picture | No: only inline and fullscreen are offered | | |
+| Full screen | Yes | | |
+| Model completions (sampling) | No: method not found | | |
+| Chat reads the view's context | Sent; the answer to "what is the code word?" not recorded | | |
+| Microphone / speech to text | Microphone yes; speech recognition refused | | |
+| Camera | Yes | | |
+| Location | Yes | | |
+| Sound / vibration / screen awake | Sound played and heard; no vibration; screen wake lock blocked | | |
+| Clipboard | Yes | | |
+| Drag with a finger | In full screen only; in the chat the swipe scrolls it | | |
 
-Remove the tool, the view and this step once the table is full, and before a directory submission.
+So on the phone: no picture-in-picture rest timer and no answers from the model inside a card. Scanning a barcode in the food view is possible. Voice logging would need the recording transcribed on the server.
 
 ## 1. Quality of what exists (first)
 

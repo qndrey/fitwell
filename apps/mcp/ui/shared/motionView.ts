@@ -1,12 +1,13 @@
 // The animated 3D figure for the exercise guide and the workout player. One player per view (phones limit how many
 // WebGL contexts a page may hold); `show` swaps the exercise. Drag to turn the figure around. Returns null when WebGL is not
 // available, so callers simply leave the figure out.
-import { CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Scene, ShaderMaterial, WebGLRenderer } from 'three';
+import { CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Scene, ShaderMaterial, WebGLRenderer, type Vector3 } from 'three';
 import { defaultSide } from './sessionHeat';
 import { BREATH_SECONDS, handsFor, progressAt, relaxed, skeletonAt, type MotionSpec, type Skeleton } from '../../src/exercises/motion';
 import bodyGz from '../assets/body.glb.gz';
 import { h } from './dom';
 import { icon, iconButton, type IconName } from './icons';
+import { distanceToFit, FOV, framePoints, framingFor, type View } from './framing';
 import { loadHumanBody, type HumanBody } from './humanBody';
 import { buildProps, buildStandingProps, makeMaterials, setPalette, type Palette, type Props } from './props';
 
@@ -37,39 +38,6 @@ export interface MotionPlayer {
   setTheme(): void;
 }
 
-/** Where the camera is: `az` turns it around the figure (0 is the side, π/2 the front of a standing figure), `el` lifts it. */
-interface View {
-  az: number;
-  el: number;
-}
-/** Where the camera looks and how far back it stands, per movement (the figure is 1.7 m tall; a pull-up bar is 2.3 m up). */
-const FRAMING: Record<string, { x: number; y: number; d: number }> = {
-  rest: { x: 0.02, y: 0.88, d: 3.7 },
-  squat: { x: 0.02, y: 0.88, d: 3.9 },
-  bench: { x: -0.2, y: 0.8, d: 3.3 },
-  incline: { x: -0.2, y: 0.9, d: 3.5 },
-  press: { x: 0.02, y: 1.12, d: 5.0 },
-  row: { x: 0.0, y: 0.8, d: 3.9 },
-  curl: { x: 0.02, y: 0.88, d: 3.9 },
-  pull: { x: 0.0, y: 1.25, d: 5.8 },
-  pullup: { x: 0.0, y: 1.3, d: 6.4 },
-  lunge: { x: -0.3, y: 0.88, d: 4.1 },
-  pushup: { x: 0.6, y: 0.5, d: 3.6 },
-  legpress: { x: 0.35, y: 0.7, d: 4.8 },
-  kneemachine: { x: 0.1, y: 0.6, d: 3.9 },
-  lyingcurl: { x: 0.1, y: 0.55, d: 4.0 },
-  chestpress: { x: 0.1, y: 0.85, d: 4.2 },
-  machinerow: { x: 0.2, y: 0.85, d: 4.2 },
-  pecdeck: { x: 0.0, y: 0.85, d: 5.2 },
-  armmachine: { x: 0.0, y: 0.8, d: 4.0 },
-  calf: { x: 0.0, y: 0.95, d: 4.4 },
-  hipmachine: { x: 0.0, y: 0.7, d: 4.0 },
-  seatedrow: { x: 0.6, y: 0.7, d: 5.0 },
-  pushdown: { x: 0.2, y: 1.15, d: 5.0 },
-  facepull: { x: 0.5, y: 1.0, d: 4.6 },
-  straightarm: { x: 0.3, y: 1.15, d: 5.0 },
-  crossover: { x: 0.1, y: 1.05, d: 5.4 },
-};
 const EL_MIN = -0.35;
 const EL_MAX = 1.1;
 
@@ -143,9 +111,11 @@ export function createMotionPlayer(): MotionPlayer | null {
     shadow.scale.set((x1 - x0) / 2 + 0.2, (z1 - z0) / 2 + 0.16, 1);
     shadow.visible = true;
   }
-  const camera = new PerspectiveCamera(28, 4 / 3, 0.1, 30);
+  const camera = new PerspectiveCamera(FOV, 4 / 3, 0.1, 30);
   const materials = makeMaterials(readPalette());
   let props: Props | null = null;
+  /** What must stay in the picture through the movement on show (nothing extra for the standing figure). */
+  let reach: Vector3[] = [];
   const propsHolder = new Group();
   scene.add(propsHolder);
 
@@ -166,6 +136,8 @@ export function createMotionPlayer(): MotionPlayer | null {
         human.setHeat(heat);
         human.setHighlightVisible(musclesOn);
         scene.add(human.group);
+        if (current && props) reach = framePoints(current, props, human.body);
+        frame();
         draw(currentP());
       })
       .catch(() => {
@@ -231,12 +203,10 @@ export function createMotionPlayer(): MotionPlayer | null {
   };
 
   function frame(): void {
-    const key = current?.pattern === 'pull' && !current.variant.seated ? 'pullup' : current?.pattern;
-    const base = key ? FRAMING[key] ?? FRAMING.squat! : FRAMING.rest!;
-    // A Smith machine is 2.3 m tall: stand further back so its frame shows.
-    const where = current?.variant.rails ? { ...base, y: Math.max(base.y, 1.05), d: base.d + 0.9 } : base;
+    const where = framingFor(current);
     const target = closeup ?? where;
-    const d = closeup?.d ?? where.d;
+    // Never closer than the movement's own distance, and further back where the bar would leave the picture (its near end, when the figure is turned).
+    const d = closeup?.d ?? Math.max(where.d, distanceToFit(reach, where, view, aspect));
     props?.setCamera(view.az);
     const flat = Math.cos(view.el);
     camera.position.set(target.x + d * Math.sin(view.az) * flat, target.y + d * Math.sin(view.el), d * Math.cos(view.az) * flat);
@@ -428,6 +398,7 @@ export function createMotionPlayer(): MotionPlayer | null {
       propsHolder.clear();
       props = spec ? buildProps(spec, materials) : buildStandingProps(materials);
       propsHolder.add(props.group);
+      reach = spec ? framePoints(spec, props, human?.body) : [];
       view = defaultView();
       play.hidden = !spec;
       hint.textContent = spec ? 'Drag to turn the figure. Schematic animation: follow the written cues for detail.' : 'Drag to turn the figure.';

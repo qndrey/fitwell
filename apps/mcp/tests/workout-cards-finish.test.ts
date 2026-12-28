@@ -38,7 +38,7 @@ const finishWith =
 async function onFinish(p: WorkoutPlan, o: HostOptions = {}) {
   const v = await openView(p, o);
   await jumpTo(v, 0);
-  await expect.poll(() => counterText(v)).toBe(`1 of ${total(p)}`);
+  await expect.poll(() => counterText(v), { timeout: 5000 }).toBe(`1 of ${total(p)}`); // the first card may be drawing its figure
   await wait(LOCK);
   return { v, card: finishCard(v) };
 }
@@ -151,9 +151,22 @@ describe('Specs: Finishing rules 2 and 3, finishing and the finished card (P8.2,
 
   it('a double tap on Finish workout does not send: Send to Claude is drawn in the same place', async () => {
     const { v, card } = await onFinish(allClosed(), { tools: finishWith(true) });
+    // The second tap is made inside the page, the moment the button is drawn: a click from here could come after the lock on a busy computer.
+    await v.inView(() => {
+      const doc = (globalThis as unknown as { document: { body: unknown; querySelector(s: string): { click(): void } | null } }).document;
+      const g = globalThis as unknown as { tappedSend?: boolean; MutationObserver: new (cb: () => void) => { observe(n: unknown, o: object): void; disconnect(): void } };
+      const seen = new g.MutationObserver(() => {
+        const send = doc.querySelector('[data-key="send"]');
+        if (!send) return;
+        seen.disconnect();
+        g.tappedSend = true;
+        send.click();
+      });
+      seen.observe(doc.body, { childList: true, subtree: true });
+    });
     await btn(card, 'Finish workout').dblclick();
     await pwExpect(btn(card, 'Send to Claude')).toBeVisible();
-    await btn(card, 'Send to Claude').click(); // still inside the lock
+    expect(await v.inView(() => (globalThis as unknown as { tappedSend?: boolean }).tappedSend)).toBe(true);
     await wait(LOCK);
     expect(v.messages).toHaveLength(0);
   });

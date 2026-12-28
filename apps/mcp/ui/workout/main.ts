@@ -1321,8 +1321,8 @@ function applyOrder(uids: string[]) {
   ui!.cards = ui!.pager.setCards(Array.from({ length: cardCount() }, (_, pos) => ({ key: String(pos), name: cardName(pos) })), state.pos);
 }
 
-/** Moves an exercise one place, or takes it out: the server first, then the list here. */
-async function editExercise(ex: PlannedExercise, what: 'up' | 'down' | 'remove') {
+/** Moves an exercise some places, or takes it out: the server first, then the list here. */
+async function editExercise(ex: PlannedExercise, what: number | 'remove') {
   const plan = state.plan;
   if (!plan || state.addingSet || plan.finished) return;
   state.addingSet = ex.uid;
@@ -1334,12 +1334,12 @@ async function editExercise(ex: PlannedExercise, what: 'up' | 'down' | 'remove')
     const res =
       what === 'remove'
         ? await app.callServerTool({ name: 'remove_from_workout', arguments: { workoutId: plan.workoutId, exerciseIds: [ex.uid] } })
-        : await app.callServerTool({ name: 'move_exercise', arguments: { workoutId: plan.workoutId, exerciseId: ex.uid, by: what === 'up' ? -1 : 1 } });
+        : await app.callServerTool({ name: 'move_exercise', arguments: { workoutId: plan.workoutId, exerciseId: ex.uid, by: what } });
     const { workout } = (res.structuredContent ?? {}) as { workout?: WorkoutPlan };
     if (res.isError || !workout) throw new Error('refused');
     applyOrder(workout.exercises.map((x) => x.uid));
     state.added = null;
-    announce(what === 'remove' ? `Removed ${ex.name}.` : `Moved ${ex.name} ${what}.`);
+    announce(what === 'remove' ? `Removed ${ex.name}.` : `Moved ${ex.name} ${what < 0 ? 'up' : 'down'}.`);
     void shareProgress();
   } catch {
     state.editFailed = ex.uid;
@@ -1357,14 +1357,74 @@ function removeButton(ex: PlannedExercise, label: string): Node {
   return h('button', { type: 'button', className: 'link', 'data-key': `remove-${ex.uid}`, 'aria-label': sure ? `Remove ${ex.name}: tap again` : `Remove ${ex.name}`, disabled: !!state.addingSet, onclick: () => (sure ? void editExercise(ex, 'remove') : ((state.confirmRemove = ex.uid), render())) }, sure ? 'Tap again to remove' : label);
 }
 
+/** The rows of the list, one group per thing that moves: an exercise, or a superset together. */
+function rowGroups(list: Element): HTMLElement[][] {
+  const groups: HTMLElement[][] = [];
+  let last = '';
+  for (const li of list.querySelectorAll<HTMLElement>('li[data-ex]')) {
+    const ss = state.plan!.exercises.find((x) => x.uid === li.dataset.ex)?.supersetId ?? '';
+    if (ss && ss === last) groups.at(-1)!.push(li);
+    else groups.push([li]);
+    last = ss;
+  }
+  return groups;
+}
+
+/** Drag an exercise to its new place. The arrows beside it do the same for a keyboard, and where the host takes the swipe for itself. */
+function startDrag(e: PointerEvent, ex: PlannedExercise) {
+  const li = (e.currentTarget as HTMLElement).closest('li');
+  if (!li?.parentElement || state.addingSet || e.button !== 0) return;
+  e.preventDefault();
+  const groups = rowGroups(li.parentElement);
+  const at = groups.findIndex((g) => g.includes(li));
+  const own = groups[at]!;
+  const mid = (g: HTMLElement[]) => (g[0]!.getBoundingClientRect().top + g.at(-1)!.getBoundingClientRect().bottom) / 2;
+  const mids = groups.map(mid);
+  const card = li.closest<HTMLElement>('.body')?.parentElement;
+  const from = e.clientY + (card?.scrollTop ?? 0);
+  let to = at;
+  const clear = () => groups.flat().forEach((r) => (r.classList.remove('dragging', 'dropbefore', 'dropafter'), (r.style.transform = '')));
+  const move = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (card) {
+      const box = card.getBoundingClientRect();
+      if (ev.clientY < box.top + 48) card.scrollTop -= 12;
+      else if (ev.clientY > box.bottom - 48) card.scrollTop += 12;
+    }
+    const dy = ev.clientY + (card?.scrollTop ?? 0) - from;
+    const centre = mids[at]! + dy;
+    to = mids.filter((m, i) => i !== at && m < centre).length;
+    clear();
+    own.forEach((r) => (r.classList.add('dragging'), (r.style.transform = `translateY(${dy}px)`)));
+    if (to < at) groups[to]![0]!.classList.add('dropbefore');
+    else if (to > at) groups[to]!.at(-1)!.classList.add('dropafter');
+  };
+  const end = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    // Redrawn under the finger (a rest ended): nothing to move.
+    const moved = ev.type === 'pointerup' && li.isConnected && to !== at;
+    clear();
+    if (moved) void editExercise(ex, to - at);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+
+const dragHandle = (ex: PlannedExercise) => h('span', { className: 'draghandle', 'data-drag': ex.uid, 'aria-hidden': 'true', title: 'Drag to reorder', onpointerdown: (e: PointerEvent) => startDrag(e, ex) }, '≡');
+
 /** The controls of one row while the list is edited. */
 function editRow(ex: PlannedExercise): Node {
   const all = state.plan!.exercises;
   const same = (x: PlannedExercise) => x === ex || (!!ex.supersetId && x.supersetId === ex.supersetId);
-  const move = (dir: 'up' | 'down', off: boolean) => h('button', { type: 'button', className: 'move', 'data-key': `${dir}-${ex.uid}`, 'aria-label': `Move ${ex.name} ${dir}`, disabled: off || !!state.addingSet, onclick: () => void editExercise(ex, dir) }, dir === 'up' ? '↑' : '↓');
+  const move = (dir: 'up' | 'down', off: boolean) => h('button', { type: 'button', className: 'move', 'data-key': `${dir}-${ex.uid}`, 'aria-label': `Move ${ex.name} ${dir}`, disabled: off || !!state.addingSet, onclick: () => void editExercise(ex, dir === 'up' ? -1 : 1) }, dir === 'up' ? '↑' : '↓');
   return h(
     'div',
     { className: 'editrow' },
+    all.length > 1 && dragHandle(ex),
     move('up', all.findIndex(same) === 0),
     move('down', all.map(same).lastIndexOf(true) === all.length - 1),
     removable(ex) ? removeButton(ex, 'Remove') : h('span', { className: 'muted small' }, all.length > 1 ? 'Logged, stays' : ''),
@@ -1770,7 +1830,7 @@ function overviewBody(): Child[] {
           const step = stepsOf(plan)[row.index]!;
           return h(
             'li',
-            { className: row.superset ? 'ss' : '' },
+            { className: row.superset ? 'ss' : '', ...(step.kind === 'ex' ? { 'data-ex': step.ex.uid } : {}) },
             h(
               'button',
               {

@@ -61,6 +61,21 @@ describe('adding in the workout player', () => {
     expect(v.calls.filter((c) => /move_exercise|remove_from/.test(c.name)).map((c) => c.args)).toEqual([{ workoutId: 'w1', exerciseId: 'e2', by: -1 }, { workoutId: 'w1', exerciseIds: ['e2'] }]);
   });
 
+  it('drags an exercise by its handle to another place', async () => {
+    const start = plan({ exercises: [ex('e1', 'Squat'), ex('e2', 'Barbell Curl'), ex('e3', 'Dips')] });
+    const moved = plan({ exercises: [start.exercises[1]!, start.exercises[2]!, start.exercises[0]!] });
+    const v = await open(start, (name) => (name === 'move_exercise' ? result({ workout: moved }) : null));
+    await v.frame.getByRole('button', { name: 'Reorder or remove' }).click();
+    const from = (await v.frame.locator('[data-drag="e1"]').boundingBox())!;
+    const last = (await v.frame.locator('li[data-ex="e3"]').boundingBox())!;
+    await v.page.mouse.move(from.x + 10, from.y + 10);
+    await v.page.mouse.down();
+    await v.page.mouse.move(from.x + 10, last.y + last.height + 10, { steps: 8 });
+    await v.page.mouse.up();
+    await pwExpect(v.frame.locator('.ovrow .name')).toHaveText(['Barbell Curl', 'Dips', 'Squat']);
+    expect(v.calls.find((c) => c.name === 'move_exercise')?.args).toEqual({ workoutId: 'w1', exerciseId: 'e1', by: 2 });
+  });
+
   it('keeps › on screen with a long workout name', async () => {
     const v = await open(plan({ name: 'Upper body hypertrophy day with a very long name indeed' }), () => null, 320);
     const box = (await v.frame.locator('[data-key="next"]').boundingBox())!;

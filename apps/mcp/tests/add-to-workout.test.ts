@@ -77,6 +77,9 @@ describe('adding to a workout in progress', () => {
     const moved = planOf(await call(client, 'move_exercise', { workoutId: plan.workoutId, exerciseId: push!.uid, by: -1 }));
     expect(moved.exercises.map((e) => e.uid)).toEqual([curl!.uid, push!.uid, squat!.uid]);
     expect((await call(client, 'move_exercise', { workoutId: plan.workoutId, exerciseId: curl!.uid, by: -1 })).isError).toBe(true);
+    const far = planOf(await call(client, 'move_exercise', { workoutId: plan.workoutId, exerciseId: squat!.uid, by: -1 }));
+    const back = planOf(await call(client, 'move_exercise', { workoutId: plan.workoutId, exerciseId: squat!.uid, by: 1 }));
+    expect([far.exercises[0]!.uid, back.exercises.at(-1)!.uid]).toEqual([squat!.uid, squat!.uid]);
     const left = planOf(await call(client, 'remove_from_workout', { workoutId: plan.workoutId, exerciseIds: [push!.uid] }));
     expect(left.exercises.map((e) => [e.uid, e.supersetId])).toEqual([[curl!.uid, undefined], [squat!.uid, undefined]]);
   });

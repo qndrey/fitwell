@@ -905,8 +905,8 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     'move_exercise',
     {
       title: 'Reorder a workout',
-      description: 'Called by the workout player to move an exercise one place earlier (by -1) or later (by 1) in the workout in progress. A superset moves as one.',
-      inputSchema: z.object({ workoutId: z.uuid(), exerciseId: z.string().max(20), by: z.union([z.literal(-1), z.literal(1)]) }),
+      description: 'Called by the workout player to move an exercise earlier (by < 0) or later (by > 0), that many places, in the workout in progress. A superset moves as one.',
+      inputSchema: z.object({ workoutId: z.uuid(), exerciseId: z.string().max(20), by: z.number().int().min(-50).max(50) }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       _meta: { ui: { resourceUri: WORKOUT_VIEW_URI, visibility: ['app'] } },
     },
@@ -922,8 +922,8 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
       const at = groups.findIndex((g) => g.some((e) => e.uid === exerciseId));
       if (at < 0) return toolError('No such exercise in this workout.');
       const to = at + by;
-      if (to < 0 || to >= groups.length) return toolError('It is already at that end.');
-      [groups[at], groups[to]] = [groups[to]!, groups[at]!];
+      if (by === 0 || to < 0 || to >= groups.length) return toolError('There is no such place in this workout.');
+      groups.splice(to, 0, ...groups.splice(at, 1));
       const exercises = groups.flat();
       await workouts.saveExercises(workoutId, exercises);
       return json({ workout: await planOf({ ...w, exercises }) });

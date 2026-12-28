@@ -181,3 +181,11 @@ html.fullscreen .slide { min-height: 0; overflow-y: auto; overscroll-behavior-y:
 .ovrow .sub .line { display: block; }
 .ovhead { flex-wrap: wrap; }
 .ovhead .planname { flex-basis: 100%; order: 1; }
+.editrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-bottom: var(--s2); }
+.editrow .move { min-width: var(--h-secondary); font-size: var(--fs-title); }
+.addcancel { justify-self: start; }
+/* The handle keeps the swipe for itself: elsewhere a swipe still scrolls. */
+.draghandle { display: inline-flex; align-items: center; justify-content: center; min-width: var(--h-secondary); min-height: var(--h-secondary); border-radius: var(--radius-sm); background: color-mix(in srgb, currentColor 8%, transparent); font-size: var(--fs-title); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+ol.list li.dragging { z-index: 2; opacity: 0.85; background: var(--surface, var(--color-background-primary, Canvas)); }
+ol.list li.dropbefore { box-shadow: 0 -2px 0 0 currentColor; }
+ol.list li.dropafter { box-shadow: 0 2px 0 0 currentColor; }

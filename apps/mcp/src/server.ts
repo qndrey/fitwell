@@ -24,6 +24,7 @@ import { registerInjuryTools } from './tools/injuries';
 import { registerMealPlanTools } from './tools/mealPlan';
 import { registerTodayTools } from './tools/today';
 import { registerWeekTools } from './tools/week';
+import { registerHostCheckTools } from './tools/hostCheck';
 import { registerStreakTools } from './tools/streaks';
 import { FriendsData } from './data/friends';
 import { ChallengeData } from './data/challenges';
@@ -135,6 +136,7 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerTodayTools(server, { data, plans, workouts, body, coaching });
   registerMealPlanTools(server, { data, plans, households });
   registerWeekTools(server, { off: deps.off, data, plans, households, workouts, programs });
+  registerHostCheckTools(server);
   registerFriendTools(server, friends, nicknames);
   registerTransferTools(server, transfers);
   registerCoachingTools(server, coaching, data);

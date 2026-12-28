@@ -705,6 +705,8 @@ export const CATEGORIES: Category[] = [
 
 /** Tools that exist but are not listed above, on purpose: the player and the pages call them with buttons, and the owner's tools are only for the owner. */
 export const UNLISTED_TOOLS: string[] = [
+  // A temporary diagnostic (docs/plan-mcp-apps-quality.md).
+  "check_app_support",
   // The Telegram beta (docs/plan-messaging-channels.md): listed on the Tools page when it opens (T8).
   "connect_chat_app",
   // Called by the pages (not by your assistant), so they are not things to ask for.
@@ -720,6 +722,7 @@ export const UNLISTED_TOOLS: string[] = [
   "find_exercises_to_add",
   "add_to_workout",
   "remove_from_workout",
+  "move_exercise",
   "remove_logged_food",
   "get_week_data",
   "set_grocery_checked",

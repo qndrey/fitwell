@@ -118,6 +118,10 @@ const state = {
   added: null as { uids: string[]; setId?: string; label: string } | null,
   /** The saved workout that was tapped once: a second tap adds it. */
   confirmTemplate: '',
+  /** The overview's list is being reordered; and the exercise whose Remove was tapped once. */
+  editList: false,
+  confirmRemove: '',
+  editFailed: '',
   add: null as { at: string; query: string; results: AddResults | null; busy: boolean; error: string } | null,
   /** The exercise (uid) a set is being added to, and the one whose last try failed. */
   addingSet: '',
@@ -292,6 +296,9 @@ function load(plan: WorkoutPlan) {
   state.add = null;
   state.added = null;
   state.confirmTemplate = '';
+  state.editList = false;
+  state.confirmRemove = '';
+  state.editFailed = '';
   state.addingSet = '';
   state.addSetFailed = '';
   state.swappedFrom.clear();
@@ -1293,6 +1300,138 @@ function undoable(ex: PlannedExercise) {
   return sets.some((s) => (a.setId ? s.id === a.setId : true) && (s.done || s.skipped)) ? null : a;
 }
 
+/** Puts the exercises in this order (one left out is gone), with their typed values, the running rest and the cards following. */
+function applyOrder(uids: string[]) {
+  const plan = state.plan!;
+  const key = (s: Step) => (s.kind === 'ex' ? s.ex : s.c);
+  const before = stepsOf(plan);
+  const drafts = new Map(before.map((s, i) => [key(s), state.drafts[i]!]));
+  const resting = state.rest ? key(before[state.rest.stepIndex]!) : null;
+  const timing = before[state.timerStep] ? key(before[state.timerStep]!) : null;
+  plan.exercises = uids.map((uid) => plan.exercises.find((x) => x.uid === uid)!);
+  for (const e of plan.exercises) if (e.supersetId && plan.exercises.filter((x) => x.supersetId === e.supersetId).length < 2) delete e.supersetId;
+  const after = stepsOf(plan);
+  state.drafts = after.map((s) => drafts.get(key(s))!);
+  const at = (k: ReturnType<typeof key> | null) => after.findIndex((s) => key(s) === k);
+  if (state.rest) state.rest = at(resting) < 0 ? null : { ...state.rest, stepIndex: at(resting) };
+  if (at(timing) >= 0) state.timerStep = at(timing);
+  state.restOver = null;
+  state.intent = null;
+  state.pos = Math.min(state.pos, cardCount() - 1);
+  ui!.cards = ui!.pager.setCards(Array.from({ length: cardCount() }, (_, pos) => ({ key: String(pos), name: cardName(pos) })), state.pos);
+}
+
+/** Moves an exercise some places, or takes it out: the server first, then the list here. */
+async function editExercise(ex: PlannedExercise, what: number | 'remove') {
+  const plan = state.plan;
+  if (!plan || state.addingSet || plan.finished) return;
+  state.addingSet = ex.uid;
+  state.editFailed = '';
+  state.confirmRemove = '';
+  render();
+  try {
+    if (pending.size > 0) await flush();
+    const res =
+      what === 'remove'
+        ? await app.callServerTool({ name: 'remove_from_workout', arguments: { workoutId: plan.workoutId, exerciseIds: [ex.uid] } })
+        : await app.callServerTool({ name: 'move_exercise', arguments: { workoutId: plan.workoutId, exerciseId: ex.uid, by: what } });
+    const { workout } = (res.structuredContent ?? {}) as { workout?: WorkoutPlan };
+    if (res.isError || !workout) throw new Error('refused');
+    applyOrder(workout.exercises.map((x) => x.uid));
+    state.added = null;
+    announce(what === 'remove' ? `Removed ${ex.name}.` : `Moved ${ex.name} ${what < 0 ? 'up' : 'down'}.`);
+    void shareProgress();
+  } catch {
+    state.editFailed = ex.uid;
+  }
+  state.addingSet = '';
+  render();
+}
+
+/** An exercise can be taken out while nothing of it is logged, and is not the only one. */
+const removable = (ex: PlannedExercise) => !state.plan?.finished && state.plan!.exercises.length > 1 && !ex.sets.some((s) => s.done || s.skipped);
+
+/** Remove, asked twice. */
+function removeButton(ex: PlannedExercise, label: string): Node {
+  const sure = state.confirmRemove === ex.uid;
+  return h('button', { type: 'button', className: 'link', 'data-key': `remove-${ex.uid}`, 'aria-label': sure ? `Remove ${ex.name}: tap again` : `Remove ${ex.name}`, disabled: !!state.addingSet, onclick: () => (sure ? void editExercise(ex, 'remove') : ((state.confirmRemove = ex.uid), render())) }, sure ? 'Tap again to remove' : label);
+}
+
+/** The rows of the list, one group per thing that moves: an exercise, or a superset together. */
+function rowGroups(list: Element): HTMLElement[][] {
+  const groups: HTMLElement[][] = [];
+  let last = '';
+  for (const li of list.querySelectorAll<HTMLElement>('li[data-ex]')) {
+    const ss = state.plan!.exercises.find((x) => x.uid === li.dataset.ex)?.supersetId ?? '';
+    if (ss && ss === last) groups.at(-1)!.push(li);
+    else groups.push([li]);
+    last = ss;
+  }
+  return groups;
+}
+
+/** Drag an exercise to its new place. The arrows beside it do the same for a keyboard, and where the host takes the swipe for itself. */
+function startDrag(e: PointerEvent, ex: PlannedExercise) {
+  const li = (e.currentTarget as HTMLElement).closest('li');
+  if (!li?.parentElement || state.addingSet || e.button !== 0) return;
+  e.preventDefault();
+  const groups = rowGroups(li.parentElement);
+  const at = groups.findIndex((g) => g.includes(li));
+  const own = groups[at]!;
+  const mid = (g: HTMLElement[]) => (g[0]!.getBoundingClientRect().top + g.at(-1)!.getBoundingClientRect().bottom) / 2;
+  const mids = groups.map(mid);
+  const card = li.closest<HTMLElement>('.body')?.parentElement;
+  const from = e.clientY + (card?.scrollTop ?? 0);
+  let to = at;
+  const clear = () => groups.flat().forEach((r) => (r.classList.remove('dragging', 'dropbefore', 'dropafter'), (r.style.transform = '')));
+  const move = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (card) {
+      const box = card.getBoundingClientRect();
+      if (ev.clientY < box.top + 48) card.scrollTop -= 12;
+      else if (ev.clientY > box.bottom - 48) card.scrollTop += 12;
+    }
+    const dy = ev.clientY + (card?.scrollTop ?? 0) - from;
+    const centre = mids[at]! + dy;
+    to = mids.filter((m, i) => i !== at && m < centre).length;
+    clear();
+    own.forEach((r) => (r.classList.add('dragging'), (r.style.transform = `translateY(${dy}px)`)));
+    if (to < at) groups[to]![0]!.classList.add('dropbefore');
+    else if (to > at) groups[to]!.at(-1)!.classList.add('dropafter');
+  };
+  const end = (ev: PointerEvent) => {
+    if (ev.pointerId !== e.pointerId) return;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    // Redrawn under the finger (a rest ended): nothing to move.
+    const moved = ev.type === 'pointerup' && li.isConnected && to !== at;
+    clear();
+    if (moved) void editExercise(ex, to - at);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+
+const dragHandle = (ex: PlannedExercise) => h('span', { className: 'draghandle', 'data-drag': ex.uid, 'aria-hidden': 'true', title: 'Drag to reorder', onpointerdown: (e: PointerEvent) => startDrag(e, ex) }, '≡');
+
+/** The controls of one row while the list is edited. */
+function editRow(ex: PlannedExercise): Node {
+  const all = state.plan!.exercises;
+  const same = (x: PlannedExercise) => x === ex || (!!ex.supersetId && x.supersetId === ex.supersetId);
+  const move = (dir: 'up' | 'down', off: boolean) => h('button', { type: 'button', className: 'move', 'data-key': `${dir}-${ex.uid}`, 'aria-label': `Move ${ex.name} ${dir}`, disabled: off || !!state.addingSet, onclick: () => void editExercise(ex, dir === 'up' ? -1 : 1) }, dir === 'up' ? '↑' : '↓');
+  return h(
+    'div',
+    { className: 'editrow' },
+    all.length > 1 && dragHandle(ex),
+    move('up', all.findIndex(same) === 0),
+    move('down', all.map(same).lastIndexOf(true) === all.length - 1),
+    removable(ex) ? removeButton(ex, 'Remove') : h('span', { className: 'muted small' }, all.length > 1 ? 'Logged, stays' : ''),
+    state.editFailed === ex.uid && h('p', { className: 'muted small', role: 'alert' }, 'That did not go through. Try again.'),
+  );
+}
+
 /** Takes the last addition back: the server drops it, then the plan here does. */
 async function undoAdd() {
   const a = state.added;
@@ -1309,11 +1448,7 @@ async function undoAdd() {
       const local = plan.exercises.find((x) => x.uid === a.uids[0])!;
       local.sets = local.sets.filter((s) => s.id !== a.setId);
     } else {
-      const at = plan.cardio.filter((c) => c.when === 'before').length + plan.exercises.findIndex((x) => x.uid === a.uids[0]);
-      plan.exercises = plan.exercises.filter((x) => !a.uids.includes(x.uid));
-      state.drafts.splice(at, a.uids.length);
-      state.pos = Math.min(state.pos, cardCount() - 1);
-      ui!.cards = ui!.pager.setCards(Array.from({ length: cardCount() }, (_, pos) => ({ key: String(pos), name: cardName(pos) })), state.pos);
+      applyOrder(plan.exercises.filter((x) => !a.uids.includes(x.uid)).map((x) => x.uid));
     }
     state.added = null;
     state.intent = null;
@@ -1334,6 +1469,8 @@ function addSetRow(ex: PlannedExercise): Node {
     h('button', { type: 'button', className: 'addbtn', 'data-key': 'add-set', disabled: state.addingSet === ex.uid, onclick: () => void addSet(ex) }, state.addingSet === ex.uid ? 'Adding…' : '+ Add set'),
     undo && h('button', { type: 'button', className: 'link', 'data-key': 'undo-add', disabled: !!state.addingSet, onclick: () => void undoAdd() }, `Undo added ${undo.label}`),
     addPanel(`ex:${ex.uid}`),
+    !(undo && !undo.setId) && removable(ex) && h('div', {}, removeButton(ex, 'Remove exercise')),
+    state.editFailed === ex.uid && h('p', { className: 'muted small', role: 'alert' }, 'That did not go through. Try again.'),
     state.addSetFailed === ex.uid && h('p', { className: 'muted small', role: 'alert' }, 'That did not go through. Try again.'),
   );
 }
@@ -1436,6 +1573,7 @@ function addPanel(at: string): Node {
       'div',
       { className: 'panel addbox' },
       h('div', { className: 'addsearch' }, field, h('button', { type: 'button', className: 'link', 'data-key': 'add-search', onclick: () => void searchToAdd(root.querySelector<HTMLInputElement>('.addbox input')?.value ?? '') }, 'Search')),
+      h('button', { type: 'button', className: 'link addcancel', 'data-key': 'add-cancel', onclick: () => ((state.add = null), (state.confirmTemplate = ''), render()) }, 'Cancel'),
       add.busy && h('p', { className: 'muted small', role: 'status' }, 'Loading…'),
       add.error && h('p', { className: 'muted small', role: 'alert' }, add.error),
       r && add.query.trim() && r.exercises.length === 0 && !add.busy && h('p', { className: 'muted small' }, 'No exercise found.'),
@@ -1689,9 +1827,10 @@ function overviewBody(): Child[] {
         ...ov.rows.map((row) => {
           const [done, total] = row.progress.split('/');
           const label = total === undefined ? `${row.name}, ${row.progress}` : `${row.name}, ${done} of ${total} sets done`;
+          const step = stepsOf(plan)[row.index]!;
           return h(
             'li',
-            { className: row.superset ? 'ss' : '' },
+            { className: row.superset ? 'ss' : '', ...(step.kind === 'ex' ? { 'data-ex': step.ex.uid } : {}) },
             h(
               'button',
               {
@@ -1712,9 +1851,13 @@ function overviewBody(): Child[] {
                 row.dots,
               ),
             ),
+            state.editList && !plan.finished && step.kind === 'ex' && editRow(step.ex),
           );
         }),
       ),
+      !plan.finished &&
+        plan.exercises.length > 1 &&
+        h('button', { type: 'button', className: 'addbtn', 'data-key': 'edit-list', 'aria-pressed': String(state.editList), onclick: () => ((state.editList = !state.editList), (state.confirmRemove = ''), render()) }, state.editList ? 'Done reordering' : 'Reorder or remove'),
       !plan.finished && addPanel('overview'),
       h('p', { className: 'muted small' }, hasChat() ? 'Ask Claude to change the plan.' : 'To change the plan, use Fitwell in Claude or ChatGPT.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
     ),

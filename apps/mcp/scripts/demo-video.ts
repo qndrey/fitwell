@@ -14,7 +14,7 @@ import { join } from 'node:path';
 const HOST = process.env.HOST_URL ?? 'http://127.0.0.1:8788';
 const OUT = process.env.VIDEO_OUT ?? '../landing/site/src/assets';
 const WIDTH = 398; // CSS px of the view, as in the screenshots
-const HEIGHT = 600; // what the player is built to fit in a host
+const HEIGHT = 600; // recorded in full screen, where the player keeps its buttons at the bottom; at the home page's 366 px that is as tall as its other slides
 const SCALE = 2; // the video is recorded at CSS pixel size, so the host page is zoomed instead of using a device scale factor
 const startedAt = Date.now();
 const DB_DIR = '.wrangler/state/v3/d1/miniflare-D1DatabaseObject';
@@ -77,11 +77,14 @@ const RIPPLE = `
   };
 })();`;
 
-const squat = (o: Record<string, unknown> = {}) => ({ id: 'ex:Barbell_Squat', sets: 2, reps: 5, weight_kg: 87.5, rest_sec: 6, warmup: false, ...o });
+const squat = (o: Record<string, unknown> = {}) => ({ id: 'ex:Barbell_Squat', sets: 2, reps: 5, rest_sec: 6, warmup: false, ...o }); // no weight: Fitwell suggests it from last time
 const FULL = {
   name: 'Full body',
-  exercises: [squat(), { id: 'ex:Pullups', sets: 1, reps: 8, rest_sec: 6 }, { id: 'ex:Barbell_Bench_Press_-_Medium_Grip', sets: 1, reps: 8, weight_kg: 60, rest_sec: 6, warmup: false, notes: 'Pause on the chest' }],
+  exercises: [squat(), { id: 'ex:Pullups', sets: 1, reps: 8, rest_sec: 6 }, { id: 'ex:Barbell_Bench_Press_-_Medium_Grip', sets: 1, reps: 8, rest_sec: 6, warmup: false, notes: 'Pause on the chest' }],
 };
+const LEAD_IN = 2.5; // seconds cut from the start: the 3D figure is still loading
+/** No focus boxes in the picture: the clicks are made by a script, which the browser takes for a keyboard. */
+const NO_FOCUS_BOX = `(() => { const s = new CSSStyleSheet(); s.replaceSync('*:focus,*:focus-visible{outline:none!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; })()`;
 const BUTTONS = [/^Skip rest$/, /^(Start|Continue):/, /^Log set/, /^Log cardio$/];
 
 export const DEMOS: Demo[] = [
@@ -98,14 +101,14 @@ export const DEMOS: Demo[] = [
       await d.beat(3200); // the rest running, with what comes next
       await d.tapAny([/^Skip rest$/]);
       await d.beat(1500);
-      for (let i = 0; i < 30 && !/Finish and send to Claude/.test(await d.text()); i++) {
+      for (let i = 0; i < 30 && !/Finish workout/.test(await d.text()); i++) {
         await d.tapAny(BUTTONS);
         await d.beat(1300);
       }
-      await d.beat(1800); // the Finish card
+      await d.beat(1800); // everything is done: the results on the first card
       d.backdate(45);
-      await d.tapAny([/^Finish and send to Claude$/]);
-      await d.beat(3500); // the summary
+      await d.tapAny([/^Finish workout$/]);
+      await d.beat(3500); // the report
     },
   },
 ];
@@ -115,7 +118,7 @@ async function record(demo: Demo, theme: Theme, tmp: string) {
   const context = await browser.newContext({ viewport: { width: WIDTH * SCALE, height: HEIGHT * SCALE }, colorScheme: theme, recordVideo: { dir: tmp, size: { width: WIDTH * SCALE, height: HEIGHT * SCALE } } });
   const page = await context.newPage();
   page.on('pageerror', (e) => console.log('page error:', e.message.slice(0, 300)));
-  const q = new URLSearchParams({ view: demo.view, theme, args: JSON.stringify(demo.args) });
+  const q = new URLSearchParams({ view: demo.view, theme, mode: 'fullscreen', maxh: '0', args: JSON.stringify(demo.args) });
   await page.goto(`${HOST}/?${q}`);
   await page.addScriptTag({ content: RIPPLE });
   const iframe = page.locator('#view');
@@ -149,16 +152,17 @@ async function record(demo: Demo, theme: Theme, tmp: string) {
     text: () => card.innerText(),
     backdate,
   };
-  await page.waitForTimeout(1200); // 3D bodies and charts settle
+  await frame.evaluate(NO_FOCUS_BOX);
+  await page.waitForTimeout(2500); // 3D bodies and charts settle
   await demo.script(driver);
   const video = page.video()!;
   await context.close(); // the file is complete once the page has closed
   const file = join(OUT, `demo-${demo.name}-${theme}.webm`);
   const raw = join(tmp, `raw-${demo.name}-${theme}.webm`);
   await video.saveAs(raw);
-  execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c:v', 'libvpx-vp9', '-crf', '36', '-b:v', '0', '-an', '-pix_fmt', 'yuv420p', file]);
-  // The poster is what shows before the video loads and when it does not play: the screen it starts on.
-  execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '1.5', '-i', raw, '-frames:v', '1', join(OUT, `demo-${demo.name}-poster-${theme}.png`)]);
+  execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(LEAD_IN), '-i', raw, '-c:v', 'libvpx-vp9', '-row-mt', '1', '-threads', '8', '-deadline', 'good', '-cpu-used', '3', '-crf', '36', '-b:v', '0', '-an', '-pix_fmt', 'yuv420p', file]);
+  // The poster is what shows before the video loads and when it does not play: its first frame.
+  execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-frames:v', '1', join(OUT, `demo-${demo.name}-poster-${theme}.png`)]);
   await browser.close();
   console.log('wrote', file);
 }

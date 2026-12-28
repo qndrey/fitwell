@@ -36,6 +36,8 @@ interface Shot {
   clip?: number;
   /** Cut the whole-view shot where the view's content ends, not where the host frame does (a short view in the 600 px dev frame). */
   trim?: boolean;
+  /** Start the shot at the subheading with this text on the card in view, and end it with the card's text (a part of a long card). */
+  from?: string;
   /** Steps run in the view before the shot. */
   steps?: (f: Frame, page: Page) => Promise<void>;
   /** Makes the dev host fail these calls: ?fail=log, send or finish. */
@@ -77,27 +79,31 @@ const GOAL_2300 = 2300;
 const squat = (o: Record<string, unknown> = {}) => ({ id: 'ex:Barbell_Squat', sets: 2, reps: 5, weight_kg: 87.5, rest_sec: 90, warmup: false, ...o });
 const FULL = {
   name: 'Full body',
-  exercises: [squat(), { id: 'ex:Pullups', sets: 1, reps: 8, rest_sec: 90 }, { id: 'ex:Barbell_Bench_Press_-_Medium_Grip', sets: 1, reps: 8, weight_kg: 60, rest_sec: 90, warmup: false, notes: 'Pause on the chest' }],
+  exercises: [squat({ weight_kg: undefined }), { id: 'ex:Pullups', sets: 1, reps: 8, rest_sec: 90 }, { id: 'ex:Barbell_Bench_Press_-_Medium_Grip', sets: 1, reps: 8, rest_sec: 90, warmup: false, notes: 'Pause on the chest' }],
 };
 const A2 = {
   name: 'Player features',
   exercises: [squat({ weight_kg: 102.5, warmup: true }), { id: 'ex:Barbell_Curl', sets: 2, reps: 10, weight_kg: 30, rest_sec: 90, superset: 'A' }, { id: 'ex:Triceps_Pushdown', sets: 2, reps: 12, weight_kg: 25, rest_sec: 90, superset: 'A' }, { id: 'ex:Plank', sets: 1, seconds: 10, rest_sec: 90 }],
 };
-const week = { week_start: '2026-10-05' };
-const planWeek = { week_start: '2026-10-19' }; // the demo person's meal plan: the shopping list defaults to next week, which has none
+/** YYYY-MM-DD, `days` from today; the demo person's history ends today (scripts/seed-review.ts), so every date here follows from it. */
+const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const sinceMonday = (new Date().getUTCDay() + 6) % 7;
+const week = { week_start: day(-sinceMonday - 7) }; // the last whole week
+const weekBefore = { week_start: day(-sinceMonday - 14) };
+const planWeek = { week_start: day(-sinceMonday) }; // this week: the demo person has a meal plan for it
 /** Taps a strip segment of the dashboard or the review by the card's name and waits for the swipe to land. */
 const openCard = (name: string) => async (f: Frame, page: Page) => {
   await f.getByRole('button', { name: new RegExp(`^${name}, \\d+ of \\d+$`) }).click();
   await page.waitForTimeout(900);
 };
-const DASH_CARDS = [['weight', 'Weight'], ['nutrition', 'Nutrition'], ['energy', 'Energy'], ['training', 'Training'], ['volume', 'Volume'], ['strength', 'Strength'], ['habits', 'Sleep, steps, water'], ['measures', 'Measures']] as const;
-const REVIEW_CARDS = [['week', 'The week', 'The 4 weeks'], ['training-notes', 'Training notes', 'Training notes'], ['nutrition-notes', 'Nutrition notes', 'Nutrition notes'], ['food', 'Food', 'Food'], ['training', 'Training', 'Training'], ['body', 'Body', 'Body'], ['energy', 'Energy', 'Energy'], ['consider', 'To consider', 'To consider']] as const;
+const DASH_CARDS = [['weight', 'Weight'], ['nutrition', 'Nutrition'], ['training', 'Training'], ['strength', 'Strength'], ['habits', 'Sleep, steps, water'], ['measures', 'Measures']] as const;
+const REVIEW_CARDS = [['week', 'The week', 'The 4 weeks'], ['food', 'Food', 'Food'], ['training', 'Training', 'Training'], ['muscles', 'Muscles', 'Muscles'], ['body', 'Body', 'Body'], ['consider', 'To consider', 'To consider']] as const;
 /** Every review card, for the week and for the four weeks (names review-<week|month>-<card>). */
 const reviewShots: Shot[] = (['week', 'month'] as const).flatMap((period) =>
   REVIEW_CARDS.map(([key, weekName, monthName]): Shot => ({
     name: `review-${period}-${key}`,
     view: 'review',
-    args: { week_start: '2026-10-12', period },
+    args: { ...week, period },
     kcalGoal: GOAL_2300,
     steps: async (f, page) => {
       if (period === 'month') {
@@ -116,12 +122,12 @@ const NOTES = {
   nutrition_next: 'Repeat this week; the 7-day weight average moved −0.4 kg.',
 };
 const notesShots: Shot[] = [
-  { name: 'notes-claude-training', view: 'review', args: { week_start: '2026-10-12', ...NOTES }, kcalGoal: GOAL_2300, steps: openCard('Training notes') },
-  { name: 'notes-claude-nutrition', view: 'review', args: { week_start: '2026-10-12', ...NOTES }, kcalGoal: GOAL_2300, steps: openCard('Nutrition notes') },
-  { name: 'notes-auto-training', view: 'review', args: { week_start: '2026-10-05' }, kcalGoal: GOAL_2300, steps: openCard('Training notes') },
-  { name: 'notes-auto-nutrition', view: 'review', args: { week_start: '2026-10-05' }, kcalGoal: GOAL_2300, steps: openCard('Nutrition notes') },
-  { name: 'notes-month-claude', view: 'review', args: { week_start: '2026-10-12', period: 'month', training_note: 'You averaged 3.0 workouts a week against a goal of 3, and 3 of the 4 weeks reached it (from 2 to 4 a week). Six new estimated bests.', training_next: 'Repeat this rhythm.' }, kcalGoal: GOAL_2300, steps: openCard('Training notes') },
-  { name: 'notes-month-auto', view: 'review', args: { week_start: '2026-09-14', period: 'month' }, kcalGoal: GOAL_2300, steps: openCard('Nutrition notes') },
+  { name: 'notes-claude-training', view: 'review', args: { ...week, ...NOTES }, kcalGoal: GOAL_2300, steps: openCard('Training') },
+  { name: 'notes-claude-nutrition', view: 'review', args: { ...week, ...NOTES }, kcalGoal: GOAL_2300, steps: openCard('Food') },
+  { name: 'notes-auto-training', view: 'review', args: weekBefore, kcalGoal: GOAL_2300, steps: openCard('Training') },
+  { name: 'notes-auto-nutrition', view: 'review', args: weekBefore, kcalGoal: GOAL_2300, steps: openCard('Food') },
+  { name: 'notes-month-claude', view: 'review', args: { ...week, period: 'month', training_note: 'You averaged 3.0 workouts a week against a goal of 3, and 3 of the 4 weeks reached it (from 2 to 4 a week). Six new estimated bests.', training_next: 'Repeat this rhythm.' }, kcalGoal: GOAL_2300, steps: openCard('Training') },
+  { name: 'notes-month-auto', view: 'review', args: { ...weekBefore, period: 'month' }, kcalGoal: GOAL_2300, steps: openCard('Food') },
 ];
 /** Every dashboard card at 30, 90 and 365 days (names dash<days>-<card>). */
 const dashShots: Shot[] = [30, 90, 365].flatMap((days) => DASH_CARDS.map(([key, name]): Shot => ({ name: `dash${days}-${key}`, view: 'dashboard', args: { days }, kcalGoal: GOAL_2300, steps: openCard(name) })));
@@ -131,21 +137,24 @@ export const SHOTS: Shot[] = [
   { name: 'nutrition', view: 'dashboard', args: { days: 90 }, kcalGoal: GOAL_2300, steps: openCard('Nutrition') },
   { name: 'sleep', view: 'dashboard', args: { days: 90 }, kcalGoal: GOAL_2300, steps: openCard('Sleep, steps, water') },
   { name: 'review', view: 'review', args: week, kcalGoal: GOAL_2300 },
-  { name: 'energy', view: 'review', args: week, kcalGoal: 1800, steps: openCard('Energy') },
+  // The measured burn, on the Body card of the review.
+  { name: 'energy', view: 'review', args: week, kcalGoal: GOAL_2300, from: 'Energy', steps: openCard('Body') },
   // The list as the demo person has it: three items ticked (ticking is saved, so only what is not ticked yet is tapped).
-  { name: 'shopping', fitTo: 780, view: 'shopping', args: { ...planWeek, people: 2 }, steps: async (f, page) => { for (const name of ['Potato, raw', 'Broccoli, raw', 'Chicken, breast, flesh and skin, raw']) { const box = f.getByRole('checkbox', { name: new RegExp(`^${name}`) }).first(); if ((await box.getAttribute('aria-checked')) !== 'true') { await box.click(); await page.waitForTimeout(300); } } } },
+  { name: 'shopping', fitTo: 780, view: 'shopping', args: { ...planWeek, people: 2 }, steps: async (f, page) => { for (const name of ['Potato, raw', 'Broccoli, raw', 'Blueberries, raw']) { const box = f.getByRole('checkbox', { name: new RegExp(`^${name}`) }).first(); if ((await box.getAttribute('aria-checked')) !== 'true') { await box.click(); await page.waitForTimeout(300); } } } },
+  { name: 'week', view: 'week', args: week }, // a whole week, so there is training to see
   { name: 'muscles', clip: 505, view: 'muscles', args: { weeks: 4 } },
   { name: 'lift', view: 'lift', args: { id: 'ex:Barbell_Bench_Press_-_Medium_Grip' } },
   { name: 'lift-90', view: 'lift', args: { id: 'ex:Barbell_Bench_Press_-_Medium_Grip' }, steps: async (f) => { await f.getByRole('button', { name: '90 days', exact: true }).click(); } },
-  { name: 'training-30', view: 'dashboard', args: { days: 30 }, steps: openCard('Volume') },
-  { name: 'training-90-volume', view: 'dashboard', args: { days: 90 }, steps: async (f, page) => { await openCard('Volume')(f, page); await f.getByRole('button', { name: 'Volume', exact: true }).click(); } },
-  { name: 'training-365', view: 'dashboard', args: { days: 365 }, steps: openCard('Volume') },
-  { name: 'training-365-volume', view: 'dashboard', args: { days: 365 }, steps: async (f, page) => { await openCard('Volume')(f, page); await f.getByRole('button', { name: 'Volume', exact: true }).click(); } },
+  { name: 'training-30', view: 'dashboard', args: { days: 30 }, steps: openCard('Training') },
+  { name: 'training-90-volume', view: 'dashboard', args: { days: 90 }, steps: async (f, page) => { await openCard('Training')(f, page); await f.getByRole('button', { name: 'Volume', exact: true }).click(); } },
+  { name: 'training-365', view: 'dashboard', args: { days: 365 }, steps: openCard('Training') },
+  { name: 'training-365-volume', view: 'dashboard', args: { days: 365 }, steps: async (f, page) => { await openCard('Training')(f, page); await f.getByRole('button', { name: 'Volume', exact: true }).click(); } },
   { name: 'review-month', view: 'review', args: week, kcalGoal: GOAL_2300, steps: async (f, page) => { await f.getByRole('button', { name: 'Month', exact: true }).click(); await page.waitForTimeout(800); } },
   { name: 'muscles-recovery', clip: 700, view: 'muscles', args: { weeks: 4 }, steps: async (f, page) => { await f.getByRole('button', { name: 'Days since trained' }).click(); await page.waitForTimeout(800); } },
   { name: 'shopping-undo', view: 'shopping', args: { ...planWeek, people: 2 }, steps: async (f, page) => { await f.getByRole('checkbox').first().click(); await f.getByRole('checkbox').nth(1).click(); await f.getByRole('button', { name: 'Clear ticks' }).click(); await page.waitForTimeout(500); } },
   { name: 'guide-legpress', view: 'exercise', args: { query: 'leg press' } },
-  { name: 'guide-squat', clip: 500, view: 'exercise', args: { query: 'barbell squat' } },
+  // Turned, so both ends of the bar and the working muscles are in the picture.
+  { name: 'guide-squat', clip: 500, view: 'exercise', args: { query: 'barbell squat' }, steps: async (f) => { await f.evaluate('fitwellMotion.seek(0.55); fitwellMotion.rotate(0.8, 0.2)'); } },
   { name: 'overview', view: 'workout', args: FULL },
   // The squat card with its suggested weight, set 1 of 2: the first thing a visitor sees of the player.
   { name: 'hero-squat', trim: true, view: 'workout', args: { ...FULL, exercises: [squat({ weight_kg: undefined }), ...FULL.exercises.slice(1)] }, steps: async (f, page) => { await start(f, page); await f.evaluate(`document.activeElement.blur()`); } },
@@ -161,13 +170,15 @@ export const SHOTS: Shot[] = [
   { name: 'rest-over', view: 'workout', args: { ...FULL, exercises: [squat({ sets: 3, rest_sec: 3 }), ...FULL.exercises.slice(1)] }, steps: async (f, page) => { await start(f, page); await click(f, /^Log set/, false); await page.waitForTimeout(4200); } },
   // A finished exercise (pullups) with the squat still open behind it: "Back to Barbell Squat · 2 sets left" above "Go to ...".
   { name: 'done-back', view: 'workout', args: FULL, steps: async (f, page) => { await start(f, page); await f.getByRole('button', { name: /^Next card/ }).click(); await page.waitForTimeout(PAUSE); await click(f, /^Log set/, false); await page.waitForTimeout(PAUSE * 2); await f.getByRole('button', { name: /^Previous card/ }).click(); await page.waitForTimeout(PAUSE); } },
-  // The Finish card with sets left, asking before ending: what is not done by exercise, what will be sent, the confirm pair stacked.
-  { name: 'finish-open', view: 'workout', args: FULL, steps: async (f, page) => { await start(f, page); await click(f, /^Log set/, false); await page.waitForTimeout(PAUSE); for (let k = 0; k < 3; k++) { await f.getByRole('button', { name: /^Next card/ }).click(); await page.waitForTimeout(PAUSE); } await click(f, 'Finish early'); await page.waitForTimeout(300); } },
+  // The first card with sets left, asking before ending: the confirm pair stacked.
+  { name: 'finish-open', view: 'workout', args: FULL, steps: async (f, page) => { await start(f, page); await click(f, /^Log set/, false); await page.waitForTimeout(PAUSE); await f.locator('[data-strip]').click(); await page.waitForTimeout(PAUSE * 2); await click(f, 'Finish early'); await page.waitForTimeout(300); } },
+  // The first card in the middle of a workout: the muscles, the results so far, Finish early and Continue.
+  { name: 'results', view: 'workout', args: { name: 'Legs and arms', exercises: [squat({ weight_kg: undefined }), { id: 'ex:Barbell_Curl', sets: 2, reps: 10, rest_sec: 90, superset: 'A' }, { id: 'ex:Triceps_Pushdown', sets: 2, reps: 12, weight_kg: 25, rest_sec: 90, superset: 'A' }, { id: 'ex:Plank', sets: 1, seconds: 30, rest_sec: 90 }] }, steps: async (f, page) => { await work(f, page, /Straight on/, 60); await f.locator('[data-strip]').evaluate((el) => (el as unknown as { click(): void }).click()); await page.waitForTimeout(PAUSE * 2); await f.evaluate(`document.activeElement.blur()`); } },
   // log_set fails (dev host ?fail=log): "not saved" in the row and "1 set not saved." in the header.
   { name: 'save-failed', view: 'workout', args: FULL, fail: 'log', steps: async (f, page) => { await start(f, page); await click(f, /^Log set/, false); await page.waitForTimeout(PAUSE * 2); } },
-  { name: 'player-summary', view: 'workout', args: FULL, steps: async (f, page) => { await work(f, page, /Finish and send to Claude/); await page.clock.fastForward(45 * 60_000); backdate(45); await click(f, 'Finish and send to Claude'); await page.waitForTimeout(1200); } },
+  { name: 'player-summary', view: 'workout', args: FULL, steps: async (f, page) => { await work(f, page, /Finish workout/); await page.clock.fastForward(45 * 60_000); backdate(45); await click(f, 'Finish workout'); await page.waitForTimeout(1200); } },
   // Warm-up 1 logged and its rest skipped: warm-up 2 opens with its own ramp values.
-  { name: 'warmup', fitTo: 700, view: 'workout', args: { name: 'Squat', exercises: [squat({ weight_kg: 102.5, warmup: true })] }, steps: async (f, page) => { await start(f, page); await click(f, /^Log set/, false); await page.waitForTimeout(PAUSE); await click(f, 'Skip rest'); await page.waitForTimeout(PAUSE); } },
+  { name: 'warmup', trim: true, view: 'workout', args: { name: 'Squat', exercises: [squat({ weight_kg: 102.5, warmup: true })] }, steps: async (f, page) => { await start(f, page); await click(f, /^Log set/, false); await page.waitForTimeout(PAUSE); await click(f, 'Skip rest'); await page.waitForTimeout(PAUSE); } },
   // The first working set, after the warm-up ramp.
   { name: 'working', view: 'workout', args: { name: 'Squat', exercises: [squat({ weight_kg: 102.5, warmup: true })] }, steps: async (f, page) => { await work(f, page, /Set 1 of 2 · target/); } },
   // The second exercise of the superset, just after the first one's set: "Straight on, no rest".
@@ -185,11 +196,11 @@ export const SHOTS: Shot[] = [
   { name: 'many-cards', view: 'workout', sample: 'many', steps: async (f, page) => { await start(f, page); await page.waitForTimeout(PAUSE); } },
   // The cardio finisher card, after the squat's only set.
   { name: 'cardio', view: 'workout', args: { name: 'Squat and run', exercises: [squat({ sets: 1 })], cardio: [{ activity_id: 'act:run-10', minutes: 10, when: 'after', distance_km: 1.5 }] }, steps: async (f, page) => { await work(f, page, /\bMinutes\b/, 6); } },
-  { name: 'summary-cardio', view: 'workout', args: { ...FULL, cardio: [{ activity_id: 'act:row-machine', minutes: 5, when: 'before' }, { activity_id: 'act:run-10', minutes: 10, when: 'after', distance_km: 1.5 }] }, steps: async (f, page) => { await work(f, page, /Finish and send to Claude/, 60); await page.clock.fastForward(52 * 60_000); backdate(52); await click(f, 'Finish and send to Claude'); await page.waitForTimeout(1200); } },
+  { name: 'summary-cardio', view: 'workout', args: { ...FULL, cardio: [{ activity_id: 'act:row-machine', minutes: 5, when: 'before' }, { activity_id: 'act:run-10', minutes: 10, when: 'after', distance_km: 1.5 }] }, steps: async (f, page) => { await work(f, page, /Finish workout/, 60); await page.clock.fastForward(52 * 60_000); backdate(52); await click(f, 'Finish workout'); await page.waitForTimeout(1200); } },
   ...dashShots,
   ...reviewShots,
   ...notesShots,
-  { name: 'food', view: 'food', args: { day: '2026-10-13', slot: 'lunch', items: [{ food_id: 'frida:59', grams: 80 }, { food_id: 'frida:413', grams: 120 }] }, kcalGoal: GOAL_2300 },
+  { name: 'food', view: 'food', args: { day: day(1), slot: 'lunch', items: [{ food_id: 'frida:59', grams: 80 }, { food_id: 'frida:413', grams: 120 }] }, kcalGoal: GOAL_2300 },
 ];
 
 async function shoot(page: Page, shot: Shot, theme: Theme) {
@@ -210,6 +221,19 @@ async function shoot(page: Page, shot: Shot, theme: Theme) {
   await page.waitForTimeout(1200); // 3D bodies and charts settle
   if (shot.steps) await shot.steps(frame, page);
   await page.waitForTimeout(600);
+  if (shot.from) {
+    const part = (await frame.evaluate(`((text) => {
+      const card = document.querySelector('section.pcard:not([inert])');
+      const head = [...card.querySelectorAll('h2, h3, p, div')].filter((e) => e.textContent.trim() === text).pop();
+      const last = [...card.querySelectorAll('p, .hrow')].filter((e) => e.getBoundingClientRect().height > 0).pop();
+      return [head.getBoundingClientRect().top + window.scrollY, last.getBoundingClientRect().bottom + window.scrollY];
+    })(${JSON.stringify(shot.from)})`)) as [number, number];
+    const box = (await iframe.boundingBox())!;
+    const path = join(OUT, `${shot.name}-${theme}.png`);
+    await page.screenshot({ path, clip: { x: box.x, y: box.y + part[0] - 16, width: box.width, height: Math.round(part[1] - part[0] + 32) }, animations: 'disabled' });
+    console.log('wrote', path);
+    return;
+  }
   if ((shot.fitTo || shot.clip || shot.trim) && !shot.only) {
     const cut = shot.trim ? ((await frame.evaluate(`(() => { const r = document.querySelector('main').getBoundingClientRect(); return r.bottom + window.scrollY; })()`)) as number) : shot.clip ?? (await frame.evaluate(
       `((limit) => { let cut = 0; for (const el of document.querySelectorAll('#app > *')) { const b = el.getBoundingClientRect().bottom + window.scrollY; if (b <= limit && b > cut) cut = b; } return cut; })(${shot.fitTo ?? 0})`,
@@ -255,7 +279,7 @@ const PAGES: { name: string; html: () => Promise<string>; steps?: (page: Page) =
     steps: async (p) => {
       await p.evaluate(`(() => {
         document.getElementById('found').textContent = 'Fitwell backup from 12 October 2026: 640 food entries, 38 workouts, 96 weigh-ins.';
-        document.getElementById('status').textContent = 'Done. You can close this page and tell Claude.';
+        document.getElementById('status').textContent = 'Done. You can close this page and tell your agent.';
         for (const line of ['640 food entries added', '38 workouts added', '96 weigh-ins added', '1 goal added']) {
           const li = document.createElement('li');
           li.textContent = line;

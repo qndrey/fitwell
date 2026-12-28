@@ -134,7 +134,25 @@ export const ITEMS: RoadmapItem[] = [
     title: "A calmer workout player",
     summary: "One exercise per card, with the buttons where your thumb is.",
     detail:
-      "Swipe from the overview through each exercise to the finish. The rest timer keeps running if the chat reloads, and a set that beats your best is called out as you log it.",
+      "The first card shows your results while you train, with the muscles worked on top. Swipe through each exercise, add sets or exercises and change the order as you go. The rest timer keeps running if the chat reloads, and a set that beats your best is called out as you log it.",
+  },
+  {
+    id: "week-view",
+    stage: "shipped",
+    theme: "coaching",
+    status: "shipped",
+    title: "Your week on one screen",
+    summary: "Workouts, meals and the shopping list on three tabs.",
+    detail: "See what you planned and what you trained, what to cook in one go and what is left to buy, for this week and the next.",
+  },
+  {
+    id: "barcode",
+    stage: "shipped",
+    theme: "logging",
+    status: "shipped",
+    title: "Scan a barcode",
+    summary: "Point your camera at a package from the Today screen.",
+    detail: "The barcode is read on your device and looked up in Open Food Facts. Set the grams and it is logged. No picture is kept or sent.",
   },
   {
     id: "effort",

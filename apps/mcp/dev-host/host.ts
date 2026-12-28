@@ -408,6 +408,11 @@ const VIEWS: Record<
     args: { query: new URLSearchParams(loc.search).get("q") ?? "bench press" },
     uri: "ui://fitwell/lift.html",
   },
+  week: {
+    tool: "show_week",
+    args: {},
+    uri: "ui://fitwell/week.html",
+  },
   workout: {
     tool: "start_workout",
     args: pickSample(),
@@ -482,7 +487,7 @@ const bridge = new AppBridge(
     message: { text: {} },
     updateModelContext: { text: {} },
   },
-  { hostContext: { theme, platform: "web", displayMode: "inline" } },
+  { hostContext: { theme, platform: "web", displayMode: new URLSearchParams(loc.search).get("mode") === "fullscreen" ? "fullscreen" : "inline" } }, // ?mode=fullscreen: as after the full screen button
 );
 // Like Claude, the view grows with its content up to a maximum height and scrolls inside beyond it: ?maxh=<px> (default 600), 0 for none.
 const maxHeight = Number(new URLSearchParams(loc.search).get("maxh") ?? 600);

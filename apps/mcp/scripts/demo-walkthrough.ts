@@ -13,7 +13,7 @@ import { join } from 'node:path';
 const HOST = process.env.HOST_URL ?? 'http://127.0.0.1:8788';
 const OUT = process.env.VIDEO_OUT ?? '../landing/site/public/demo';
 const WIDTH = 398; // CSS px of the view, as in the screenshots
-const HEIGHT = 600;
+const HEIGHT = 720;
 const BAR = 64; // the prompt above the view
 const SCALE = 2;
 const startedAt = Date.now();
@@ -78,11 +78,15 @@ const PAGE_SETUP = (prompt: string) => `
   };
 })();`;
 
-const squat = (o: Record<string, unknown> = {}) => ({ id: 'ex:Barbell_Squat', sets: 2, reps: 5, weight_kg: 87.5, rest_sec: 6, warmup: false, ...o });
+/** The Monday after this week: the demo person has a meal plan for this week and the next. */
+const nextMonday = new Date(Date.now() + (7 - ((new Date().getUTCDay() + 6) % 7)) * 86_400_000).toISOString().slice(0, 10);
+const squat = (o: Record<string, unknown> = {}) => ({ id: 'ex:Barbell_Squat', sets: 2, reps: 5, rest_sec: 6, warmup: false, ...o }); // no weight: Fitwell suggests it from last time
 const WORKOUT_A = {
   name: 'Workout A',
-  exercises: [squat(), { id: 'ex:Pullups', sets: 1, reps: 8, rest_sec: 6 }, { id: 'ex:Barbell_Bench_Press_-_Medium_Grip', sets: 1, reps: 8, weight_kg: 60, rest_sec: 6, warmup: false }],
+  exercises: [squat(), { id: 'ex:Pullups', sets: 1, reps: 8, rest_sec: 6 }, { id: 'ex:Barbell_Bench_Press_-_Medium_Grip', sets: 1, reps: 8, rest_sec: 6, warmup: false }],
 };
+/** No focus boxes in the picture: the clicks are made by a script, which the browser takes for a keyboard. */
+const NO_FOCUS_BOX = `(() => { const s = new CSSStyleSheet(); s.replaceSync('*:focus,*:focus-visible{outline:none!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; })()`;
 const BUTTONS = [/^Skip rest$/, /^(Start|Continue):/, /^Log set/, /^Log cardio$/];
 const openCard = (name: string) => async (d: Driver) => {
   await d.tap(d.frame.getByRole('button', { name: new RegExp(`^${name}, \\d+ of \\d+$`) }));
@@ -121,20 +125,20 @@ const SCENES: Scene[] = [
       await d.beat(2600);
       await d.tapAny([/^Skip rest$/]);
       await d.beat(1200);
-      for (let i = 0; i < 30 && !/Finish and send to/.test(await d.text()); i++) {
+      for (let i = 0; i < 30 && !/Finish workout/.test(await d.text()); i++) {
         await d.tapAny(BUTTONS);
         await d.beat(1100);
       }
       await d.beat(1500);
       backdate(45);
-      await d.tapAny([/^Finish and send to/]);
+      await d.tapAny([/^Finish workout$/]);
       await d.beat(3500);
     },
   },
   {
     prompt: 'Show me the shopping list for next week, for two people',
     view: 'shopping',
-    args: { people: 2 },
+    args: { people: 2, week_start: nextMonday },
     script: async (d) => {
       await d.beat(2200);
       const boxes = d.frame.getByRole('checkbox');
@@ -163,7 +167,7 @@ const SCENES: Scene[] = [
 ];
 
 async function play(scene: Scene, page: Page) {
-  const q = new URLSearchParams({ view: scene.view, theme: 'light', args: JSON.stringify(scene.args) });
+  const q = new URLSearchParams({ view: scene.view, theme: 'light', maxh: '0', args: JSON.stringify(scene.args), ...(scene.view === 'workout' ? { mode: 'fullscreen' } : {}) });
   await page.goto(`${HOST}/?${q}`);
   await page.addScriptTag({ content: PAGE_SETUP(scene.prompt) });
   const iframe = page.locator('#view');
@@ -196,6 +200,7 @@ async function play(scene: Scene, page: Page) {
     },
     text: () => card.innerText(),
   };
+  await frame.evaluate(NO_FOCUS_BOX);
   await page.waitForTimeout(1200); // 3D bodies and charts settle
   await scene.script(driver);
 }
@@ -220,7 +225,7 @@ try {
   const raw = join(tmp, 'raw.webm');
   await video.saveAs(raw);
   const file = join(OUT, 'fitwell-walkthrough.webm');
-  execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c:v', 'libvpx-vp9', '-crf', '34', '-b:v', '0', '-an', '-pix_fmt', 'yuv420p', file]);
+  execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c:v', 'libvpx-vp9', '-row-mt', '1', '-threads', '8', '-deadline', 'good', '-cpu-used', '3', '-crf', '34', '-b:v', '0', '-an', '-pix_fmt', 'yuv420p', file]);
   execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '2.5', '-i', raw, '-frames:v', '1', join(OUT, 'fitwell-walkthrough-poster.png')]);
   await browser.close();
   console.log('wrote', file);

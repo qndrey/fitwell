@@ -185,7 +185,7 @@ const ALL: Post[] = [
       ] },
       { t: "h2", text: "How to use it in the chat" },
       { t: "say", text: "Start a push workout. Use my usual progression." },
-      { t: "p", text: "Leave the weights out and Fitwell fills them in from your history. The assistant opens the workout player with big buttons for sets and reps, a rest timer, warm-up ramps and plates per side, and sends back a summary with any personal records when you finish." },
+      { t: "p", text: "Leave the weights out and Fitwell fills them in from your history. The assistant opens the workout player with big buttons for sets and reps, a rest timer, warm-up ramps and plates per side. Your results and any personal records fill in while you train, and when you finish you can send the summary to the assistant." },
       { t: "note", text: "This is general training information, not personalised medical advice. If something hurts, stop and see a professional." },
     ],
     faq: [
@@ -357,11 +357,12 @@ const ALL: Post[] = [
     tag: "Release notes",
     title: "Fitwell timeline: what we shipped from October to December 2026",
     description:
-      "A dated timeline of what Fitwell added: ChatGPT, friends, the Today screen, coaching, open sign-up and a chat coach.",
+      "A dated timeline of what Fitwell added: ChatGPT, friends, the Today screen, coaching, open sign-up, a chat coach and a new workout player.",
     date: "2026-12-18",
+    updated: "2026-12-28",
     minutes: 3,
     answer:
-      "Between 27 October and 18 December 2026 Fitwell went from a first submission to ChatGPT to sign-up open for everyone, adding friends, a Today screen, shared meal plans, restaurant estimates, injury-aware workouts, coaching and a Telegram chat coach.",
+      "Between 27 October and 28 December 2026 Fitwell went from a first submission to ChatGPT to sign-up open for everyone, adding friends, a Today screen, shared meal plans, restaurant estimates, injury-aware workouts, coaching, a Telegram chat coach and a workout player that shows your results as you train.",
     body: [
       { t: "p", text: "Fitwell is a fitness and nutrition coach that lives inside your AI assistant. Here is what arrived, and when." },
       { t: "h2", text: "October 2026" },
@@ -379,6 +380,7 @@ const ALL: Post[] = [
       { t: "ul", items: [
         "11 December: sign-up opened to everyone with no waiting list. Fitwell's ChatGPT listing went on the website. A first chat coach arrived, starting with Telegram.",
         "18 December: new Telegram commands, the option to use your own API key for the chat coach, and a fix to allergy warnings.",
+        "27 and 28 December: live results in the workout player, sets and exercises you can add while you train, a week view, a barcode scanner and skills for your assistant.",
       ] },
       { t: "p", text: "Fitwell is also open source, so you can follow every change on GitHub." },
     ],
@@ -502,6 +504,39 @@ const ALL: Post[] = [
         "You can add your own Anthropic API key for the chat coach. It is stored encrypted, only the last four characters are ever shown, and a key pasted into the chat is deleted.",
         "Allergy warnings are better: an allergy written in the plural now matches foods named in the singular.",
         "The coach now keeps your allergies and dislikes in mind on every message and always answers in words after it does something.",
+      ] },
+    ],
+  },
+  {
+    slug: "release-notes-28-december-2026-workout-player",
+    tag: "Release notes",
+    title: "What's new, 28 December 2026: live results in the workout player, a week view and a barcode scanner",
+    description:
+      "See your results while you train, add sets and exercises as you go, open your whole week on one screen and scan a barcode with your camera.",
+    date: "2026-12-28",
+    minutes: 3,
+    answer:
+      "On 27 and 28 December 2026 Fitwell added live results and in-workout changes to the workout player, a week view with training, meals and shopping, a barcode scanner on the Today screen, and skills that teach your assistant how to use Fitwell.",
+    body: [
+      { t: "h2", text: "Your results while you train" },
+      { t: "p", text: "The first card of the workout player now fills in as you go: a 3D body coloured by the sets you have done, every exercise with its sets, how it compares with last time, and new bests. When you are done, the same card is your report." },
+      { t: "h2", text: "Change the workout as you go" },
+      { t: "ul", items: [
+        "Add a set or an exercise, change the order, or take out an exercise you have not started.",
+        "In full screen the main button stays in one place, and Start opens full screen on a phone where the app allows it.",
+        "If Fitwell does not know a weight yet, it asks instead of guessing.",
+        "Finishing saves the workout. Sending the summary to your assistant is a separate button.",
+      ] },
+      { t: "h2", text: "Your week on one screen" },
+      { t: "p", text: "Three tabs for one week: your workouts and what you trained, your meals with what to cook in one go, and the shopping list." },
+      { t: "say", text: "Show me my week." },
+      { t: "h2", text: "Scan a barcode" },
+      { t: "p", text: "Open Today, point your camera at a package, set the grams and it is logged. The barcode is read on your device: no picture is kept or sent. The product is looked up in Open Food Facts." },
+      { t: "h2", text: "Also new" },
+      { t: "ul", items: [
+        "The exercise figure shows the whole barbell from every side.",
+        "Skills: Fitwell now gives assistants that support it short guides for logging food, training, planning a week, reviews, friends and coaching. There is nothing to set up.",
+        "Sets you log on a bad connection are kept and saved when it comes back.",
       ] },
     ],
   },

@@ -71,10 +71,15 @@ export interface PlanCheck {
 const r0 = (n: number) => Math.round(n);
 
 /** Names an allergy or dislike could hide in: the item and every ingredient. */
-function matchTerms(item: PlannedItem, terms: string[]): string[] {
-  const names = [item.name, ...item.ingredients.map((i) => i.name)];
-  return terms.filter((t) => names.some((n) => mentionsTerm(n, t)));
-}
+const namesIn = (item: PlannedItem) => [item.name, ...item.ingredients.map((i) => i.name)];
+const matchTerms = (names: string[], terms: string[]) => terms.filter((t) => names.some((n) => mentionsTerm(n, t)));
+
+/**
+ * Someone who does not like olives still cooks with olive oil, so its name does not count as olives. For dislikes only: an allergy is matched on the
+ * whole name. A dislike that names the oil itself still finds it.
+ */
+const matchDislikes = (names: string[], terms: string[]) =>
+  terms.filter((t) => matchTerms(/oil|olie/.test(t) ? names : names.map((n) => n.replace(/olive oil|olivenolie/gi, '')), [t]).length > 0);
 
 /**
  * Per day: totals against the calorie goal (within 10 % is fine) and the protein goal (at least 90 %). Across items:
@@ -93,7 +98,8 @@ export function checkPlan(weekDays: string[], items: PlannedItem[], goals: Goals
   const notes: string[] = [];
   const unchecked = new Set<string>();
   for (const it of items) {
-    const a = matchTerms(it, allergyTerms);
+    const names = namesIn(it);
+    const a = matchTerms(names, allergyTerms);
     let traced: string[] = [];
     for (const ing of it.ingredients) {
       const c = checkAllergens(allergyTerms, ing);
@@ -103,7 +109,7 @@ export function checkPlan(weekDays: string[], items: PlannedItem[], goals: Goals
     }
     if (a.length) warnings.push({ day: it.day, slot: it.slot, item: it.name, kind: 'allergy', matches: a });
     if (traced.length) warnings.push({ day: it.day, slot: it.slot, item: it.name, kind: 'allergy', matches: traced, trace: true });
-    const d = matchTerms(it, dislikeTerms);
+    const d = matchDislikes(names, dislikeTerms);
     if (d.length) warnings.push({ day: it.day, slot: it.slot, item: it.name, kind: 'dislike', matches: d });
   }
   warnings.sort((x, y) => (x.kind === y.kind ? (x.day < y.day ? -1 : 1) : x.kind === 'allergy' ? -1 : 1));

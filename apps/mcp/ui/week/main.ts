@@ -84,7 +84,8 @@ function meals(d: WeekData): Child[] {
   const m = d.meals;
   if (!m) return [h('p', { className: 'muted' }, 'No meal plan for this week.'), ask('Plan my meals', `Plan my meals for the week of ${d.weekStart}.`)];
   return [
-    ...m.warnings.map((w) => h('p', { className: 'warning small', role: 'alert' }, w)),
+    // An allergy is a warning; a dislike is only worth knowing.
+    ...m.warnings.map((w) => (w.startsWith('ALLERGY') ? h('p', { className: 'warning small', role: 'alert' }, w) : h('p', { className: 'muted small' }, w))),
     d.batch.length > 0 &&
       h('section', { className: 'card', 'aria-label': 'Meal prep' }, h('h2', {}, 'Meal prep: cook once'), ...d.batch.map((b) => h('div', { className: 'block' }, h('p', {}, h('strong', {}, b.recipe), ` · ${b.servings} servings`), h('p', { className: 'muted small' }, b.meals.length > 3 ? `For ${b.meals.length} meals` : b.meals.join(', '))))),
     ...m.days.map((day) => {

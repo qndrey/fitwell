@@ -52,6 +52,32 @@ describe('the week view', () => {
     await expect.poll(() => v.calls.find((c) => c.name === 'set_grocery_checked')?.args).toMatchObject({ week_start: monday, checked: true });
   });
 
+  it('rounds the servings to cook, names a disliked food once with its days, and keeps the warning colour for allergies', async () => {
+    const env = createTestEnv().env;
+    const client = await connectAs(env, await signedInUser(env, 'ana@example.com'));
+    const food = async (query: string) => ((await call(client, 'search_foods', { query })).data as { foods: { id: string; name: string }[] }).foods[0]!;
+    const [oats, rye] = [await food('oats'), await food('rye bread')];
+    await call(client, 'save_recipe', { name: 'Porridge', servings: 1, ingredients: [{ food_id: oats.id, grams: 80 }] });
+    const recipe = ((await call(client, 'get_recipes')).data.recipes as { id: string }[])[0]!;
+    // Three times 1.2 servings adds up to 3.5999999999999996.
+    const saved = await call(client, 'save_meal_plan', { week_start: monday, items: [...[0, 1, 2].map((i) => ({ day: addDays(monday, i), slot: 'breakfast', recipe_id: recipe.id, servings: 1.2 })), { day: addDays(monday, 6), slot: 'lunch', food_id: rye.id, grams: 100 }] });
+    expect(saved.isError, saved.text).toBe(false);
+    await call(client, 'update_profile', { diet: { dislikes: ['oats'], allergies: ['rye'] } });
+
+    const week = (await call(client, 'show_week')).data.week as WeekData;
+    expect(week.batch).toMatchObject([{ recipe: 'Porridge', servings: 3.6 }]);
+    expect(week.meals!.warnings).toEqual([`ALLERGY: ${rye.name} (Sun lunch) contains rye.`, 'Disliked food: Porridge (Mon, Tue, Wed breakfast) contains oats.']);
+
+    const v = await openView(viewHtml, { content: [], structuredContent: { week } }, { width: 390 });
+    await v.frame.getByRole('button', { name: 'Meals' }).click();
+    await pwExpect(v.frame.getByText('Porridge · 3.6 servings')).toBeVisible();
+    await pwExpect(v.frame.getByRole('alert')).toHaveCount(1);
+    await pwExpect(v.frame.getByRole('alert')).toContainText('ALLERGY');
+    const dislike = v.frame.getByText(/^Disliked food: Porridge/);
+    await pwExpect(dislike).toHaveCount(1);
+    await pwExpect(dislike).toHaveClass(/muted/);
+  });
+
   it('says what is missing for an empty week', async () => {
     const env = createTestEnv().env;
     const client = await connectAs(env, await signedInUser(env, 'bo@example.com'));

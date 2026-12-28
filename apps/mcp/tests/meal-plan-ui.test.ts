@@ -40,6 +40,16 @@ describe('the meal plan view', () => {
     await pwExpect(v.frame.getByRole('button', { name: 'Log Rye toast as eaten' })).toHaveCount(0); // Wednesday is ahead
   }, 30_000);
 
+  it('shows a disliked food as a quiet note, not inside the allergy warning', async () => {
+    const v = await openView(mealplanHtml, result({ ...plan, warnings: [...plan.warnings, 'Disliked food: Lentil stew (Tue dinner) contains lentils.'] }));
+    await pwExpect(v.frame.getByText(/^Disliked food: Lentil stew/)).toBeVisible();
+    await pwExpect(v.frame.getByRole('alert')).toHaveCount(1);
+    await pwExpect(v.frame.getByRole('alert')).not.toContainText('Disliked');
+    const only = await openView(mealplanHtml, result({ ...plan, warnings: ['Disliked food: Lentil stew (Tue dinner) contains lentils.'] }));
+    await pwExpect(only.frame.getByText(/^Disliked food: Lentil stew/)).toBeVisible();
+    await pwExpect(only.frame.getByRole('alert')).toHaveCount(0);
+  }, 30_000);
+
   it('eaten, swap and repeat each call their tool with the version and the place that was tapped, and show the fresh week', async () => {
     const after: MealPlanView = { ...plan, version: 8, warnings: [], days: plan.days.map((d) => (d.day === '2026-11-03' ? { ...d, meals: d.meals.map((m) => (m.index === 2 ? { ...m, name: 'Porridge', logged: false } : m)) } : d)) };
     const v = await openView(mealplanHtml, result(plan), { tools: () => ({ content: [{ type: 'text', text: 'Done.' }], structuredContent: { mealPlan: after } }) });

@@ -143,4 +143,25 @@ describe('plan check', () => {
     expect(c.problems[0]).toBe('ALLERGY: Satay bowl (2026-10-19 lunch) contains peanut.');
     expect(c.problems[1]).toBe('Disliked food: Pasta (2026-10-19 dinner) contains olive.');
   });
+
+  it('a dislike of olives is not olive oil, unless the oil is what they dislike', () => {
+    const pasta = (ingredients: string[]) => [item('2026-10-19', 'dinner', 'Pasta', 700, 30, ingredients)];
+    const disliked = (term: string, ...ingredients: string[]) => checkPlan(week, pasta(ingredients), null, [], [term]).warnings.map((w) => w.matches);
+    for (const term of ['olives', 'olive', 'Olives']) {
+      expect(disliked(term, 'Olive oil'), term).toEqual([]);
+      expect(disliked(term, 'Olive oil, extra virgin', 'Tomato'), term).toEqual([]);
+      expect(disliked(term, 'Olives, black'), term).toEqual([[term.toLowerCase()]]);
+      expect(disliked(term, 'Olives in olive oil'), term).toEqual([[term.toLowerCase()]]);
+    }
+    expect(disliked('olive oil', 'Olive oil')).toEqual([['olive oil']]);
+  });
+
+  it('an allergy to olives is still found in olive oil: allergies are matched on the whole name', () => {
+    const items = [item('2026-10-19', 'dinner', 'Pasta', 700, 30, ['Olive oil']), item('2026-10-20', 'dinner', 'Toast', 300, 9, ['Olive oil', 'Peanut oil'])];
+    const c = checkPlan(week, items, null, ['olives', 'peanuts'], ['olives']);
+    expect(c.warnings).toEqual([
+      { day: '2026-10-19', slot: 'dinner', item: 'Pasta', kind: 'allergy', matches: ['olives'] },
+      { day: '2026-10-20', slot: 'dinner', item: 'Toast', kind: 'allergy', matches: ['olives', 'peanuts'] },
+    ]);
+  });
 });

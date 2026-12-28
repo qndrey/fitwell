@@ -1,6 +1,6 @@
 // The load and the furniture of the exercise animation: barbell, dumbbells, kettlebell, bench and floor, plus the colours
 // they take from the host theme. Plain three.js geometry; nothing here needs WebGL, so tests can build and move it in Node.
-import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, BoxGeometry, Vector3, type Material, type Object3D } from 'three';
+import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, BoxGeometry, Vector3, type Material } from 'three';
 import { machineProps, smithFrame } from './propsMachines';
 import { BAR_RADIUS, BENCH_HEIGHT, PLATE_RADIUS, PULLUP_BAR_HEIGHT, type MotionSpec, type Skeleton, type Vec3 } from '../../src/exercises/motion';
 
@@ -48,7 +48,7 @@ const v3 = (a: Vec3) => new Vector3(a.x, a.y, a.z);
 export interface Props {
   group: Group;
   update(k: Skeleton): void;
-  /** The camera's turn around the figure (0 is the side view). Seen from the side, the plates nearest the camera would hide the figure, so they are left out. */
+  /** The camera's turn around the figure (0 is the side view). Seen from the side, the plates nearest the camera would hide the figure, so they are see-through there and turn solid as the figure is turned. */
   setCamera(azimuth: number): void;
 }
 
@@ -188,11 +188,15 @@ function pulldownStation(m: Materials, seatX: number, barLength: number): { grou
   return { group: g, bar, cable, pulley };
 }
 
+/** How solid the near plates are in the side view: enough to see the whole bar, and the figure through them. */
+const GLASS = 0.22;
+
 /** The load and furniture for an exercise; they follow the pose through `update`. */
 export function buildProps(spec: MotionSpec, m: Materials): Props {
   const group = new Group();
   const floor = new Mesh(new CircleGeometry(1.3, 40), m.floor);
   floor.rotation.x = -Math.PI / 2;
+  floor.userData.backdrop = true;
   const lying = spec.pattern === 'bench' || spec.pattern === 'incline';
   floor.position.set(lying ? -0.15 : spec.pattern === 'pushup' ? 0.6 : spec.pattern === 'lunge' ? -0.3 : 0.05, 0.001, 0);
   group.add(floor);
@@ -202,10 +206,13 @@ export function buildProps(spec: MotionSpec, m: Materials): Props {
   if (spec.pattern === 'pull' && !spec.variant.seated) group.add(pullupBar(m));
   const machine = machineProps(spec, m);
   if (machine) group.add(machine.group);
+  if (machine) machine.group.userData.backdrop = true; // a frame may run out of the picture; the figure and its load may not
   const smith = spec.variant.rails ? smithFrame(m) : null;
   if (smith) group.add(smith.group);
+  if (smith) smith.group.userData.backdrop = true;
   const station = spec.pattern === 'pull' && spec.variant.seated ? pulldownStation(m, -0.28, spec.variant.grip === 'wide' ? 1.15 : spec.variant.grip === 'close' ? 0.5 : 0.9) : null;
   if (station) group.add(station.group);
+  if (station) station.group.userData.backdrop = true;
 
   const load = spec.variant.load;
   const bar = (load === 'barbell-back' || load === 'barbell-front' || load === 'barbell-hands') && spec.variant.kind !== 'cable' ? barbell(m) : null;
@@ -213,23 +220,35 @@ export function buildProps(spec: MotionSpec, m: Materials): Props {
   const kettle = load === 'goblet' ? kettlebell(m) : null;
   for (const o of [bar, kettle, ...bells]) if (o) group.add(o);
 
-  /** Which side of the figure the camera is on while it looks along the figure (+1 or -1), or 0 when it looks from the front or back. */
+  /** Which side of the figure the camera is on (+1 or -1) while something there would hide it, or 0 when it looks from the front or back. */
   let near = 0;
-  const screens: Object3D[] = [];
+  /** How solid what is on that side is drawn. */
+  let solid = 1;
+  const screens: { mesh: Mesh; own: Material; glass: MeshStandardMaterial }[] = [];
   group.traverse((o) => {
-    if (o.userData.screen) screens.push(o);
+    const mesh = o as Mesh;
+    if (o.userData.screen && mesh.isMesh) screens.push({ mesh, own: mesh.material as Material, glass: Object.assign((mesh.material as MeshStandardMaterial).clone(), { transparent: true, depthWrite: false }) });
   });
   const world = new Vector3();
   const applySide = () => {
     group.updateMatrixWorld(true);
-    for (const o of screens) o.visible = !(near !== 0 && Math.sign(o.getWorldPosition(world).z) === near);
+    for (const { mesh, own, glass } of screens) {
+      const inFront = near !== 0 && Math.sign(mesh.getWorldPosition(world).z) === near;
+      mesh.material = inFront ? glass : own;
+      if (!inFront) continue;
+      glass.color.copy((own as MeshStandardMaterial).color); // the theme may have changed
+      glass.opacity = solid;
+    }
   };
 
   return {
     group,
     setCamera(azimuth: number) {
       const across = Math.cos(azimuth);
-      near = Math.abs(across) > 0.5 ? Math.sign(across) : 0;
+      // From the side a plate covers the chest; from about 45 degrees it stands beside the figure.
+      const beside = Math.min(1, Math.abs(Math.sin(azimuth)) / 0.7);
+      solid = GLASS + (1 - GLASS) * beside ** 3;
+      near = beside < 1 ? Math.sign(across) : 0;
       applySide();
     },
     update(k: Skeleton) {
@@ -264,6 +283,7 @@ export function buildStandingProps(m: Materials): Props {
   const group = new Group();
   const floor = new Mesh(new CircleGeometry(1.3, 40), m.floor);
   floor.rotation.x = -Math.PI / 2;
+  floor.userData.backdrop = true;
   floor.position.set(0.05, 0.001, 0);
   group.add(floor);
   return { group, update() {}, setCamera() {} };

@@ -40,7 +40,7 @@ const timerOf = (card: Locator) => card.getByRole('timer');
 const inc = (card: Locator, what: 'reps' | 'weight' | 'seconds') => btn(card, new RegExp(`^Increase ${what}`, 'i'));
 const stripOf = (v: Opened) => v.frame.locator('[data-strip]');
 const straightOn = (card: Locator) => card.getByText(/Straight on · no rest/);
-const total = (p: WorkoutPlan) => p.exercises.length + p.cardio.length + 2;
+const total = (p: WorkoutPlan) => p.exercises.length + p.cardio.length + 1;
 /** Waits until the pager shows position `pos` (0 = Overview). */
 const expectAt = async (v: Opened, p: WorkoutPlan, pos: number) => {
   await expect.poll(() => counterText(v), { timeout: 5000 }).toBe(`${pos + 1} of ${total(p)}`);
@@ -118,13 +118,13 @@ describe('Specs: After an exercise is done, rule 1 (P6.1; FR11, AC6)', () => {
     await pwExpect(btn(card, 'Go to Bench Press')).toHaveCount(0);
   });
 
-  it('with no later open step the button reads "Go to the end of the workout"', async () => {
+  it('with no open step the button reads "See your results"', async () => {
     const p = plan([squat()]);
     const { v, card } = await onStep(p, 0);
     await logBtn(card).click();
-    await expectAt(v, p, 2); // Finish
+    await expectAt(v, p, 0); // the results
     await backTo(v, p, 0);
-    await pwExpect(btn(card, 'Go to the end of the workout')).toHaveCount(1);
+    await pwExpect(btn(card, 'See your results')).toHaveCount(1);
   });
 
   it('the Go to button moves the pager to its target', async () => {
@@ -135,12 +135,12 @@ describe('Specs: After an exercise is done, rule 1 (P6.1; FR11, AC6)', () => {
     await expectAt(v, p, 3);
   });
 
-  it('"Go to the end of the workout" moves to the Finish card', async () => {
+  it('"See your results" moves to the first card', async () => {
     const p = plan([done2('Squat'), done2('Bench Press')]);
     const { v, card } = await onStep(p, 0);
     await v.page.waitForTimeout(LOCK);
-    await btn(card, 'Go to the end of the workout').click();
-    await expectAt(v, p, 3);
+    await btn(card, 'See your results').click();
+    await expectAt(v, p, 0);
   });
 
   it('the done state replaces the set controls: no Log set, no steppers', async () => {
@@ -168,11 +168,11 @@ describe('Specs: After an exercise is done, rules 2 and 4 (P6.2; FR11, AC6)', ()
     await expectAt(v, p, 3);
   });
 
-  it('rule 2: when no step is open the pager moves to Finish, and finishing is not done by itself', async () => {
+  it('rule 2: when no step is open the pager moves to the first card, and finishing is not done by itself', async () => {
     const p = plan([done2('Bench Press'), squat()]);
     const { v, card } = await onStep(p, 1);
     await logBtn(card).click();
-    await expectAt(v, p, 3);
+    await expectAt(v, p, 0);
     await v.page.waitForTimeout(500);
     expect(v.calls.map((c) => c.name)).not.toContain('finish_workout');
     expect(v.messages).toEqual([]);
@@ -182,7 +182,7 @@ describe('Specs: After an exercise is done, rules 2 and 4 (P6.2; FR11, AC6)', ()
     const p = plan([bench(), squat()]);
     const { v, card } = await onStep(p, 1);
     await logBtn(card).click();
-    await expectAt(v, p, 3);
+    await expectAt(v, p, 0);
   });
 
   it('rule 2: a set that is not the last one does not move the pager', async () => {
@@ -190,7 +190,7 @@ describe('Specs: After an exercise is done, rules 2 and 4 (P6.2; FR11, AC6)', ()
     const { v, card } = await onStep(p, 0);
     await logBtn(card).click();
     await v.page.waitForTimeout(1000);
-    expect(await counterText(v)).toBe('2 of 4');
+    expect(await counterText(v)).toBe('2 of 3');
   });
 
   it('rule 2: a person who has moved on after the automatic move is not pulled back', async () => {
@@ -201,7 +201,7 @@ describe('Specs: After an exercise is done, rules 2 and 4 (P6.2; FR11, AC6)', ()
     await press(v, 'ArrowRight');
     await expectAt(v, p, 3);
     await v.page.waitForTimeout(1000);
-    expect(await counterText(v)).toBe('4 of 5');
+    expect(await counterText(v)).toBe('4 of 4');
   });
 
   it('rule 4: the move is a scroll of the track (the current card follows the scroll position)', async () => {
@@ -217,7 +217,7 @@ describe('Specs: After an exercise is done, rules 2 and 4 (P6.2; FR11, AC6)', ()
     const { v, card } = await onStep(p, 0);
     await logBtn(card).click();
     await expectAt(v, p, 2);
-    await pwExpect(v.frame.locator('#status')).toContainText('3 of 4', { timeout: 3000 });
+    await pwExpect(v.frame.locator('#status')).toContainText('3 of 3', { timeout: 3000 });
   });
 
   it('rule 4: with reduced motion the automatic move lands at once', async () => {
@@ -307,7 +307,7 @@ describe('Specs: After an exercise is done, rule 3 (P6.3; FR9, AC5)', () => {
     await logBtn(card).click();
     await pwExpect(timerOf(card).first()).toBeVisible();
     await v.page.waitForTimeout(800);
-    expect(await counterText(v)).toBe('2 of 4');
+    expect(await counterText(v)).toBe('2 of 3');
   });
 
   it('with no later partner open, the rest runs on the last partner\'s card and the pager stays there', async () => {
@@ -321,7 +321,7 @@ describe('Specs: After an exercise is done, rule 3 (P6.3; FR9, AC5)', () => {
     await pwExpect(timerOf(second).first()).toBeVisible();
     await pwExpect(timerOf(card)).toHaveCount(0);
     await v.page.waitForTimeout(800);
-    expect(await counterText(v)).toBe('3 of 5');
+    expect(await counterText(v)).toBe('3 of 4');
   });
 
   it('when that rest ends the pager returns to the first partner that has an open set', async () => {
@@ -364,7 +364,7 @@ describe('Specs: After an exercise is done, rule 3 (P6.3; FR9, AC5)', () => {
     await expectAt(v, p, expected - 1);
     await v.page.clock.runFor(6000);
     await v.page.waitForTimeout(1000);
-    expect(await counterText(v)).toBe(`${expected} of 5`);
+    expect(await counterText(v)).toBe(`${expected} of 4`);
   });
 
   it('a non-superset exercise gets a normal rest and no hand-off', async () => {
@@ -373,7 +373,7 @@ describe('Specs: After an exercise is done, rule 3 (P6.3; FR9, AC5)', () => {
     await logBtn(card).click();
     await pwExpect(timerOf(card).first()).toBeVisible();
     await pwExpect(straightOn(cardOf(v, 1))).toHaveCount(0);
-    expect(await counterText(v)).toBe('2 of 4');
+    expect(await counterText(v)).toBe('2 of 3');
   });
 });
 

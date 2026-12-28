@@ -1,4 +1,4 @@
-// P8: the Finish card, finishing, send failures, reopening a finished workout, read-only after finish, honest saving
+// P8: finishing on the first card (the results fill in there during the workout), sending the summary, send failures, reopening a finished workout, read-only after finish, honest saving
 // and progress sharing (Specs: Finish card, Opening and resume rule 4, Honest saving, Progress sharing and finish message).
 // The built view runs in a real Chromium inside an iframe and the test page plays the MCP Apps host (tests/support/workoutHost.ts).
 import type { Locator } from 'playwright';
@@ -14,8 +14,8 @@ afterEach(closeOpened);
 const LOCK = 700; // out of the 600 ms lock window
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const btn = (card: Locator, name: string | RegExp) => card.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
-const total = (p: WorkoutPlan) => p.exercises.length + p.cardio.length + 2;
-const finishCard = (v: Opened) => cardsOf(v).last();
+const total = (p: WorkoutPlan) => p.exercises.length + p.cardio.length + 1;
+const finishCard = (v: Opened) => cardsOf(v).first();
 const finishCalls = (v: Opened) => v.calls.filter((c) => c.name === 'finish_workout');
 
 const RECORD = 'new best estimated 1RM: 102.1 kg (was 96.3)';
@@ -34,39 +34,57 @@ const finishWith =
         }
       : undefined;
 
-/** Opens the view on a plan; the Finish card is the last card, and a plan with no open step opens on it. */
+/** Opens the view on a plan and goes to the first card, where the results are and the workout is finished; a plan with no open step opens on it. */
 async function onFinish(p: WorkoutPlan, o: HostOptions = {}) {
   const v = await openView(p, o);
-  await jumpTo(v, total(p) - 1);
-  await expect.poll(() => counterText(v)).toBe(`${total(p)} of ${total(p)}`);
+  await jumpTo(v, 0);
+  await expect.poll(() => counterText(v)).toBe(`1 of ${total(p)}`);
   await wait(LOCK);
   return { v, card: finishCard(v) };
 }
 
+/** Taps Send to Claude once the tap lock of Finish is over. */
+const send = async (card: Locator) => {
+  await pwExpect(btn(card, 'Send to Claude')).toBeVisible();
+  await wait(LOCK);
+  await btn(card, 'Send to Claude').click();
+};
+
 const allClosed = () => plan([ex('Squat', [closed('1'), closed('2')])]);
 const oneOpen = () => plan([ex('Squat', [closed('1'), set('2')]), ex('Bench Press', [skipped('1'), set('2')])]);
 
-describe('Specs: Finish card rule 1, before finishing (P8.1; FR14, FR15, AC7)', () => {
-  it('shows the elapsed time, the working sets closed of total and the primary button when everything is closed', async () => {
+describe('Specs: Finishing rule 1, before finishing (P8.1; FR14, FR15, AC7)', () => {
+  it('shows the sets done, the weight lifted and the primary button when everything is closed', async () => {
     const { card } = await onFinish(allClosed());
-    await pwExpect(card.getByRole('heading', { name: 'End of workout' })).toBeVisible();
-    await pwExpect(card).toContainText('2 of 2 working sets');
-    await pwExpect(card).toContainText('elapsed');
-    await pwExpect(btn(card, 'Finish and send to Claude')).toBeVisible();
+    await pwExpect(card.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await pwExpect(card).toContainText('2 of 2 sets');
+    await pwExpect(card).toContainText('kg lifted');
+    await pwExpect(btn(card, 'Finish workout')).toBeVisible();
     await pwExpect(btn(card, 'Finish early')).toHaveCount(0);
   });
 
-  it('lists what is not done and skipped, and asks before ending early', async () => {
+  it('shows the results while the workout still runs: the sets done, the muscles so far, and Continue beside Finish early', async () => {
+    const p = plan([ex('Squat', [closed('1', { reps: 5, weightKg: 100 }), set('2')], { muscles: [['quadriceps', 1], ['glutes', 0.5]] }), ex('Row', [set('1')], { muscles: [['lats', 1]] })]);
+    const { card } = await onFinish(p);
+    await pwExpect(card).toContainText('1 of 3 sets · 500 kg lifted');
+    await pwExpect(card.getByRole('button', { name: 'Squat, 1 of 2 sets done' })).toContainText('5 × 100 kg');
+    const muscles = card.locator('.report-list li');
+    await pwExpect(muscles.filter({ hasText: 'Quads' })).toHaveText(/1 \/ {2}of 2$/);
+    await pwExpect(muscles.filter({ hasText: 'Lats' })).toHaveText(/0 \/ {2}of 1$/);
+    const list = card.getByRole('list', { name: 'Workout steps' });
+    expect((await muscles.first().boundingBox())!.y).toBeLessThan((await list.boundingBox())!.y); // the muscles are on top
+    await pwExpect(btn(card, 'Continue: Squat')).toBeVisible();
+    await pwExpect(btn(card, 'Finish early')).toBeVisible();
+  });
+
+  it('says what is skipped, and asks before ending early', async () => {
     const { v, card } = await onFinish(oneOpen());
-    await pwExpect(card).toContainText('Not done');
-    await pwExpect(card).toContainText('Squat: set 2');
-    await pwExpect(card).toContainText('Skipped');
-    await pwExpect(card).toContainText('Bench Press: set 1');
-    await pwExpect(btn(card, 'Finish and send to Claude')).toHaveCount(0);
+    await pwExpect(card).toContainText('Skipped: set 1');
+    await pwExpect(btn(card, 'Finish workout')).toHaveCount(0);
     await btn(card, 'Finish early').click();
     await pwExpect(card).toContainText('End the workout now? 2 sets are not done.');
     await pwExpect(btn(card, 'Keep training')).toBeVisible();
-    await pwExpect(btn(card, 'End and send to Claude')).toBeVisible();
+    await pwExpect(btn(card, 'End workout')).toBeVisible();
     expect(finishCalls(v)).toHaveLength(0);
     expect(v.messages).toHaveLength(0);
   });
@@ -97,77 +115,76 @@ describe('Specs: Finish card rule 1, before finishing (P8.1; FR14, FR15, AC7)', 
     await pwExpect(card).not.toContainText('No new bests');
   });
 
-  it('groups what is not done and skipped by exercise, one line each, with open warm-ups, and previews what will be sent', async () => {
-    const p = plan([
-      ex('Squat', [set('w1', { warmup: true }), closed('1', { reps: 5, weightKg: 100 }), closed('2', { reps: 5, weightKg: 100 })]),
-      ex('Pullups', [set('1', { weightKg: undefined }), set('2', { weightKg: undefined })], { bodyweight: true }),
-      ex('Bench Press', [closed('1', { reps: 8, weightKg: 50 }), skipped('2')]),
-    ], [cardio('c1', 'after', { done: true, minutes: 10 })]);
-    const { card } = await onFinish(p);
-    const lines = (title: string) => card.locator(`p:has(strong:text-is("${title}")) .block`).allTextContents();
-    expect(await lines('Not done')).toEqual(['Squat: warm-up 1', 'Pullups: 2 sets']);
-    expect(await lines('Skipped')).toEqual(['Bench Press: set 2']);
-    await pwExpect(card).toContainText('Will send: 3 sets, ~1,400 kg, cardio 10 min');
-  });
-
   it('the confirm pair is stacked at full width and neither label wraps at 375 px', async () => {
     const { card } = await onFinish(oneOpen(), { width: 375 });
     await btn(card, 'Finish early').click();
-    for (const name of ['End and send to Claude', 'Keep training']) {
+    for (const name of ['End workout', 'Keep training']) {
       const b = (await btn(card, name).boundingBox())!;
       expect(b.height).toBeLessThanOrEqual(56); // one line
     }
   });
 
-  it('lists an open cardio block with the open sets', async () => {
+  it('counts an open cardio block as not done', async () => {
     const { card } = await onFinish(plan([ex('Squat', [closed('1')])], [cardio('c1', 'after', { name: 'Row' })]));
-    await pwExpect(card).toContainText('Not done');
-    await pwExpect(card).toContainText('Row');
-    await pwExpect(btn(card, 'Finish early')).toBeVisible();
+    await btn(card, 'Finish early').click();
+    await pwExpect(card).toContainText('End the workout now? cardio is not done.');
   });
 });
 
-describe('Specs: Finish card rules 2 and 3, finishing and the finished card (P8.2, P8.3; FR14, FR15, AC7, AC8)', () => {
-  it('calls finish_workout once, sends one message, and shows the summary with its new best', async () => {
+describe('Specs: Finishing rules 2 and 3, finishing and the finished card (P8.2, P8.3; FR14, FR15, AC7, AC8)', () => {
+  it('calls finish_workout once, shows the summary with its new best, and sends nothing until Send to Claude is tapped', async () => {
     const { v, card } = await onFinish(allClosed(), { tools: finishWith(true) });
-    await btn(card, 'Finish and send to Claude').click();
+    await btn(card, 'Finish workout').click();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
     await pwExpect(card).toContainText('34 min');
-    await pwExpect(card.getByRole('heading', { name: 'New best' })).toBeVisible();
+    await pwExpect(card.getByText(/^New best · /)).toBeVisible();
     await pwExpect(card).toContainText('Squat');
     await pwExpect(card).toContainText('estimated 1RM: 102.1 kg (was 96.3)');
-    await pwExpect(card).not.toContainText('Sent to Claude'); // Claude's reply appears below by itself
-    await expect.poll(() => v.messages.length).toBe(1);
+    await wait(LOCK);
+    expect(v.messages).toHaveLength(0);
+    await btn(card, 'Send to Claude').click();
+    await pwExpect(card).toContainText('Sent to Claude');
+    expect(v.messages).toHaveLength(1);
     expect(finishCalls(v)).toHaveLength(1);
     expect(v.messages[0]).toContain('Full body A');
   });
 
+  it('a double tap on Finish workout does not send: Send to Claude is drawn in the same place', async () => {
+    const { v, card } = await onFinish(allClosed(), { tools: finishWith(true) });
+    await btn(card, 'Finish workout').dblclick();
+    await pwExpect(btn(card, 'Send to Claude')).toBeVisible();
+    await btn(card, 'Send to Claude').click(); // still inside the lock
+    await wait(LOCK);
+    expect(v.messages).toHaveLength(0);
+  });
+
   it('says nothing about new bests when the summary has no record: no record is not news', async () => {
     const { card } = await onFinish(allClosed(), { tools: finishWith(false) });
-    await btn(card, 'Finish and send to Claude').click();
+    await btn(card, 'Finish workout').click();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
     await pwExpect(card).not.toContainText('No new bests');
-    await pwExpect(card.getByRole('heading', { name: 'New best' })).toHaveCount(0);
+    await pwExpect(card.getByText(/^New best · /)).toHaveCount(0);
   });
 
   it('ending early confirms first, then finishes once', async () => {
     const { v, card } = await onFinish(oneOpen(), { tools: finishWith(false) });
     await btn(card, 'Finish early').click();
     await wait(LOCK);
-    await btn(card, 'End and send to Claude').click();
+    await btn(card, 'End workout').click();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
-    await pwExpect(card).toContainText('Skipped');
-    await pwExpect(card).toContainText('Not done');
-    await expect.poll(() => v.messages.length).toBe(1);
+    await pwExpect(card).toContainText('Skipped: set 1');
+    await pwExpect(card).toContainText('Not done: set 2');
+    expect(v.messages).toHaveLength(0);
     expect(finishCalls(v)).toHaveLength(1);
   });
 
-  it('when finish_workout fails the card still shows a summary from the plan, says so, and still sends', async () => {
+  it('when finish_workout fails the card still shows a summary from the plan, says so, and can still be sent', async () => {
     const { v, card } = await onFinish(allClosed(), { finish: 'error' });
-    await btn(card, 'Finish and send to Claude').click();
+    await btn(card, 'Finish workout').click();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
     await pwExpect(card).toContainText('Could not load the full summary.');
     await pwExpect(card).toContainText('Squat');
+    await send(card);
     await expect.poll(() => v.messages.length).toBe(1);
   });
 
@@ -178,21 +195,23 @@ describe('Specs: Finish card rules 2 and 3, finishing and the finished card (P8.
     await wait(LOCK);
     await btn(cardsOf(v).nth(1), 'Log set').click();
     await expect.poll(() => v.calls.filter((c) => c.name === 'log_set').length).toBeGreaterThan(0);
-    await jumpTo(v, total(p) - 1);
+    await jumpTo(v, 0);
     await wait(LOCK);
-    await btn(finishCard(v), 'Finish and send to Claude').click();
+    await btn(finishCard(v), 'Finish workout').click();
+    await send(finishCard(v));
     await expect.poll(() => v.messages.length).toBe(1);
     expect(v.messages[0]).toMatch(/1 change was not saved to Fitwell\./);
     expect(v.calls.filter((c) => c.name === 'log_set').length).toBeGreaterThan(1);
   });
 });
 
-describe('Specs: Finish card rule 4, send failure (P8.4; FR14, AC21)', () => {
+describe('Specs: Finishing rule 4, send failure (P8.4; FR14, AC21)', () => {
   it('keeps the summary, says the workout is saved, and Send again only resends the message', async () => {
     let fail = true;
     const { v, card } = await onFinish(allClosed(), { tools: finishWith(false), messageFails: () => fail });
-    await btn(card, 'Finish and send to Claude').click();
+    await btn(card, 'Finish workout').click();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
+    await send(card);
     await pwExpect(card).toContainText('Could not send to Claude.');
     await pwExpect(card).toContainText('Your workout is saved.');
     await pwExpect(btn(card, 'Send again')).toBeVisible();
@@ -214,15 +233,15 @@ describe('Specs: Summary (A11)', () => {
     if (await btn(card, 'Finish early').count()) {
       await btn(card, 'Finish early').click();
       await wait(LOCK);
-      await btn(card, 'End and send to Claude').click();
-    } else await btn(card, 'Finish and send to Claude').click();
+      await btn(card, 'End workout').click();
+    } else await btn(card, 'Finish workout').click();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
     return card;
   };
 
   it('an exercise line is in the one notation, with how it compares to last time when that can be read', async () => {
     const heavier = await finishOn(lifted(82.5, 5), summaryWith({}));
-    await pwExpect(heavier).toContainText('Squat 5, 5 × 82.5 kg');
+    await pwExpect(heavier).toContainText('Squat5, 5 × 82.5 kg');
     await pwExpect(heavier).toContainText('+2.5 kg vs 9 Oct');
   });
 
@@ -237,7 +256,7 @@ describe('Specs: Summary (A11)', () => {
 
   it('says nothing about a lighter day: no "vs", no minus sign, no "same as"', async () => {
     const card = await finishOn(lifted(65, 5), summaryWith({}, 'Squat', '2×5 @ 65 kg'));
-    await pwExpect(card).toContainText('Squat 5, 5 × 65 kg');
+    await pwExpect(card).toContainText('Squat5, 5 × 65 kg');
     await pwExpect(card).not.toContainText(' vs ');
     await pwExpect(card).not.toContainText('same as');
     await pwExpect(card).not.toContainText('−');
@@ -249,21 +268,22 @@ describe('Specs: Summary (A11)', () => {
     await pwExpect(odd).not.toContainText('same as');
   });
 
-  it('puts "New best" in its own block, with a text heading, above the exercise lines', async () => {
+  it('says "New best" on the line of its exercise, once', async () => {
     const card = await finishOn(lifted(82.5, 5), summaryWith({ exercises: [{ name: 'Squat', done: '2×5 @ 82.5 kg', personalRecord: 'new best estimated 1RM: 96.3 kg (was 90)' }] }));
-    const heading = card.getByRole('heading', { name: 'New best' });
-    await pwExpect(heading).toBeVisible();
-    const line = card.getByText('Squat 5, 5 × 82.5 kg');
-    expect((await heading.boundingBox())!.y).toBeLessThan((await line.boundingBox())!.y);
+    const row = card.getByRole('button', { name: /^Squat,/ });
+    await pwExpect(row).toContainText('5, 5 × 82.5 kg');
+    await pwExpect(row).toContainText('New best · estimated 1RM: 96.3 kg (was 90)');
+    await pwExpect(card.getByText(/New best/)).toHaveCount(1);
+    await pwExpect(card.getByText('Squat', { exact: true })).toHaveCount(1);
   });
 
-  it('groups skipped and not-done sets by exercise and shows cardio with minutes, distance and "~kcal"', async () => {
-    const p = plan([ex('Squat', [closed('1'), skipped('2'), set('3')]), ex('Pullups', [skipped('1'), skipped('2')], { bodyweight: true })]);
-    const card = await finishOn(p, summaryWith({ cardio: [{ activity: 'Running', when: 'after', minutes: 10, distanceKm: 1.5, kcal: 130 }] }));
-    await pwExpect(card).toContainText('Squat: set 2');
-    await pwExpect(card).toContainText('Squat: set 3');
-    await pwExpect(card).toContainText('Pullups: 2 sets');
-    await pwExpect(card).toContainText('Running 10 min · 1.5 km · ~130 kcal');
+  it('shows the cardio with minutes, distance and "~kcal", and skipped and not-done sets on their exercise', async () => {
+    const p = plan([ex('Squat', [closed('1'), skipped('2'), set('3')]), ex('Pullups', [skipped('1'), skipped('2')], { bodyweight: true })], [cardio('c1', 'after', { name: 'Running', done: true, minutes: 10, distanceKm: 1.5, kcal: 130 })]);
+    const card = await finishOn(p, summaryWith({}));
+    await pwExpect(card.getByRole('button', { name: /^Squat,/ })).toContainText('Skipped: set 2');
+    await pwExpect(card.getByRole('button', { name: /^Squat,/ })).toContainText('Not done: set 3');
+    await pwExpect(card.getByRole('button', { name: /^Pullups,/ })).toContainText('Skipped: 2 sets');
+    await pwExpect(card).toContainText('10 min · 1.5 km · ~130 kcal');
   });
 });
 
@@ -274,42 +294,39 @@ describe('Specs: Sets per muscle on the summary', () => {
   const lifted = () => plan([ex('Squat', [closed('w', { warmup: true }), closed('1'), closed('2'), skipped('3')], { muscles: squat }), ex('Row', [closed('1'), closed('2'), closed('3')], { muscles: row }), ex('Plank', [closed('1')])]);
   const finishOn = async (p: WorkoutPlan) => {
     const { v, card } = await onFinish(p, { tools: finishWithSummary });
-    await btn(card, 'Finish and send to Claude').click();
+    await btn(card, 'Finish workout').click();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
     return { v, card };
   };
 
-  it('lists the working sets per muscle, a main muscle 1 and a helping one 0.5, most first, with the muscle map hint and no button for it', async () => {
+  it('lists the working sets per muscle, a main muscle 1 and a helping one 0.5, most first', async () => {
     const { card } = await finishOn(lifted());
-    await pwExpect(card).toContainText('Quads 3.5 · Lats 3 · Biceps 1.5 · Glutes 1 working sets');
-    await pwExpect(card).toContainText('Ask Claude to show your muscle map.');
-    await pwExpect(btn(card, /muscle map/i)).toHaveCount(0);
+    await pwExpect(card.locator('.report-list li')).toHaveText(['Quads3.5', 'Lats3', 'Biceps1.5', 'Glutes1']);
   });
 
   it('puts the same list in the message to Claude', async () => {
-    const { v } = await finishOn(lifted());
+    const { v, card } = await finishOn(lifted());
+    await send(card);
     await expect.poll(() => v.messages.length).toBe(1);
     expect(v.messages[0]).toContain('Muscles: Quads 3.5 · Lats 3 · Biceps 1.5 · Glutes 1 working sets.');
   });
 
   it('shows no muscle block when no logged exercise has muscles', async () => {
     const none = await finishOn(plan([ex('Squat', [closed('1'), closed('2')])]));
-    await pwExpect(none.card).not.toContainText('muscle map');
-    await pwExpect(none.card.locator('.muscles')).toHaveCount(0);
+    await pwExpect(none.card.locator('.report')).toHaveCount(0);
   });
 
-  it('keeps the list on the fallback summary of a reopened workout and caps it at 6 muscles', async () => {
+  it('keeps the list when the summary of a reopened workout cannot be loaded', async () => {
     const many: [string, number][] = ['quadriceps', 'glutes', 'hamstrings', 'calves', 'lats', 'chest', 'neck'].map((m) => [m, 1]);
-    const p = plan([ex('Everything', [closed('1')], { muscles: many })], [], { finished: true });
-    const v = await openView(p, { finish: 'error' });
-    const list = (await finishCard(v).locator('.muscles .block').first().textContent()) ?? '';
-    expect(list.endsWith(' working sets')).toBe(true);
-    expect(list.replace(' working sets', '').split(' · ')).toHaveLength(6);
+    const v = await openView(plan([ex('Everything', [closed('1')], { muscles: many })], [], { finished: true }), { finish: 'error' });
+    await pwExpect(finishCard(v).locator('.report-list li')).toHaveCount(4);
+    await btn(finishCard(v), '+3 more').click();
+    await pwExpect(finishCard(v).locator('.report-list li')).toHaveCount(7);
   });
 });
 
 describe('Specs: Reopening a finished workout (A11)', () => {
-  it('shows the summary at once with "Loading the summary…", never "End of workout" or "Saving…", then fills it in', async () => {
+  it('shows the summary at once with "Loading the summary…", never "Today" or "Saving…", then fills it in', async () => {
     const p = plan([ex('Squat', [closed('1', { weightKg: 80 }), closed('2', { weightKg: 80 })])], [], { finished: true });
     const v = await openView(p, { tools: finishWith(true), delay: (name) => (name === 'finish_workout' ? 1500 : 0) });
     const card = finishCard(v);
@@ -317,9 +334,9 @@ describe('Specs: Reopening a finished workout (A11)', () => {
     await pwExpect(card).toContainText('Loading the summary…');
     await pwExpect(card).toContainText('Squat');
     await pwExpect(card).not.toContainText('Saving…');
-    await pwExpect(card.getByRole('heading', { name: 'End of workout' })).toHaveCount(0);
+    await pwExpect(card.getByRole('heading', { name: 'Today' })).toHaveCount(0);
     await pwExpect(card).not.toContainText('Loading the summary…');
-    await pwExpect(card.getByRole('heading', { name: 'New best' })).toBeVisible();
+    await pwExpect(card.getByText(/^New best · /)).toBeVisible();
   });
 
   it('has one "Try again" when the summary cannot be loaded, and Try again does not flash "Saving…"', async () => {
@@ -329,30 +346,29 @@ describe('Specs: Reopening a finished workout (A11)', () => {
     const card = finishCard(v);
     await pwExpect(card).toContainText('Could not load the full summary. Try again');
     expect(await card.getByText(/Try again/).count()).toBe(1);
-    await pwExpect(card).toContainText('New bests could not be checked.');
     fails = false;
     await wait(LOCK);
     await btn(card, 'Try again').click();
     await pwExpect(card).toContainText('Loading the summary…');
     await pwExpect(card).not.toContainText('Saving…');
-    await pwExpect(card.getByRole('heading', { name: 'New best' })).toBeVisible();
+    await pwExpect(card.getByText(/^New best · /)).toBeVisible();
   });
 
   it('the fallback summary keeps the cardio', async () => {
     const p = plan([ex('Squat', [closed('1', { weightKg: 80 })])], [cardio('c1', 'after', { name: 'Running', done: true, minutes: 12, distanceKm: 2 })], { finished: true });
     const v = await openView(p, { finish: 'error' });
-    await pwExpect(finishCard(v)).toContainText('Running 12 min · 2 km');
+    await pwExpect(finishCard(v)).toContainText('12 min · 2 km');
   });
 });
 
 describe('Specs: Opening and resume rule 4, a finished workout (P8.5; FR2, AC12)', () => {
-  it('opens on Finish, refetches the summary once and sends nothing to Claude', async () => {
+  it('opens on the results, refetches the summary once and sends nothing to Claude', async () => {
     const p = plan([ex('Squat', [closed('1'), closed('2')])], [], { finished: true });
     const v = await openView(p, { tools: finishWith(true) });
-    await expect.poll(() => counterText(v)).toBe(`${total(p)} of ${total(p)}`);
+    await expect.poll(() => counterText(v)).toBe(`1 of ${total(p)}`);
     const card = finishCard(v);
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
-    await pwExpect(card.getByRole('heading', { name: 'New best' })).toBeVisible();
+    await pwExpect(card.getByText(/^New best · /)).toBeVisible();
     await wait(LOCK);
     expect(finishCalls(v)).toHaveLength(1);
     expect(v.messages).toHaveLength(0);
@@ -363,33 +379,33 @@ describe('Specs: Opening and resume rule 4, a finished workout (P8.5; FR2, AC12)
     let fails = true;
     const v = await openView(p, { tools: (name) => (name === 'finish_workout' && fails ? { content: [{ type: 'text', text: 'no' }], isError: true } : finishWith(true)(name)) });
     const card = finishCard(v);
-    await expect.poll(() => counterText(v)).toBe(`${total(p)} of ${total(p)}`);
+    await expect.poll(() => counterText(v)).toBe(`1 of ${total(p)}`);
     await pwExpect(card).toContainText('Could not load the full summary. Try again');
     await pwExpect(card).toContainText('Squat');
-    await pwExpect(card.getByRole('heading', { name: 'New best' })).toHaveCount(0);
+    await pwExpect(card.getByText(/^New best · /)).toHaveCount(0);
     await wait(LOCK);
     fails = false;
     await btn(card, 'Try again').click();
-    await pwExpect(card.getByRole('heading', { name: 'New best' })).toBeVisible();
+    await pwExpect(card.getByText(/^New best · /)).toBeVisible();
     expect(v.messages).toHaveLength(0);
     expect(finishCalls(v)).toHaveLength(2);
   });
 
   it('a workout whose steps are all closed but not finished is not finished by opening it', async () => {
     const v = await openView(allClosed(), { tools: finishWith(false) });
-    await expect.poll(() => counterText(v)).toBe('3 of 3');
+    await expect.poll(() => counterText(v)).toBe('1 of 2');
     await wait(LOCK);
     expect(finishCalls(v)).toHaveLength(0);
     expect(v.messages).toHaveLength(0);
-    await pwExpect(btn(finishCard(v), 'Finish and send to Claude')).toBeVisible();
+    await pwExpect(btn(finishCard(v), 'Finish workout')).toBeVisible();
   });
 });
 
-describe('Specs: Finish card rule 5, read-only after finish (P8.6; FR17, AC16)', () => {
+describe('Specs: Finishing rule 5, read-only after finish (P8.6; FR17, AC16)', () => {
   it('shows no stepper, Log, Skip, Swap, Edit, note editor or rest control on any card, and every card stays swipeable', async () => {
     const p = plan([ex('Squat', [closed('1'), closed('2')]), ex('Bench Press', [closed('1'), skipped('2')])], [cardio('c1', 'after', { done: true, minutes: 10 })], { finished: true });
     const v = await openView(p, { tools: finishWith(false) });
-    for (let k = 1; k < total(p) - 1; k++) {
+    for (let k = 1; k < total(p); k++) {
       await jumpTo(v, k);
       await expect.poll(() => counterText(v)).toBe(`${k + 1} of ${total(p)}`);
       const card = cardsOf(v).nth(k);
@@ -412,7 +428,7 @@ describe('Specs: Honest saving (P8.7; FR16, AC9)', () => {
     await wait(LOCK);
     await btn(cardsOf(v).nth(1), 'Log set').click();
     await pwExpect(v.frame.getByText(/1 set not saved\./).first()).toBeVisible();
-    await jumpTo(v, total(p) - 1);
+    await jumpTo(v, 0);
     await wait(LOCK);
     await btn(finishCard(v), /^(Finish|End)/).click();
     await pwExpect(finishCard(v)).toContainText('Workout finished');
@@ -524,7 +540,8 @@ describe('Specs: Progress sharing and finish message (P8.8; FR21, AC22)', () => 
 
   it('the message to Claude carries the summary and the record', async () => {
     const { v, card } = await onFinish(allClosed(), { tools: finishWith(true) });
-    await btn(card, 'Finish and send to Claude').click();
+    await btn(card, 'Finish workout').click();
+    await send(card);
     await expect.poll(() => v.messages.length).toBe(1);
     expect(v.messages[0]).toContain('I finished my workout "Full body A" in 34 min (volume 5120 kg)');
     expect(v.messages[0]).toContain('Personal records: Squat: ');

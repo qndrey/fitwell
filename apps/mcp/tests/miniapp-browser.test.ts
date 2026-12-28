@@ -151,7 +151,10 @@ describe('the workout in the Mini App', () => {
     expect(await page.evaluate(() => (globalThis as unknown as { __swipesOff?: boolean }).__swipesOff)).toBe(true);
     // The host has no chat: nothing that would talk to one is offered, and the icon for full screen is not either (the frame already is).
     expect(await viewText(page)).not.toMatch(/Plan my next workout|in the chat|Ask Claude/);
-    expect(await viewText(page)).toContain('To change the plan, use Fitwell in Claude or ChatGPT.');
+    await frame(page).getByRole('button', { name: 'Edit workout' }).click();
+    await expect.poll(() => viewText(page)).toContain('To change the plan, use Fitwell in Claude or ChatGPT.');
+    expect(await viewText(page)).not.toMatch(/Ask Claude/);
+    await frame(page).getByRole('button', { name: 'Done editing' }).click();
     expect(await frame(page).locator('.fs-icon').count()).toBe(1);
     expect(await frame(page).locator('.fs-icon').isHidden()).toBe(true);
     // The player's controls are not laid out under anything: no padding is added for a phone host (Telegram's own bar is outside the view).

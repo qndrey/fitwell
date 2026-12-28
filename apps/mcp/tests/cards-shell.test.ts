@@ -18,18 +18,18 @@ describe('Cards shell: the player on the shell (AC3, AC4)', () => {
       const d = globalThis as unknown as Dom;
       return { sg: [...d.document.querySelectorAll('.sg')].length, seg: [...d.document.querySelectorAll('.seg')].length, fixed: d.document.querySelector('.track')!.getAttribute('data-fixed') };
     });
-    expect(info).toEqual({ sg: 5, seg: 0, fixed: null });
+    expect(info).toEqual({ sg: 4, seg: 0, fixed: null });
   });
 
   it('after the host resends the plan one arrow key moves one card (the key handler is not duplicated)', async () => {
     const v = await openView(three());
-    await pwExpect.poll(() => counterText(v)).toBe('1 of 5');
+    await pwExpect.poll(() => counterText(v)).toBe('1 of 4');
     await v.sendResult({ content: [{ type: 'text', text: 'Workout started.' }], structuredContent: { workout: three() } });
     await v.sendResult({ content: [{ type: 'text', text: 'Workout started.' }], structuredContent: { workout: three() } });
     await trackOf(v).waitFor();
     await press(v, 'ArrowRight');
-    await pwExpect.poll(() => counterText(v), { timeout: 5000 }).toBe('2 of 5');
+    await pwExpect.poll(() => counterText(v), { timeout: 5000 }).toBe('2 of 4');
     await v.page.waitForTimeout(600);
-    expect(await counterText(v)).toBe('2 of 5');
+    expect(await counterText(v)).toBe('2 of 4');
   });
 });

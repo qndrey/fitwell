@@ -20,7 +20,7 @@ const cueOf = (card: Locator) => card.locator('[data-cue]');
 async function onCard(e: PlannedExercise) {
   const v = await openView(plan([e]));
   await jumpTo(v, 1);
-  await expect.poll(() => counterText(v)).toBe('2 of 3');
+  await expect.poll(() => counterText(v)).toBe('2 of 2');
   await settled(v);
   return { v, card: cardsOf(v).nth(1) };
 }

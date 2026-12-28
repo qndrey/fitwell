@@ -10,7 +10,7 @@ import { termsIn } from '../safety/allergens';
 import { allergyNotes } from './foodLog';
 import { resolveFood, type FoodDeps } from './foods';
 import todayHtml from '../ui/generated/today';
-import { toolError, VIEW_ONLY } from './result';
+import { toolError } from './result';
 
 export const TODAY_VIEW_URI = 'ui://fitwell/today.html';
 /** One tap of water: 150 ml to a litre. */
@@ -33,8 +33,7 @@ export function registerTodayTools(server: McpServer, deps: TodayDeps & Pick<Foo
       title: 'Show today',
       description:
         "Opens today on one screen: calories and protein left against the goals, today's planned meals with a one-tap \"eaten\", foods the person eats often to log again in one tap, a barcode scanner for packaged food (open this when they want to scan something), water and steps, and what they trained (with the workout that has waited longest as a suggestion). " +
-        'Use it at the start of the day, or when they ask "what is left today?". For other days use get_food_log. It changes nothing until they tap.' +
-        VIEW_ONLY,
+        'Use it at the start of the day, or when they ask "what is left today?". For other days use get_food_log. It changes nothing until they tap.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { resourceUri: TODAY_VIEW_URI } },
@@ -43,7 +42,7 @@ export function registerTodayTools(server: McpServer, deps: TodayDeps & Pick<Foo
       try {
         const today = await buildToday(deps);
         const left = today.remaining.kcal === null ? '' : ` ${today.remaining.kcal >= 0 ? `${today.remaining.kcal} kcal left` : `${-today.remaining.kcal} kcal over`}.`;
-        return { content: [{ type: 'text', text: `Today is open.${left}${VIEW_ONLY}` }], structuredContent: { today } as unknown as Record<string, unknown> };
+        return { content: [{ type: 'text', text: `Today is open.${left}` }], structuredContent: { today } as unknown as Record<string, unknown> };
       } catch (e) {
         return toolError(e instanceof Error ? e.message : 'Today could not be worked out.');
       }

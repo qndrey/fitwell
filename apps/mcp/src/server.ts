@@ -105,9 +105,9 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   const challenges = new ChallengeData(deps.db, deps.user.id);
   // The tools Claude reads before planning or advising answer with the role to take (src/instructions/*.md).
   const server = withRoles(mcp, {
-    trainer: ['search_exercises', 'list_workout_templates', 'suggest_progression', 'get_workout_history', 'show_muscle_map'],
+    trainer: ['search_exercises', 'list_workout_templates', 'suggest_progression', 'get_workout_history'],
     nutritionist: ['suggest_targets', 'get_planning_context', 'suggest_meals', 'get_food_log', 'get_meal_plan'],
-    progressCoach: ['get_progress', 'show_weekly_review', 'show_dashboard', 'get_streaks'],
+    progressCoach: ['get_progress', 'get_streaks'],
   });
   registerProfileTools(server, { data, email: deps.user.email, digests, injuries, chat: deps.chatApps ?? Boolean(deps.telegramBot) });
   registerInjuryTools(server, { data, injuries });

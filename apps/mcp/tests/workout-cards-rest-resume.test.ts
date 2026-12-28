@@ -29,7 +29,7 @@ describe('Specs: Stored rest', () => {
   it('resumes a rest that is still running: on the card that holds it, with the time the server says is left and the next set', async () => {
     const { p } = withRest({ remainingMs: 45_000, totalMs: 90_000 });
     const v = await openView(p);
-    await expect.poll(() => counterText(v)).toBe('2 of 4');
+    await expect.poll(() => counterText(v)).toBe('2 of 3');
     const card = cardsOf(v).nth(1);
     const left = await secondsLeft(card);
     expect(left).toBeGreaterThanOrEqual(43);

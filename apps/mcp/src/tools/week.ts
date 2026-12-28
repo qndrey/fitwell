@@ -4,7 +4,7 @@ import * as z from 'zod';
 import { buildWeek, type WeekDeps } from '../analytics/week';
 import weekHtml from '../ui/generated/week';
 import { isMonday } from './planning';
-import { toolError, VIEW_ONLY } from './result';
+import { toolError } from './result';
 
 export const WEEK_VIEW_URI = 'ui://fitwell/week.html';
 
@@ -30,8 +30,7 @@ export function registerWeekTools(server: McpServer, deps: WeekDeps) {
       description:
         'Opens one week on three tabs: the workout plan (the active program\'s sessions, or saved workouts, and what was trained), the meal prep plan (meals per day with calories and protein, and what to batch-cook) and the shopping list with tick boxes. ' +
         'Use it when they ask what the week looks like, for "my week", or to check the workout plan, meal plan and shopping list together. For only the meals use show_meal_plan, for only the list show_grocery_list. ' +
-        'Defaults to this week.' +
-        VIEW_ONLY,
+        'Defaults to this week.',
       inputSchema: input,
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { resourceUri: WEEK_VIEW_URI } },
@@ -41,7 +40,7 @@ export function registerWeekTools(server: McpServer, deps: WeekDeps) {
         const { data, structuredContent } = await load(week_start);
         const meals = data.meals?.days.reduce((n, d) => n + d.meals.length, 0) ?? 0;
         const training = data.training.program ? `program "${data.training.program.name}" week ${data.training.program.week} of ${data.training.program.weeks}` : `${data.training.saved.length} saved workouts`;
-        const text = `The week of ${data.weekStart} is open: ${training}, ${data.training.done.length} workouts done, ${meals ? `${meals} planned meals` : 'no meal plan yet'}${data.shopping ? `, ${data.shopping.leftToBuy} items left to buy` : ''}.${data.meals?.warnings.length ? ` ${data.meals.warnings.join(' ')}` : ''}${VIEW_ONLY}`;
+        const text = `The week of ${data.weekStart} is open: ${training}, ${data.training.done.length} workouts done, ${meals ? `${meals} planned meals` : 'no meal plan yet'}${data.shopping ? `, ${data.shopping.leftToBuy} items left to buy` : ''}.${data.meals?.warnings.length ? ` ${data.meals.warnings.join(' ')}` : ''}`;
         return { content: [{ type: 'text', text }], structuredContent };
       } catch (e) {
         return toolError(e instanceof Error ? e.message : 'The week could not be opened.');

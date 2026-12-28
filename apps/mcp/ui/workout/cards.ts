@@ -5,7 +5,7 @@ import type { PlannedCardio, PlannedExercise, PlannedSet, WorkoutPlan } from '..
 /** One step of the workout in plan order: cardio "before", exercises, cardio "after". */
 export type Step = { kind: 'ex'; ex: PlannedExercise } | { kind: 'cardio'; c: PlannedCardio };
 
-/** A card in the pager: position 0 is the Overview, the last is Finish. */
+/** A card in the pager. The Overview (position 0) is also where the workout ends: it shows the results as they come in and has Finish. */
 export type CardRef = { kind: 'overview' } | { kind: 'step'; index: number } | { kind: 'finish' };
 
 /** Values being edited for one step; one per step, kept while the view is open. */
@@ -17,6 +17,8 @@ export interface Draft {
   km: number;
   /** Plain weight step for the weight stepper, by equipment. */
   weightStep: number;
+  /** The plan has no weight and none was chosen yet: the stepper shows a dash and Log set asks for one. */
+  noWeight?: boolean;
 }
 
 /** The one running rest of the workout (not owned by a card). */
@@ -43,6 +45,15 @@ export interface OverviewRow {
   dots: string;
   todayTarget?: string;
   lastTime?: string;
+  /** What was logged so far ("5, 5 × 122.5 kg"), in place of the target once there is any. */
+  result?: string;
+  /** "+2.5 kg vs 23 Dec". */
+  versus?: string;
+  /** "Heaviest 5-rep set", when the best set logged here beats every earlier session. */
+  best?: string;
+  /** "set 2", "warm-up 1, 2 sets": what was skipped, and what is still open. */
+  skipped?: string;
+  notDone?: string;
   superset: boolean;
   open: boolean;
 }
@@ -61,7 +72,7 @@ export interface FinishState {
   cardioOpen: number;
   notDone: string[];
   skipped: string[];
-  /** True when nothing blocks "Finish and send to Claude" (no open working sets, no open cardio). */
+  /** True when nothing blocks "Finish workout" (no open working sets, no open cardio). */
   canFinishDirectly: boolean;
 }
 
@@ -120,7 +131,7 @@ export function isFresh(steps: Step[]): boolean {
   return steps.every((s) => (s.kind === 'ex' ? s.ex.sets.every((x) => !setClosed(x)) : !cardioClosed(s.c)));
 }
 
-/** Where the pager starts: Overview when fresh, the first open step when resumed, Finish when finished or nothing is open. */
+/** Where the pager starts: the Overview when fresh, finished or with nothing open, the first open step when resumed. */
 export function openingCard(plan: WorkoutPlan): CardRef {
   if (plan.finished) return { kind: 'finish' };
   const steps = stepsOf(plan);
@@ -132,9 +143,9 @@ export function openingCard(plan: WorkoutPlan): CardRef {
 /** A finished plan needs its summary fetched once (idempotent) and never sends a message to Claude. */
 export const needsSummaryFetch = (plan: WorkoutPlan) => plan.finished;
 
-/** Pager position of a card: Overview 0, step i at i + 1, Finish last. */
-export function cardPosition(card: CardRef, stepCount: number): number {
-  return card.kind === 'overview' ? 0 : card.kind === 'finish' ? stepCount + 1 : card.index + 1;
+/** Pager position of a card: the Overview, where the workout also ends, is 0; step i is at i + 1. */
+export function cardPosition(card: CardRef): number {
+  return card.kind === 'step' ? card.index + 1 : 0;
 }
 
 /** The first open step after `fromIndex`; Finish when none. Forward only. */
@@ -266,15 +277,6 @@ export function loggedTotals(steps: Step[]): { sets: number; volumeKg: number; c
   return { sets, volumeKg: Math.round(volumeKg), cardioMin };
 }
 
-/** "Will send: 3 sets, ~1,075 kg, cardio 10 min": a one-line preview of the message to Claude, from what is logged. */
-export function sendPreview(steps: Step[]): string {
-  const t = loggedTotals(steps);
-  const parts = [`${t.sets} ${t.sets === 1 ? 'set' : 'sets'}`];
-  if (t.volumeKg > 0) parts.push(`~${t.volumeKg.toLocaleString('en-US')} kg`);
-  if (t.cardioMin > 0) parts.push(`cardio ${t.cardioMin} min`);
-  return `Will send: ${parts.join(', ')}`;
-}
-
 /** "<n> sets are not done." for the early-finish confirmation. */
 export function confirmCount(state: FinishState): number {
   return state.workingOpen;
@@ -308,6 +310,15 @@ export function weightStepFor(ex: PlannedExercise, gym?: Gym): number {
   if (equipment === 'machine' || equipment === 'cable') return 2.5;
   return WEIGHT_STEP;
 }
+
+/** Equipment that always has a weight to choose; a band or a ball may have none. */
+const LOADED = new Set(['barbell', 'dumbbell', 'kettlebells', 'machine', 'cable', 'e-z curl bar']);
+
+/** The plan has no weight for this set (nobody logged the exercise before): 0 kg would be a made-up number, so the person is asked. */
+export const noWeightYet = (ex: PlannedExercise, weightKg: number | undefined) => !ex.bodyweight && !ex.timed && !weightKg && !ex.lastTime && LOADED.has(ex.equipment.toLowerCase());
+
+/** The target of a set still to do: "5 × 80 kg", or "12 reps" while its weight is not known. */
+export const targetValues = (ex: PlannedExercise, set: PlannedSet) => (noWeightYet(ex, set.weightKg) ? `${set.targetReps} reps` : setValues(ex, { reps: set.targetReps, weightKg: set.weightKg, seconds: set.targetSec }));
 
 /** "Each side: 20 + 5 + 1.25" for a barbell, from the person's bar and plates. */
 export function plateText(ex: PlannedExercise, weight: number, gym: Gym = STANDARD_GYM): string | null {
@@ -501,6 +512,20 @@ export function setsPerMuscle(plan: WorkoutPlan, max = 6): { muscle: string; set
   return [...sets].map(([m, n]) => ({ muscle: muscleLabel(m), sets: n })).sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle)).slice(0, max);
 }
 
+/** The muscles this workout trains, most first: the working sets done so far and the sets planned. By muscle name, as the figure needs it. */
+export function muscleProgress(plan: WorkoutPlan): { muscle: string; sets: number; planned: number }[] {
+  const all = new Map<string, { sets: number; planned: number }>();
+  for (const ex of plan.exercises) {
+    const working = workingSets(ex);
+    const done = working.filter((x) => x.done).length;
+    for (const [m, k] of ex.muscles ?? []) {
+      const at = all.get(m) ?? { sets: 0, planned: 0 };
+      all.set(m, { sets: at.sets + done * k, planned: at.planned + working.length * k });
+    }
+  }
+  return [...all].map(([muscle, n]) => ({ muscle, ...n })).sort((a, b) => b.planned - a.planned || a.muscle.localeCompare(b.muscle));
+}
+
 /** "Quads 2 · Back 1.5 working sets", or '' when no logged exercise has muscles. */
 export function muscleSetsText(plan: WorkoutPlan): string {
   const list = setsPerMuscle(plan);
@@ -521,13 +546,13 @@ export function buildOverview(plan: WorkoutPlan): Overview {
   const rows = steps.map((step, index): OverviewRow => {
     if (step.kind === 'cardio') {
       const c = step.c;
-      return { index, name: c.name, progress: c.done ? 'done' : c.skipped ? 'skipped' : 'not done', dots: c.done ? '●' : c.skipped ? '–' : '○', ...(c.skipped ? {} : { todayTarget: cardioText(c) }), superset: false, open: stepOpen(step) };
+      return { index, name: c.name, progress: c.done ? 'done' : c.skipped ? 'skipped' : 'not done', dots: c.done ? '●' : c.skipped ? '–' : '○', ...(c.done ? { result: `${cardioText(c)}${c.kcal ? ` · ~${c.kcal} kcal` : ''}` } : c.skipped ? {} : { todayTarget: cardioText(c) }), superset: false, open: stepOpen(step) };
     }
     const ex = step.ex;
     const working = workingSets(ex);
     const first = working[0] ?? ex.sets[0];
     const beat = beatLast(ex);
-    const target = first ? setValues(ex, { reps: first.targetReps, weightKg: first.weightKg, seconds: first.targetSec }) : undefined;
+    const target = first ? targetValues(ex, first) : undefined;
     const row: OverviewRow = {
       index,
       name: ex.name,
@@ -537,7 +562,20 @@ export function buildOverview(plan: WorkoutPlan): Overview {
       open: stepOpen(step),
     };
     if (target) row.todayTarget = beat ? `${target} · ${beat}` : target;
-    if (ex.lastTime && lastTimeParses(ex.lastTime)) row.lastTime = formatLastTime(ex.lastTime);
+    // How the target compares with last time already says what last time was.
+    if (!beat && ex.lastTime && lastTimeParses(ex.lastTime)) row.lastTime = formatLastTime(ex.lastTime);
+    const done = working.filter((x) => x.done);
+    if (done.length) {
+      row.result = formatSets(ex, done);
+      const versus = compareToLast(ex);
+      if (versus) row.versus = versus;
+      const best = bestToday(ex);
+      if (best) row.best = best;
+    }
+    for (const which of ['skipped', 'notDone'] as const) {
+      const line = openGroups([step], which, false)[0];
+      if (line) row[which] = line.slice(ex.name.length + 2);
+    }
     return row;
   });
   const open = firstOpenStep(steps);
@@ -563,6 +601,7 @@ export function draftFor(step: Step, gym?: Gym): Draft {
     minutes: 0,
     km: 0,
     weightStep: weightStepFor(ex, gym),
+    ...(!prev && noWeightYet(ex, target?.weightKg) ? { noWeight: true } : {}),
   };
 }
 
@@ -609,4 +648,13 @@ export function recordCue(ex: PlannedExercise, set: PlannedSet): string | null {
   const mostReps = Math.max(0, bests.atWeight.find(([w]) => w === set.weightKg)?.[1] ?? 0, ...others.filter((s) => s.weightKg === set.weightKg).map((s) => s.reps!));
   if (mostReps > 0 && set.reps > mostReps) return `Most reps at ${kg(set.weightKg)} kg`;
   return `Estimated 1RM ${Math.round(e1rm * 10) / 10} kg`;
+}
+
+/** The record cue of the best set logged for an exercise, measured against earlier sessions only: what its line in the results says. */
+export function bestToday(ex: PlannedExercise): string | null {
+  const e1rm = (s: PlannedSet) => estimatedOneRepMax(s.weightKg ?? 0, s.reps ?? 0) ?? 0;
+  const top = workingSets(ex)
+    .filter((s) => s.done)
+    .reduce<PlannedSet | null>((a, b) => (a && e1rm(a) >= e1rm(b) ? a : b), null);
+  return top && recordCue({ ...ex, sets: [top] }, top);
 }

@@ -6,7 +6,7 @@ import type { CelebrationResult } from '../analytics/celebrationTypes';
 import { achievementsOf, loadStreaks, type StreakDeps } from '../analytics/streaks';
 import type { AchievementsData } from '../data/achievements';
 import celebrationHtml from '../ui/generated/celebration';
-import { toolError, VIEW_ONLY } from './result';
+import { toolError } from './result';
 
 export const CELEBRATION_VIEW_URI = 'ui://fitwell/celebration.html';
 
@@ -32,7 +32,7 @@ export function registerCelebrationTools(server: McpServer, deps: CelebrationDep
       description:
         'Opens a calm page for a new milestone: 7 weeks of training, 30 days of logging, the goal weight reached. It shows the number, what it took and what is next, with a "Make a card" button for a picture to share, drawn on their device: nothing is posted, and name and weight are on it only if they turn them on. ' +
         'Each milestone is shown once and then marked seen. Use it after a workout or a log when get_streaks reports newAchievements or you expect one. ' +
-        'When there is nothing new it says so: do not announce it. Say anything you need to before calling it and write nothing after it; if they ask for a caption for the card, keep it warm and short, about the milestone, never their weight.',
+        'When there is nothing new it says so.',
       inputSchema: z.object({}),
       // It marks what it shows as seen, so a repeat call changes the answer.
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
@@ -46,7 +46,7 @@ export function registerCelebrationTools(server: McpServer, deps: CelebrationDep
         const celebrations = buildCelebrations(toCelebrate(unseen, loaded.today), loaded);
         if (unseen.length > 0) await deps.achievements.markCelebrated((deps.now ?? Date.now)());
         const data: CelebrationResult = { celebrations };
-        const text = celebrations.length === 0 ? 'Nothing new to celebrate right now.' : `The milestone page is open: ${celebrations.map((c) => c.title).join('; ')}.${VIEW_ONLY}`;
+        const text = celebrations.length === 0 ? 'Nothing new to celebrate right now.' : `The milestone page is open: ${celebrations.map((c) => c.title).join('; ')}.`;
         return { content: [{ type: 'text', text }], structuredContent: data as unknown as Record<string, unknown> };
       } catch (e) {
         return toolError(e instanceof Error ? e.message : 'The milestone could not be worked out.');

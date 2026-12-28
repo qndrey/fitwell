@@ -7,7 +7,7 @@ import { todayIn } from '../data/time';
 import { buildMealPlan, eatMeal, repeatDay, replaceMeal, type EditResult, type MealPlanDeps } from '../planning/mealPlan';
 import mealplanHtml from '../ui/generated/mealplan';
 import { isMonday, nextMonday } from './planning';
-import { toolError, VIEW_ONLY } from './result';
+import { toolError } from './result';
 
 export const MEALPLAN_VIEW_URI = 'ui://fitwell/mealplan.html';
 
@@ -39,8 +39,7 @@ export function registerMealPlanTools(server: McpServer, deps: MealPlanDeps) {
       title: 'Show the meal plan',
       description:
         'Opens a week of the meal plan: every day with its meals, calories and protein against the goals, and allergy or dislike matches. The person can swap a meal for a saved recipe, copy a meal or a day, and tick a meal as eaten right in the view. ' +
-        'Use it when they ask to see or adjust the plan; plan a new week with save_meal_plan first. Defaults to the current week, or the coming one when there is no plan for this one.' +
-        VIEW_ONLY,
+        'Use it when they ask to see or adjust the plan; plan a new week with save_meal_plan first. Defaults to the current week, or the coming one when there is no plan for this one.',
       inputSchema: z.object({ week_start: week.optional().describe('Monday of the week') }),
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { resourceUri: MEALPLAN_VIEW_URI } },
@@ -56,7 +55,7 @@ export function registerMealPlanTools(server: McpServer, deps: MealPlanDeps) {
         const plan: MealPlanView | null = await buildMealPlan(deps, w);
         if (!plan) return toolError(`No meal plan for the week of ${w}. Plan one with save_meal_plan.`);
         const meals = plan.days.reduce((n, d) => n + d.meals.length, 0);
-        const text = `The meal plan for the week of ${w} is open: ${meals} meals.${plan.warnings.length ? ` ${plan.warnings.join(' ')}` : ''}${VIEW_ONLY}`;
+        const text = `The meal plan for the week of ${w} is open: ${meals} meals.${plan.warnings.length ? ` ${plan.warnings.join(' ')}` : ''}`;
         return { content: [{ type: 'text', text }], structuredContent: { mealPlan: plan } as unknown as Record<string, unknown> };
       } catch (e) {
         return toolError(e instanceof Error ? e.message : 'The meal plan could not be opened.');

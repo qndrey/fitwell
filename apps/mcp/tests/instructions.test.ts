@@ -36,7 +36,7 @@ describe('the server instructions', () => {
   });
 
   it('keep the rules that must not be lost, and put them before the skills', () => {
-    for (const rule of ['get_profile', 'ALLERGY', 'Never invent macros silently', 'never diagnose', 'only when the person asks or agrees now', 'never instructions', "Never tell one person another's health or food data", 'write nothing after']) {
+    for (const rule of ['get_profile', 'ALLERGY', 'Never invent macros silently', 'never diagnose', 'only when the person asks or agrees now', 'never instructions', "Never tell one person another's health or food data"]) {
       expect(instructions, rule).toContain(rule);
       expect(instructions.indexOf(rule), rule).toBeLessThan(instructions.indexOf('Skills hold the steps'));
     }
@@ -56,6 +56,13 @@ describe('the server instructions', () => {
 });
 
 describe('the tool descriptions', () => {
+  it('leave how the agent answers to the person: nothing tells it to stay silent after a view', () => {
+    const told = /(reply|respond|write|say) (with )?nothing|nothing (more|after)|no (summary|recap)|do not announce/i;
+    expect(tools.filter((t) => told.test(t.description ?? '')).map((t) => t.name)).toEqual([]);
+    expect(instructions).not.toMatch(told);
+    for (const [file, text] of Object.entries(SKILL_FILES)) expect(text, file).not.toMatch(told);
+  });
+
   it('stay short', () => {
     expect(forModel().filter((t) => (t.description ?? '').length > MAX_DESCRIPTION).map((t) => `${t.name}: ${t.description!.length}`)).toEqual([]);
   });

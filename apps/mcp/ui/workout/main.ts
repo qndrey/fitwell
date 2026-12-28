@@ -1,7 +1,7 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
 import type { ExerciseGuide } from '../../src/exercises/guide';
 import { EFFORT_LABELS, type PlannedCardio, type PlannedExercise, type PlannedSet, type WorkoutPlan } from '../../src/workout/plan';
-import { muscleLabel, recordCue, backTarget, compareToLast, loggedTotals, openGroups, sendPreview, buildOverview, nextSet, cardPosition, cardioClosed, cardioText, muscleSetsText, drainQueue, draftFor, finishState, firstOpenStep, supersetRound, formatLastTime, formatSets, formatSetSummary, isFresh, lastTimeForSet, nextPlatesText, kg, nextTarget, openingCard, stepName, stepOpen, stepsOf, supersetHandoff, workingCounts, WEIGHT_STEP, plateText as plateTextFor, setName, setValues, type Draft, type PagerIntent, type Rest, type Step } from './cards';
+import { muscleLabel, muscleProgress, targetValues, recordCue, backTarget, loggedTotals, buildOverview, nextSet, cardPosition, cardioClosed, cardioText, muscleSetsText, drainQueue, draftFor, finishState, firstOpenStep, supersetRound, formatLastTime, formatSets, isFresh, lastTimeForSet, nextPlatesText, kg, nextTarget, openingCard, stepName, stepOpen, stepsOf, supersetHandoff, WEIGHT_STEP, plateText as plateTextFor, setName, setValues, type Draft, type OverviewRow, type PagerIntent, type Rest, type Step } from './cards';
 import { h, type Child } from '../shared/dom';
 import { createCardPager, type CardPager, type StripState } from '../shared/cardPager';
 import { APP_CAPABILITIES, fullscreenControl, type DisplayMode } from '../shared/fullscreen';
@@ -111,18 +111,20 @@ const state = {
   confirmFinish: false,
   finished: null as FinishSummary | null,
   finishing: false,
-  sendFailed: false,
-  note: '',
-  /** "Add exercise": the open panel (on the Overview or Finish card), what was typed and what came back. */
+  /** The finished workout's summary is told to the chat only when the person asks for it. */
+  send: '' as '' | 'sending' | 'sent' | 'failed',
   /** What was added last, so it can be taken back while nothing of it is logged. */
   added: null as { uids: string[]; setId?: string; label: string } | null,
   /** The saved workout that was tapped once: a second tap adds it. */
   confirmTemplate: '',
   /** The overview's list is being reordered; and the exercise whose Remove was tapped once. */
   editList: false,
+  /** The exercise (uid) whose "Edit exercise" menu is open: add a set, add an exercise, remove it. */
+  menu: '',
   wentFull: false,
   confirmRemove: '',
   editFailed: '',
+  /** "Add exercise": the open panel (on the Overview or in an exercise's menu), what was typed and what came back. */
   add: null as { at: string; query: string; results: AddResults | null; busy: boolean; error: string } | null,
   /** The exercise (uid) a set is being added to, and the one whose last try failed. */
   addingSet: '',
@@ -156,6 +158,7 @@ const statusEl = document.getElementById('status');
 /** Created the first time "How to do it" opens (a WebGL context is not free on a phone); null when the device has none. */
 let motion: MotionPlayer | null | undefined;
 let motionFor = '';
+const LOADING = 'Loading the summary…';
 const app = new App({ name: 'Fitwell workout', version: '0.3.0' }, APP_CAPABILITIES, { autoResize: true });
 
 // Full screen, where the host offers it: an icon beside the clock in the title bar. Inline, the player grows with its card and the chat scrolls it. Full
@@ -299,8 +302,7 @@ function load(plan: WorkoutPlan) {
   state.reportAll = false;
   state.summaryNote = '';
   state.summaryFailed = false;
-  state.sendFailed = false;
-  state.note = '';
+  state.send = '';
   state.add = null;
   state.added = null;
   state.confirmTemplate = '';
@@ -325,17 +327,18 @@ function load(plan: WorkoutPlan) {
   state.intent = null;
   const card = openingCard(plan);
   const steps = stepsOf(plan);
-  state.pos = cardPosition(card, steps.length);
+  state.pos = cardPosition(card);
   resumeRest(plan, steps);
   state.drafts = steps.map((step) => draftFor(step, plan.gym));
   resetSecondary();
+  stepHeight = 0;
   buildShell();
   render();
   ui?.pager.snap(state.pos);
   if (plan.finished) {
     // A finished workout opens on its summary at once, from the stored plan; the server's summary fills it in.
     state.finished = summaryFromPlan();
-    state.summaryNote = 'Loading the summary…';
+    state.summaryNote = LOADING;
     render();
     void finish();
   }
@@ -375,6 +378,7 @@ function resetSecondary() {
   state.cardioAsk = '';
   state.confirmFinish = false;
   state.add = null;
+  state.menu = '';
   state.edit = null;
   state.editing = null;
   state.restChange = false;
@@ -387,7 +391,7 @@ function followIntent() {
   const intent = state.intent;
   state.intent = null;
   if (!intent || intent.cancelled || !intent.target) return;
-  const pos = intent.target.kind === 'finish' ? cardCount() - 1 : intent.target.index + 1;
+  const pos = intent.target.kind === 'finish' ? 0 : intent.target.index + 1;
   goTo(pos, { auto: true });
   // The pager only moves sideways: a card longer than the screen would stay scrolled to the rest dock it came from, so bring the
   // top of the card it moved to (the title bar and strip) into view.
@@ -448,6 +452,7 @@ function logSet(i: number, skip = false) {
   const set = nextSet(ex);
   if (!set) return;
   const d = state.drafts[i]!;
+  if (d.noWeight && !skip) return; // Log set asks for the weight first (logButton)
   const hadRest = restRunning();
   if (state.timerStep === i) {
     state.holdUntil = 0;
@@ -659,11 +664,11 @@ function saveNote(ex: PlannedExercise) {
   );
 }
 
-/** Lets Claude know where the workout stands, so "how am I doing?" works mid-workout. */
+/** Lets Claude know where the workout stands (and how it ended), so "how am I doing?" works. It is context, not a message: nothing is answered. */
 async function shareProgress() {
   try {
     await app.updateModelContext({
-      content: [{ type: 'text', text: `Workout in progress. ${progressText()}` }],
+      content: [{ type: 'text', text: state.finished ? summaryText(state.finished) : `Workout in progress. ${progressText()}` }],
     });
   } catch {
     /* the host may not support it */
@@ -686,13 +691,12 @@ function progressText(): string {
 async function finish() {
   if (state.finishing || (state.plan && !state.plan.finished && locked())) return;
   lock();
-  motion?.stop();
   const reopened = !!state.plan!.finished;
   state.confirmFinish = false;
   state.rest = null;
   if (reopened) {
     // Reopened or retried: the summary stays on screen while it loads (no "Saving…").
-    state.summaryNote = 'Loading the summary…';
+    state.summaryNote = LOADING;
     state.summaryFailed = false;
   } else state.finishing = true;
   render();
@@ -714,12 +718,16 @@ async function finish() {
   state.summaryNote = summary ? '' : 'Could not load the full summary.'; // the Try again button follows it, so the text does not say it
   state.finished = summary ?? summaryFromPlan();
   state.finishing = false;
+  lock(); // Send to Claude is drawn where Finish was: a double tap on Finish must not send
   // Without a network the workout is not closed yet, or closed short of the sets still waiting: finish again once they are through.
   if ((!reopened || waiting) && (!summary || pending.size > 0)) finishLater(state.plan!.workoutId, !summary);
   render();
   if (reopened) return; // reopened a finished workout: nothing new to tell Claude
   state.plan!.finished = true;
-  void sendSummary(summary);
+  render();
+  ui?.header.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: scrollBehavior() }); // the results start at the top of the card
+  announce('Workout finished.');
+  void shareProgress();
 }
 
 /** Keeps finishing (it is safe to repeat) until every earlier change is saved too, so the server's summary counts them all. */
@@ -749,23 +757,26 @@ function summaryFromPlan(): FinishSummary {
   return { minutes, volumeKg: loggedTotals(stepsOf(plan)).volumeKg, exercises: lines, ...(cardio.length ? { cardio } : {}) };
 }
 
-async function sendSummary(summary: FinishSummary | null) {
-  if (!hasChat()) return; // nobody to tell here: the workout is saved, and the summary card shows what was done
-  const prs = summary?.exercises.filter((e) => e.personalRecord).map((e) => `${e.name}: ${e.personalRecord}`) ?? [];
+/** The finished workout in one message, as the person would tell it. */
+function summaryText(summary: FinishSummary): string {
+  const prs = summary.exercises.filter((e) => e.personalRecord).map((e) => `${e.name}: ${e.personalRecord}`);
   const unsaved = failed.size > 0 ? ` ${unsavedCount()} change${unsavedCount() === 1 ? ' was' : 's were'} not saved to Fitwell.` : '';
-  const text = summary
-    ? `I finished my workout "${state.plan!.name}" in ${summary.minutes} min (volume ${summary.volumeKg} kg). ${summary.exercises.map((e) => `${e.name}: ${e.done}${e.effort ? ` (effort: ${e.effort})` : ''}${e.notes ? ` (note: ${e.notes})` : ''}`).join('; ')}.${summary.cardio?.length ? ` Cardio: ${summary.cardio.map((c) => `${c.minutes} min ${c.activity}${c.distanceKm ? ` ${kg(c.distanceKm)} km` : ''}`).join('; ')}.` : ''}${prs.length ? ` Personal records: ${prs.join('; ')}.` : ''}${muscleSetsText(state.plan!) ? ` Muscles: ${muscleSetsText(state.plan!)}.` : ''}${unsaved}`
-    : `I finished my workout. ${progressText()}${unsaved}`;
+  const muscles = muscleSetsText(state.plan!);
+  return `I finished my workout "${state.plan!.name}" in ${summary.minutes} min (volume ${summary.volumeKg} kg). ${summary.exercises.map((e) => `${e.name}: ${e.done}${e.effort ? ` (effort: ${e.effort})` : ''}${e.notes ? ` (note: ${e.notes})` : ''}`).join('; ')}.${summary.cardio?.length ? ` Cardio: ${summary.cardio.map((c) => `${c.minutes} min ${c.activity}${c.distanceKm ? ` ${kg(c.distanceKm)} km` : ''}`).join('; ')}.` : ''}${prs.length ? ` Personal records: ${prs.join('; ')}.` : ''}${muscles ? ` Muscles: ${muscles}.` : ''}${unsaved}`;
+}
+
+/** "Send to Claude": posts the summary as the person's message, only when they tap it. */
+async function sendSummary() {
+  if (!state.finished || locked() || state.send === 'sending' || state.send === 'sent') return;
+  state.send = 'sending';
+  render();
   try {
-    const res = await app.sendMessage({
-      role: 'user',
-      content: [{ type: 'text', text }],
-    });
-    state.sendFailed = !!res.isError;
+    const res = await app.sendMessage({ role: 'user', content: [{ type: 'text', text: summaryText(state.finished) }] });
+    state.send = res.isError ? 'failed' : 'sent';
   } catch {
-    state.sendFailed = true;
+    state.send = 'failed';
   }
-  state.note = state.sendFailed ? 'Could not send to Claude.' : ''; // Claude's reply appears below by itself
+  announce(state.send === 'sent' ? 'Sent to Claude.' : 'Could not send to Claude.');
   render();
 }
 
@@ -793,10 +804,16 @@ const STEPPERS: Record<Kind, StepperSpec> = {
   weight: {
     label: 'Weight kg',
     noun: 'weight',
-    text: (d) => kg(d.weight),
-    change: (d, dir) => void (d.weight = clamp(r1(d.weight + dir * d.weightStep), 0, 500)),
-    set: (d, n) => void (d.weight = clamp(r1(n), 0, 500)),
-    raw: (d) => kg(d.weight),
+    text: (d) => (d.noWeight ? '–' : kg(d.weight)),
+    change: (d, dir) => {
+      d.weight = clamp(r1(d.weight + dir * d.weightStep), 0, 500);
+      d.noWeight = false;
+    },
+    set: (d, n) => {
+      d.weight = clamp(r1(n), 0, 500);
+      d.noWeight = false;
+    },
+    raw: (d) => (d.noWeight ? '' : kg(d.weight)),
     decimal: true,
   },
   seconds: {
@@ -828,6 +845,9 @@ const STEPPERS: Record<Kind, StepperSpec> = {
   },
 };
 
+/** The field of the value being typed. Every card with an open set draws one, so it is the one on the card in view. */
+const valueField = () => ui?.cards[state.pos]?.querySelector<HTMLInputElement>('.value-field') ?? null;
+
 /** The values a stepper changes: the card's draft, or the editor's copy for a logged set. */
 const draftOf = (scope: Scope): Draft | undefined => (scope === 'edit' ? state.edit?.draft : state.drafts[state.pos - 1]);
 
@@ -851,7 +871,7 @@ function pressable(btn: HTMLButtonElement, kind: Kind, dir: 1 | -1, out: HTMLEle
     if (!d) return;
     // A typed value that was not committed yet (this press blurred the field) counts first, so the step starts from it.
     if (state.editing) {
-      const field = root.querySelector<HTMLInputElement>('.value-field');
+      const field = valueField();
       const target = draftOf(state.editing.scope);
       if (field && target) {
         const n = Number.parseFloat(field.value.replace(',', '.'));
@@ -929,6 +949,16 @@ function commitValue(scope: Scope, kind: Kind, raw: string) {
   render();
 }
 
+/** Turns a value into a field and puts the cursor in it. */
+function typeValue(scope: Scope, kind: Kind) {
+  state.editing = { scope, kind };
+  render();
+  // Still inside the tap, so iOS opens the keyboard.
+  const field = valueField();
+  field?.focus();
+  field?.select();
+}
+
 /** `description` (the weight stepper only): read out with the value, in place of a visible hint. */
 function stepper(kind: Kind, d: Draft, scope: Scope, description?: string) {
   const spec = STEPPERS[kind];
@@ -983,14 +1013,7 @@ function stepper(kind: Kind, d: Draft, scope: Scope, description?: string) {
         'aria-label': `${spec.label}: ${spec.text(d)}. Tap to type a value.`,
         ...(description ? { 'aria-description': description } : {}),
         'data-key': `${key}-edit`,
-        onclick: () => {
-          state.editing = { scope, kind };
-          render();
-          // Still inside the tap, so iOS opens the keyboard.
-          const field = root.querySelector<HTMLInputElement>('.value-field');
-          field?.focus();
-          field?.select();
-        },
+        onclick: () => typeValue(scope, kind),
       },
       out,
     );
@@ -1307,6 +1330,7 @@ async function addSet(ex: PlannedExercise) {
     const wasDone = !nextSet(local);
     local.sets.push(set);
     state.added = { uids: [ex.uid], setId: set.id, label: 'set' };
+    state.menu = '';
     if (wasDone) {
       const step = items().findIndex((it) => it.kind === 'ex' && it.ex === local);
       state.drafts[step] = draftFor(stepsOf(state.plan!)[step]!, state.plan!.gym);
@@ -1507,17 +1531,23 @@ async function undoAdd() {
   render();
 }
 
-function addSetRow(ex: PlannedExercise): Node {
+/** What is done rarely, behind one button under the sets: another set, another exercise, taking this one out. */
+function exerciseMenu(ex: PlannedExercise): Node {
   const undo = undoable(ex);
+  const open = state.menu === ex.uid;
   return h(
     'div',
-    {},
-    h('button', { type: 'button', className: 'addbtn', 'data-key': 'add-set', disabled: state.addingSet === ex.uid, onclick: () => void addSet(ex) }, state.addingSet === ex.uid ? 'Adding…' : '+ Add set'),
-    undo && h('button', { type: 'button', className: 'link', 'data-key': 'undo-add', disabled: !!state.addingSet, onclick: () => void undoAdd() }, `Undo added ${undo.label}`),
-    addPanel(`ex:${ex.uid}`),
-    !(undo && !undo.setId) && removable(ex) && h('div', {}, removeButton(ex, 'Remove exercise')),
-    state.editFailed === ex.uid && h('p', { className: 'muted small', role: 'alert' }, 'That did not go through. Try again.'),
-    state.addSetFailed === ex.uid && h('p', { className: 'muted small', role: 'alert' }, 'That did not go through. Try again.'),
+    { className: 'exmenu' },
+    h(
+      'div',
+      { className: 'exmenu-head' },
+      h('button', { type: 'button', className: 'addbtn', 'aria-expanded': String(open), 'data-key': 'edit-menu', onclick: () => ((state.menu = open ? '' : ex.uid), (state.add = null), (state.confirmRemove = ''), render(), !open && reveal('.exmenu')) }, open ? 'Close' : 'Edit exercise'),
+      undo && h('button', { type: 'button', className: 'link', 'data-key': 'undo-add', disabled: !!state.addingSet, onclick: () => void undoAdd() }, `Undo added ${undo.label}`),
+    ),
+    open && h('button', { type: 'button', className: 'addbtn', 'data-key': 'add-set', disabled: state.addingSet === ex.uid, onclick: () => void addSet(ex) }, state.addingSet === ex.uid ? 'Adding…' : '+ Add set'),
+    open && addPanel(`ex:${ex.uid}`),
+    open && !(undo && !undo.setId) && removable(ex) && h('div', {}, removeButton(ex, 'Remove exercise')),
+    (state.editFailed === ex.uid || state.addSetFailed === ex.uid) && h('p', { className: 'muted small', role: 'alert' }, 'That did not go through. Try again.'),
   );
 }
 
@@ -1568,6 +1598,7 @@ async function addToWorkout(what: { exercise_id: string } | { template_id: strin
     ui!.cards = ui!.pager.setCards(Array.from({ length: cardCount() }, (_, pos) => ({ key: String(pos), name: cardName(pos) })), state.pos);
     render();
     announce(`Added ${fresh.map((x) => x.name).join(', ')}.`);
+    if (state.editList) setEditList(false);
     goTo(at + 1, { focus: true });
     void shareProgress();
   } catch (e) {
@@ -1692,11 +1723,11 @@ let ui: Shell | null = null;
 let saveShown = '';
 
 const clean = (cs: Child[]) => cs.filter((c): c is Node | string => c !== null && c !== false && c !== undefined);
-const cardCount = () => items().length + 2;
+const cardCount = () => items().length + 1;
 const scrollBehavior = (): ScrollBehavior => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 const cardName = (pos: number) => {
   const all = items();
-  return pos === 0 ? 'Overview' : pos === all.length + 1 ? 'Finish' : stepName(all[pos - 1]!);
+  return pos === 0 ? 'Overview' : stepName(all[pos - 1]!);
 };
 
 function buildShell() {
@@ -1741,11 +1772,11 @@ function cardAnnouncement(pos: number): string {
   const all = items();
   const n = cardCount();
   const step = all[pos - 1];
-  if (pos === 0) {
+  if (!step) {
+    if (state.finished) return `Workout finished, card 1 of ${n}`;
     const ov = buildOverview(state.plan!);
     return `Overview, card 1 of ${n}, ${ov.workingDone} of ${ov.workingTotal} sets done`;
   }
-  if (!step) return `End of workout, card ${pos + 1} of ${n}`;
   return `${stepName(step)}, card ${pos + 1} of ${n}, ${setDots(step).aria}`;
 }
 
@@ -1763,13 +1794,11 @@ function goTo(pos: number, opts: { focus?: boolean; auto?: boolean } = {}) {
 
 const setNumber = (ex: PlannedExercise, set: PlannedSet) => (set.warmup ? `warm-up ${ex.sets.filter((x) => x.warmup).indexOf(set) + 1}` : `set ${ex.sets.filter((x) => !x.warmup).indexOf(set) + 1}`);
 
-/** The fill of one strip segment: how many of the card's sets are closed. */
+/** The fill of one strip segment: how many of the card's sets are closed (the Overview: how far the workout is). */
 function stripState(pos: number): StripState {
   const plan = state.plan!;
   const steps = stepsOf(plan);
-  const count = steps.length + 2;
-  if (pos === 0) return isFresh(steps) ? 'empty' : 'full';
-  if (pos === count - 1) return plan.finished || state.finished ? 'full' : steps.every((s) => !stepOpen(s)) ? 'half' : 'empty';
+  if (pos === 0) return plan.finished || state.finished ? 'full' : isFresh(steps) ? 'empty' : 'half';
   const s = steps[pos - 1]!;
   if (s.kind === 'cardio') return cardioClosed(s.c) ? 'full' : 'empty';
   const closedCount = s.ex.sets.filter(closed).length;
@@ -1779,7 +1808,7 @@ function stripState(pos: number): StripState {
 /** With many cards the strip is one continuous bar, filled by the steps that are closed. */
 function stripBar(): number | null {
   const steps = stepsOf(state.plan!);
-  if (steps.length + 2 <= 8) return null;
+  if (steps.length + 1 <= 8) return null;
   return (steps.filter((s) => !stepOpen(s)).length / Math.max(1, steps.length)) * 100;
 }
 
@@ -1833,24 +1862,94 @@ function updateHeader() {
   );
 }
 
+/** One line per step: what is planned, then what was logged, with how it compares and a new best. After the workout this is the report. */
+function resultRow(row: OverviewRow, record: string | undefined): Node {
+  const [done, total] = row.progress.split('/');
+  const step = stepsOf(state.plan!)[row.index]!;
+  const finished = !!state.finished;
+  const best = record ? record.replace(/^new best\s*/i, '') : row.best;
+  const line = (...text: Child[]) => h('span', { className: 'line' }, ...text);
+  return h(
+    'li',
+    { className: row.superset ? 'ss' : '', ...(step.kind === 'ex' ? { 'data-ex': step.ex.uid } : {}) },
+    h(
+      'button',
+      {
+        type: 'button',
+        className: 'ovrow',
+        'aria-label': total === undefined ? `${row.name}, ${row.progress}` : `${row.name}, ${done} of ${total} sets done`,
+        'aria-describedby': `ov-${row.index}`,
+        'data-key': `row-${row.index}`,
+        onclick: () => goTo(row.index + 1, { focus: true }),
+      },
+      h(
+        'span',
+        { className: 'rowtext' },
+        h('span', { className: 'name' }, row.name),
+        h(
+          'span',
+          { className: 'sub', id: `ov-${row.index}` },
+          row.superset && line('Superset'),
+          row.result && h('span', { className: 'line result' }, row.result),
+          row.versus && line(row.versus),
+          best && h('span', { className: 'line best' }, `New best · ${best}`),
+          !row.result && !finished && row.todayTarget && line(`Today: ${row.todayTarget}`),
+          !row.result && !finished && row.lastTime && line(row.lastTime),
+          row.skipped && line(`Skipped: ${row.skipped}`),
+          finished && row.notDone && line(`Not done: ${row.notDone}`),
+          finished && step.kind === 'cardio' && !step.c.done && line(step.c.skipped ? 'Skipped' : 'Not done'),
+        ),
+      ),
+      h('span', { className: row.open ? 'dots' : 'dots done', 'aria-hidden': 'true' }, row.dots),
+    ),
+    state.editList && !finished && step.kind === 'ex' && state.plan!.exercises.length > 1 && editRow(step.ex),
+  );
+}
+
+/** The records of the server's summary by exercise, in the plan's order (the same exercise twice takes them in turn). */
+function recordsByStep(steps: Step[]): (string | undefined)[] {
+  const left = [...(state.finished?.exercises ?? [])];
+  return steps.map((s) => {
+    const at = s.kind === 'ex' ? left.findIndex((e) => e.name === s.ex.name) : -1;
+    return at < 0 ? undefined : left.splice(at, 1)[0]!.personalRecord;
+  });
+}
+
+/** "12 working sets · 4,890 kg lifted": what is behind the person, in the order they ask for it. */
+function statsLine(): Child[] {
+  const plan = state.plan!;
+  const f = state.finished;
+  const t = loggedTotals(stepsOf(plan));
+  const volume = f?.volumeKg ?? t.volumeKg;
+  const lifted = volume > 0 ? ` · ${volume.toLocaleString('en-US')} kg lifted` : '';
+  if (f) return [`${state.summaryNote === LOADING ? '' : `${f.minutes} min · `}${t.sets} working ${t.sets === 1 ? 'set' : 'sets'}${lifted}`];
+  const ov = buildOverview(plan);
+  return [`${ov.workingDone} of ${ov.workingTotal} sets · ${lifted ? lifted.slice(3) : `${ov.exerciseCount} ${ov.exerciseCount === 1 ? 'exercise' : 'exercises'}`}`];
+}
+
+/** The first card: the workout before, during and after. The muscles are on top and fill in with each set, then a line per exercise. */
 function overviewBody(): Child[] {
   const plan = state.plan!;
+  const f = state.finished;
   const ov = buildOverview(plan);
+  const records = recordsByStep(stepsOf(plan));
   const rest = restRunning() ? items()[state.rest!.stepIndex] : undefined;
   const restSet = rest?.kind === 'ex' ? nextSet(rest.ex) : undefined;
   return [
     h(
       'div',
-      { className: 'body overview' },
+      { className: `body overview${f ? ' summary' : ''}` },
       h(
         'div',
         { className: 'ovhead' },
-        h('h1', { tabIndex: -1 }, 'Today', h('span', { className: 'sr-only' }, ` · ${plan.name}`)),
-        h('p', { className: 'planname', 'aria-hidden': 'true' }, plan.name),
-        h('p', { className: 'muted' }, `${ov.workingDone} of ${ov.workingTotal} sets · ${ov.exerciseCount} ${ov.exerciseCount === 1 ? 'exercise' : 'exercises'}`),
+        h('h1', { tabIndex: -1 }, f ? 'Workout finished' : 'Today', h('span', { className: 'sr-only' }, ` · ${plan.name}`)),
+        // Shown only when the title bar had to shorten it (see render).
+        h('p', { className: 'planname', 'aria-hidden': 'true', hidden: true }, plan.name),
+        h('p', { className: 'muted' }, ...statsLine()),
       ),
+      f && state.summaryNote && h('p', { className: 'muted small', role: 'status' }, state.summaryNote, ' ', state.summaryFailed && h('button', { type: 'button', className: 'link', 'data-key': 'retry-summary', onclick: () => void finish() }, 'Try again')),
       // A coach's note is another person's text: drawn as text (never markup), and labelled with who wrote it.
-      plan.coach && h('div', { className: 'coachnote', role: 'note' }, h('p', { className: 'muted small' }, `Note from ${plan.coach.from}`), h('p', {}, plan.coach.note)),
+      !f && plan.coach && h('div', { className: 'coachnote', role: 'note' }, h('p', { className: 'muted small' }, `Note from ${plan.coach.from}`), h('p', {}, plan.coach.note)),
       rest &&
         h(
           'div',
@@ -1867,128 +1966,80 @@ function overviewBody(): Child[] {
             'Go',
           ),
         ),
-      h(
-        'ol',
-        { className: 'list', 'aria-label': 'Workout steps' },
-        ...ov.rows.map((row) => {
-          const [done, total] = row.progress.split('/');
-          const label = total === undefined ? `${row.name}, ${row.progress}` : `${row.name}, ${done} of ${total} sets done`;
-          const step = stepsOf(plan)[row.index]!;
-          return h(
-            'li',
-            { className: row.superset ? 'ss' : '', ...(step.kind === 'ex' ? { 'data-ex': step.ex.uid } : {}) },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'ovrow',
-                'aria-label': label,
-                ...(row.superset ? { 'aria-describedby': `ss-${row.index}` } : {}),
-                'data-key': `row-${row.index}`,
-                onclick: () => goTo(row.index + 1, { focus: true }),
-              },
-              h('span', { className: 'rowtext' }, h('span', { className: 'name' }, row.name), row.superset && h('span', { className: 'sub', id: `ss-${row.index}` }, 'Superset'), (row.todayTarget || row.lastTime) && h('span', { className: 'sub' }, row.todayTarget && h('span', { className: 'line' }, `Today: ${row.todayTarget}`), row.lastTime && h('span', { className: 'line' }, row.lastTime))),
-              h(
-                'span',
-                {
-                  className: row.open ? 'dots' : 'dots done',
-                  'aria-hidden': 'true',
-                },
-                row.dots,
-              ),
-            ),
-            state.editList && !plan.finished && step.kind === 'ex' && editRow(step.ex),
-          );
-        }),
-      ),
+      effortRow(null),
+      !state.editList && musclesBlock(),
+      h('ol', { className: 'list', 'aria-label': f ? 'Results' : 'Workout steps' }, ...ov.rows.map((row, k) => resultRow(row, records[k]))),
+      f && nextBlock(f),
       !plan.finished &&
-        plan.exercises.length > 1 &&
-        h('button', { type: 'button', className: 'addbtn', 'data-key': 'edit-list', 'aria-pressed': String(state.editList), onclick: () => setEditList(!state.editList) }, state.editList ? 'Done reordering' : 'Reorder or remove'),
-      !plan.finished && addPanel('overview'),
-      h('p', { className: 'muted small' }, hasChat() ? 'Ask Claude to change the plan.' : 'To change the plan, use Fitwell in Claude or ChatGPT.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
-    ),
-    ov.action &&
-      !plan.finished &&
-      dock(
-        '',
+        !f &&
         h(
-          'button',
-          {
-            type: 'button',
-            className: 'primary',
-            'data-key': 'overview-go',
-            onclick: () => goTo(ov.action!.stepIndex + 1, { focus: true }),
-          },
-          ov.action.label,
+          'div',
+          { className: 'exmenu' },
+          h('button', { type: 'button', className: 'addbtn', 'data-key': 'edit-list', 'aria-expanded': String(state.editList), onclick: () => setEditList(!state.editList) }, state.editList ? 'Done editing' : 'Edit workout'),
+          state.editList && addPanel('overview'),
+          state.editList && isFresh(stepsOf(plan)) && h('button', { type: 'button', className: 'addbtn', 'data-key': 'finish-early', onclick: askFinish }, 'End workout'),
+          state.editList && h('p', { className: 'muted small' }, hasChat() ? 'Ask Claude to change the plan.' : 'To change the plan, use Fitwell in Claude or ChatGPT.', h('span', { className: 'hint' }, ' Arrow keys move between cards.')),
         ),
-      ),
+    ),
+    overviewDock(ov.action),
   ];
 }
 
-function summaryBody(): Child[] {
-  const plan = state.plan!;
-  const steps = stepsOf(plan);
-  const f = state.finished;
-  if (!f) return [];
-  const doneWorking = loggedTotals(steps).sets;
-  const bests = f.exercises.filter((e) => e.personalRecord);
-  const compared = new Set<PlannedExercise>();
-  // The comparison with last time is read from the plan's exercise of the same name (the same exercise twice takes them in turn).
-  const comparison = (name: string) => {
-    const ex = plan.exercises.find((x) => x.name === name && !compared.has(x));
-    if (ex) compared.add(ex);
-    return ex ? compareToLast(ex) : null;
-  };
-  const loading = state.summaryNote === 'Loading the summary…';
-  return [
-    h(
+function askFinish() {
+  if (locked()) return;
+  lock();
+  state.confirmFinish = true;
+  render();
+}
+
+/** The dock of the first card: Start, then Continue beside Finish early, then Finish workout, and after that Send to Claude. */
+function overviewDock(action: { label: string; stepIndex: number } | null): Node | null {
+  const steps = stepsOf(state.plan!);
+  const fs = finishState(steps);
+  const button = (key: string, label: Child, onclick: () => void, primary = true, disabled = false) => h('button', { type: 'button', ...(primary ? { className: 'primary' } : {}), 'data-key': key, disabled, onclick }, label);
+  if (state.finished) {
+    if (!hasChat()) return null; // nobody to tell here
+    if (state.send === 'sent') return dock('', h('p', { className: 'muted center-text' }, 'Sent to Claude'));
+    return dock('', state.send === 'failed' && h('p', { className: 'muted small center-text' }, `Could not send to Claude. ${failed.size === 0 ? 'Your workout is saved.' : `${unsavedText()} not saved.`}`), button('send', state.send === 'failed' ? 'Send again' : 'Send to Claude', () => void sendSummary(), true, state.send === 'sending'));
+  }
+  if (state.finishing) return dock('', button('finish', 'Saving…', () => undefined, true, true));
+  if (state.confirmFinish && !fs.canFinishDirectly) {
+    // The confirm pair is stacked at full width: a thumb cannot hit the wrong one by a small miss.
+    const open = [fs.workingOpen > 0 && `${fs.workingOpen} ${fs.workingOpen === 1 ? 'set' : 'sets'}`, fs.cardioOpen > 0 && 'cardio'].filter(Boolean).join(' and ');
+    return h(
       'div',
-      { className: 'body summary' },
-      h('h1', { tabIndex: -1 }, 'Workout finished'),
-      h('p', { className: 'muted' }, `${loading ? '' : `${f.minutes} min · `}${doneWorking} working ${doneWorking === 1 ? 'set' : 'sets'}${f.volumeKg ? ` · ${f.volumeKg.toLocaleString()} kg lifted` : ''}`),
-      // New bests get their own block, above the exercise lines, and only when there are any: no record is not news.
-      bests.length > 0
-        ? h('div', { className: 'bests' }, h('h2', {}, 'New best'), ...bests.map((e) => h('p', {}, h('strong', {}, e.name), ` · ${(e.personalRecord ?? '').replace(/^new best\s*/i, '')}`)))
-        : !loading && state.summaryNote
-          ? h('p', { className: 'muted' }, 'New bests could not be checked.')
-          : null,
-      ...f.exercises.map((e) => {
-        const versus = comparison(e.name);
-        return h('p', {}, h('strong', {}, e.name), ` ${formatSetSummary(e.done)}`, versus && h('span', { className: 'muted small block' }, versus));
-      }),
-      groupedLines('Skipped', openGroups(steps, 'skipped', false)),
-      groupedLines('Not done', openGroups(steps, 'notDone', false)),
-      ...(f.cardio ?? []).map((c) => h('p', {}, h('strong', {}, c.activity), ` ${c.minutes} min${c.distanceKm ? ` · ${kg(c.distanceKm)} km` : ''}${c.kcal ? ` · ~${c.kcal} kcal` : ''}`)),
-      musclesBlock(f) ?? (muscleSetsText(plan) && h('p', { className: 'muscles' }, h('strong', {}, 'Muscles'), h('span', { className: 'block' }, muscleSetsText(plan)), hasChat() && h('span', { className: 'muted small block' }, 'Ask Claude to show your muscle map.'))),
-      nextBlock(f),
-      state.summaryNote &&
-        h(
-          'p',
-          { className: 'muted small', role: 'status' },
-          state.summaryNote,
-          ' ',
-          state.summaryFailed && h('button', { type: 'button', className: 'link', 'data-key': 'retry-summary', onclick: () => void finish() }, 'Try again'),
-        ),
-      state.note &&
-        h(
-          'p',
-          { className: 'muted small' },
-          state.note,
-          ' ',
-          state.sendFailed &&
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'link',
-                onclick: () => ((state.sendFailed = false), (state.note = ''), void sendSummary(state.finished), render()),
-              },
-              'Send again',
-            ),
-        ),
-      state.sendFailed && h('p', { className: 'muted small' }, failed.size === 0 ? 'Your workout is saved.' : `${unsavedCount()} change${unsavedCount() === 1 ? ' was' : 's were'} not saved to Fitwell.`),
-    ),
-  ];
+      { className: 'dock stack', role: 'group', 'aria-label': 'End the workout?' },
+      h('p', { className: 'center-text' }, h('strong', {}, 'End the workout now?'), ` ${open} ${fs.workingOpen + fs.cardioOpen === 1 ? 'is' : 'are'} not done.`),
+      button('end', 'End workout', () => void finish()),
+      button('keep', 'Keep training', keepTraining, false),
+    );
+  }
+  if (fs.canFinishDirectly) return dock('', button('finish', 'Finish workout', () => void finish()));
+  if (!action) return null;
+  const go = button('overview-go', action.label, () => void startAt(action.stepIndex + 1));
+  return isFresh(steps) ? dock('', go) : dock('split', button('finish-early', 'Finish early', askFinish, false), go);
+}
+
+function keepTraining() {
+  if (locked()) return;
+  lock();
+  state.confirmFinish = false;
+  render();
+  const first = firstOpenStep(stepsOf(state.plan!));
+  if (first !== -1) goTo(first + 1, { focus: true });
+}
+
+/**
+ * Start opens full screen on a phone, once: there the Log button stays at the bottom of the screen and the chat does not take the swipes. Leaving full
+ * screen is one tap, and Continue does not ask again.
+ */
+async function startAt(pos: number) {
+  if (isFresh(stepsOf(state.plan!)) && chatTakesSwipes() && fullscreen.offered()) {
+    // A host that never answers must not hold the workout back.
+    await Promise.race([fullscreen.request('fullscreen'), new Promise((done) => setTimeout(done, 800))]);
+    render();
+  }
+  goTo(pos, { focus: true });
 }
 
 const joinNames = (names: string[]) => {
@@ -1998,31 +2049,47 @@ const joinNames = (names: string[]) => {
 
 /**
  * The upright figure of this workout, shared with the guide (one WebGL context per view): null when there are fewer than three muscles
- * (the list says it all), the guide has the figure, or the browser has no WebGL. It is coloured again only when the muscles or the theme change,
+ * (the list says it all) or the browser has no WebGL; an empty box of the same size while another card is in view. It is coloured again only when the muscles or the theme change,
  * so turning it by hand (drag, or the arrow keys) is not undone by a redraw. It opens on the side that shows more of the work.
  */
-function reportFigure(rows: { muscle: string; sets: number }[], dark: boolean): HTMLElement | null {
-  if (rows.length < FIGURE_MIN_MUSCLES || (state.guideOpen && state.animationOpen)) return null;
+function reportFigure(rows: MuscleRow[], top: number, dark: boolean): HTMLElement | null {
+  if (rows.length < FIGURE_MIN_MUSCLES || motion === null) return null;
+  if (state.pos !== 0) return h('div', { className: 'figure-wait' });
   if (motion === undefined) motion = createMotionPlayer();
   if (!motion) return null;
   const key = `report:${dark ? 'd' : 'l'}:${rows.map((m) => `${m.muscle}=${m.sets}`).join(',')}`;
   if (motionFor !== key) {
-    motion.showSession(sessionColours(rows, dark), 'Muscles worked in this workout', defaultSide(rows));
+    // The side is chosen from what is planned, so the figure does not turn around in the middle of the workout.
+    motion.showSession(sessionColours(rows, dark, top), state.finished ? 'Muscles worked in this workout' : 'Muscles worked so far', defaultSide(rows.map((m) => ({ muscle: m.muscle, sets: m.planned ?? m.sets }))));
     motionFor = key;
   }
   return motion.element;
+}
+
+/** `planned` is there while the workout runs. */
+interface MuscleRow {
+  muscle: string;
+  sets: number;
+  planned?: number;
+}
+
+/** During the workout the plan's muscles with what is done of them; after it the server's list (or the plan's, without a network) of what was worked. */
+function muscleRows(): MuscleRow[] {
+  const f = state.finished;
+  if (!f) return muscleProgress(state.plan!);
+  return (f.muscles ?? muscleProgress(state.plan!).map(({ muscle, sets }) => ({ muscle, sets }))).filter((m) => m.sets > 0).sort((a, b) => b.sets - a.sets);
 }
 
 /**
  * The muscles of this workout: the list is the legend and the accessible version (name, sets, a swatch in the figure's colour; the top few,
  * the rest behind "+n more"), and an upright figure beside it when there are three or more. One colour ramp, built from the same sets.
  */
-function musclesBlock(f: FinishSummary): Node | null {
-  const rows = f.muscles?.filter((m) => m.sets > 0);
-  if (!rows?.length) return null;
+function musclesBlock(): Node | null {
+  const rows = muscleRows();
+  if (!rows.length) return null;
   const dark = isDarkTheme();
-  const top = Math.max(...rows.map((m) => m.sets));
-  const figure = reportFigure(rows, dark);
+  const top = Math.max(...rows.map((m) => m.planned ?? m.sets));
+  const figure = reportFigure(rows, top, dark);
   const shown = state.reportAll ? rows : rows.slice(0, LIST_SHOWN);
   const swatch = (sets: number) => {
     const s = h('span', { className: 'swatch', 'aria-hidden': 'true' });
@@ -2031,8 +2098,8 @@ function musclesBlock(f: FinishSummary): Node | null {
   };
   return h(
     'div',
-    { className: 'report', role: 'group', 'aria-label': 'Muscles worked' },
-    h('h2', {}, 'Muscles worked'),
+    { className: 'report', role: 'group', 'aria-label': state.finished ? 'Muscles worked' : 'Muscles, working sets done of planned' },
+    h('h2', {}, state.finished ? 'Muscles worked' : 'Muscles'),
     h(
       'div',
       { className: `report-body${figure ? '' : ' solo'}` },
@@ -2040,12 +2107,12 @@ function musclesBlock(f: FinishSummary): Node | null {
       h(
         'div',
         { className: 'report-rows' },
-        h('ul', { className: 'report-list' }, ...shown.map((m) => h('li', {}, swatch(m.sets), muscleLabel(m.muscle), h('b', {}, kg(m.sets))))),
+        h('ul', { className: 'report-list' }, ...shown.map((m) => h('li', {}, swatch(m.sets), muscleLabel(m.muscle), h('b', {}, kg(m.sets), m.planned !== undefined && h('span', { className: 'muted' }, h('span', { 'aria-hidden': 'true' }, ' / '), h('span', { className: 'sr-only' }, ' of '), kg(m.planned)))))),
         rows.length > LIST_SHOWN &&
           h('button', { type: 'button', className: 'link', 'data-key': 'muscles-more', 'aria-expanded': String(state.reportAll), onclick: () => ((state.reportAll = !state.reportAll), render()) }, state.reportAll ? 'Show less' : `+${rows.length - LIST_SHOWN} more`),
       ),
     ),
-    h('p', { className: 'muted small' }, 'Working sets. A main muscle counts 1 a set, a helping one 0.5.'),
+    !!state.finished && h('p', { className: 'muted small' }, 'Working sets. A main muscle counts 1 a set, a helping one 0.5.'),
   );
 }
 
@@ -2053,82 +2120,22 @@ function musclesBlock(f: FinishSummary): Node | null {
 function nextBlock(f: FinishSummary): Node | null {
   const n = f.next;
   if (!n) return null;
-  const parts = [n.recover.length > 0 && `${cap(joinNames(n.recover))} worked hardest.`, n.due.length > 0 && `${cap(joinNames(n.due))} ${n.due.length === 1 ? 'is' : 'are'} due.`].filter(Boolean);
+  const parts = [n.recover.length > 0 && `Worked hardest: ${joinNames(n.recover)}.`, n.due.length > 0 && `Due next: ${joinNames(n.due)}.`].filter(Boolean);
   return h(
     'div',
     { className: 'next-up' },
-    parts.length > 0 && h('p', { className: 'next-line' }, h('strong', {}, 'Next'), ` ${parts.join(' ')}`),
+    parts.length > 0 && h('p', { className: 'next-line' }, parts.join(' ')),
     hasChat() && h('button', { type: 'button', className: 'link', 'data-key': 'plan-next', onclick: () => void askNext(n) }, 'Plan my next workout'),
   );
 }
 
 async function askNext(n: NonNullable<FinishSummary['next']>) {
-  const text = `Plan my next workout.${n.recover.length ? ` I just worked ${joinNames(n.recover)} hard.` : ''}${n.due.length ? ` ${cap(joinNames(n.due))} ${n.due.length === 1 ? 'is' : 'are'} due.` : ''}`;
+  const text = `Plan my next workout.${n.recover.length ? ` I just worked ${joinNames(n.recover)} hard.` : ''}${n.due.length ? ` Due next: ${joinNames(n.due)}.` : ''}`;
   try {
     await app.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
   } catch {
     /* the host may not support it */
   }
-}
-
-/** A heading and one line per exercise ("Pullups: 2 sets"); nothing when there are none. */
-const groupedLines = (title: string, lines: string[]) => lines.length > 0 && h('p', {}, h('strong', {}, title), ...lines.map((l) => h('span', { className: 'block' }, l)));
-
-function finishBody(): Child[] {
-  const plan = state.plan!;
-  if (state.finished) return summaryBody();
-  if (state.finishing) return [h('div', { className: 'body' }, h('h1', { tabIndex: -1 }, 'End of workout'), h('p', { className: 'muted' }, 'Saving…'))];
-  const steps = stepsOf(plan);
-  const fs = finishState(steps);
-  const counts = workingCounts(steps);
-  const first = firstOpenStep(steps);
-  const keepTraining = () => {
-    if (locked()) return;
-    lock();
-    state.confirmFinish = false;
-    render();
-    if (first !== -1) goTo(first + 1, { focus: true });
-  };
-  return [
-    h(
-      'div',
-      { className: 'body finish' },
-      h('h1', { tabIndex: -1 }, 'End of workout'),
-      h('p', { className: 'muted' }, h('span', { 'data-clock': 'elapsed' }, mmss(Date.now() - plan.startedAt)), ` elapsed · ${counts.closed} of ${counts.total} working sets`),
-      groupedLines('Not done', openGroups(steps, 'notDone', true)),
-      groupedLines('Skipped', openGroups(steps, 'skipped', true)),
-      h('p', { className: 'muted' }, hasChat() ? sendPreview(steps) : sendPreview(steps).replace('Will send', 'Logged')),
-      !fs.canFinishDirectly && state.confirmFinish && h('p', {}, h('strong', {}, 'End the workout now?'), ` ${fs.workingOpen} ${fs.workingOpen === 1 ? 'set is' : 'sets are'} not done.`),
-      addPanel('finish'),
-    ),
-    fs.canFinishDirectly
-      ? dock('', h('button', { type: 'button', className: 'primary', 'data-key': 'finish', onclick: () => void finish() }, hasChat() ? 'Finish and send to Claude' : 'Finish workout'))
-      : state.confirmFinish
-        ? // The confirm pair is stacked at full width: a thumb cannot hit the wrong one by a small miss.
-          h(
-            'div',
-            { className: 'dock stack', role: 'group', 'aria-label': 'End the workout?' },
-            h('button', { type: 'button', className: 'primary', 'data-key': 'end', onclick: () => void finish() }, hasChat() ? 'End and send to Claude' : 'End workout'),
-            h('button', { type: 'button', 'data-key': 'keep', onclick: keepTraining }, 'Keep training'),
-          )
-        : dock(
-            '',
-            h(
-              'button',
-              {
-                type: 'button',
-                'data-key': 'finish-early',
-                onclick: () => {
-                  if (locked()) return;
-                  lock();
-                  state.confirmFinish = true;
-                  render();
-                },
-              },
-              'Finish early',
-            ),
-          ),
-  ];
 }
 
 /** The dock: pinned to the bottom of its card, the one fixed place for the card's main action. `split` is a secondary button (1/3) beside the primary (2/3). */
@@ -2164,14 +2171,26 @@ function effortGroup(ex: PlannedExercise, set: PlannedSet): Node {
   );
 }
 
-/** The offer under the set list: the set just logged, until the next set is logged or this one is being edited. */
-function effortRow(ex: PlannedExercise): Node | null {
+/**
+ * The offer for the set just logged, until the next set is logged or this one is being edited: under the set list of its exercise, or, when the player
+ * has moved on (the last set of an exercise, a superset partner), at the top of the card in view, with the set's name. `ex` is null for the Overview.
+ */
+function effortRow(ex: PlannedExercise | null): Node | null {
   const offer = state.effortOffer;
-  const set = offer?.uid === ex.uid ? ex.sets.find((x) => x.id === offer.setId) : undefined;
-  if (!offer || !set || !set.done || set.warmup) return null;
-  const editing = state.edit?.uid === ex.uid && state.edit.setId === set.id;
+  const own = offer ? state.plan!.exercises.find((x) => x.uid === offer.uid) : undefined;
+  const set = own?.sets.find((x) => x.id === offer!.setId);
+  if (!offer || !own || !set || !set.done || set.warmup || state.plan!.finished || state.finished) return null;
+  const moved = own !== ex;
+  if (moved && !ex && state.pos !== 0) return null;
+  const editing = state.edit?.uid === own.uid && state.edit.setId === set.id;
   // The record cue is plain text (announced once, with the log); it stays with the set until the next one is logged.
-  return h('div', { className: 'afterset' }, offer.cue && h('p', { className: 'cue', 'data-cue': '' }, `New best: ${offer.cue}`), !editing && effortGroup(ex, set));
+  return h(
+    'div',
+    { className: `afterset${moved ? ' moved' : ''}` },
+    moved && h('p', { className: 'small' }, `${own.name} · ${setName(own, set)}`),
+    offer.cue && h('p', { className: 'cue', 'data-cue': '' }, `New best: ${offer.cue}`),
+    !editing && effortGroup(own, set),
+  );
 }
 
 function openEditor(i: number, ex: PlannedExercise, set: PlannedSet) {
@@ -2291,11 +2310,7 @@ function setRow(i: number, ex: PlannedExercise, set: PlannedSet, readOnly: boole
       ...(editing ? [editorRow(i, ex, set)] : []),
     ];
   }
-  const target = setValues(ex, {
-    reps: set.targetReps,
-    weightKg: set.weightKg,
-    seconds: set.targetSec,
-  });
+  const target = targetValues(ex, set);
   return [h('li', { className: 'srow open muted', 'data-set-id': set.id }, h('span', { className: 'mark', 'aria-hidden': 'true' }, '○'), h('span', { className: 'sname' }, name), h('span', { className: 'svalues' }, target))];
 }
 
@@ -2401,8 +2416,8 @@ function setZone(i: number, ex: PlannedExercise, set: PlannedSet, d: Draft): Nod
   const warm = ex.sets.filter((x) => x.warmup);
   const working = ex.sets.filter((x) => !x.warmup);
   const which = set.warmup ? `Warm-up ${warm.indexOf(set) + 1} of ${warm.length}` : `Set ${working.indexOf(set) + 1} of ${working.length}`;
-  const target = ex.timed ? `target ${set.targetSec ?? 0} s` : `target ${set.targetReps} reps`;
-  const plates = plateText(ex, d.weight);
+  const target = ex.timed ? `target ${set.targetSec ?? 0} s` : `target ${set.targetReps} ${set.targetReps === 1 ? 'rep' : 'reps'}`;
+  const plates = d.noWeight ? null : plateText(ex, d.weight);
   const lastForSet = lastTimeForSet(ex, set);
   return h(
     'div',
@@ -2418,8 +2433,9 @@ function setZone(i: number, ex: PlannedExercise, set: PlannedSet, d: Draft): Nod
   );
 }
 
-/** Log set, with the values being logged: the primary button of the dock. */
+/** Log set, with the values being logged: the primary button of the dock. Without a weight to log it asks for one first. */
 function logButton(i: number, ex: PlannedExercise, d: Draft): Node {
+  if (d.noWeight) return h('button', { type: 'button', className: 'primary log', 'data-key': 'ask-weight', onclick: () => typeValue('zone', 'weight') }, 'Enter the weight');
   return h(
     'button',
     {
@@ -2468,7 +2484,7 @@ function restZone(ex: PlannedExercise, set: PlannedSet, d: Draft, over: boolean)
     h(
       'div',
       { className: 'next' },
-      h('p', {}, h('strong', {}, 'Next:'), ` ${setName(ex, set)} · ${setValues(ex, { reps: d.reps, seconds: d.seconds, weightKg: d.weight })}`),
+      h('p', {}, h('strong', {}, 'Next:'), ` ${setName(ex, set)} · ${d.noWeight ? targetValues(ex, set) : setValues(ex, { reps: d.reps, seconds: d.seconds, weightKg: d.weight })}`),
       h(
         'button',
         {
@@ -2486,14 +2502,15 @@ function restZone(ex: PlannedExercise, set: PlannedSet, d: Draft, over: boolean)
   );
 }
 
-/** The dock while the card's rest runs: the progress line, -15 s, +15 s, Skip rest (the time is the zone's); with Change open, Log set above them. */
+/** The dock while the card's rest runs: the progress line, then −15 s, +15 s and Skip rest (the time is the zone's). With Change open it is Skip rest and Log set, so Log set is where it always is. */
 function restDock(i: number, ex: PlannedExercise, d: Draft): Node {
   return h(
     'div',
     { className: 'dock resting', role: 'group', 'aria-label': 'Rest controls' },
-    state.restChange && logButton(i, ex, d),
     h('div', { className: 'bar', 'aria-hidden': 'true' }, h('span', { 'data-restbar': '' })),
-    h(
+    state.restChange
+      ? h('div', { className: 'restbtns change' }, h('button', { type: 'button', 'data-key': 'rest-skip', onclick: skipRest }, 'Skip rest'), logButton(i, ex, d))
+      : h(
       'div',
       { className: 'restbtns' },
       h(
@@ -2563,8 +2580,8 @@ function doneZone(ex: PlannedExercise): Node {
 function doneDock(i: number): Node {
   const steps = stepsOf(state.plan!);
   const target = nextTarget(steps, i);
-  const label = target.kind === 'step' ? `Go to ${stepName(steps[target.index]!)}` : 'Go to the end of the workout';
-  const pos = target.kind === 'step' ? target.index + 1 : steps.length + 1;
+  const label = target.kind === 'step' ? `Go to ${stepName(steps[target.index]!)}` : 'See your results';
+  const pos = target.kind === 'step' ? target.index + 1 : 0;
   // An earlier step with sets still open: a way back above the forward button.
   const back = backTarget(steps, i);
   return dock(
@@ -2641,6 +2658,8 @@ function exerciseBody(i: number, ex: PlannedExercise): Child[] {
   if (current && !state.hintUid && !started && !readOnly && !ex.bodyweight && !ex.timed && d.weightStep !== WEIGHT_STEP) state.hintUid = ex.uid;
   const showHint = state.hintUid === ex.uid && !started && !readOnly;
   const swappedFrom = state.swappedFrom.get(ex.uid);
+  /** The set just logged belongs to another exercise: its "How hard?" goes on top, where a long list of sets does not hide it. */
+  const moved = !!state.effortOffer && state.effortOffer.uid !== ex.uid;
   const resting = !!first && !readOnly && restRunning() && state.rest!.stepIndex === i;
   const over = !!first && !readOnly && !resting && state.restOver?.stepIndex === i && state.restOver.until > Date.now();
   const zone = readOnly ? null : first ? (resting || over ? restZone(ex, first, d, over) : setZone(i, ex, first, d)) : doneZone(ex);
@@ -2682,9 +2701,10 @@ function exerciseBody(i: number, ex: PlannedExercise): Child[] {
       h('div', { className: 'titlerow' }, h('h1', { tabIndex: -1 }, ex.name), tools),
       ex.supersetId && h('p', { className: 'small ss' }, supersetLabel(ex)),
       h('p', { className: 'muted small' }, [equipmentName(ex.equipment), ex.lastTime ? formatLastTime(ex.lastTime) : ''].filter(Boolean).join(' · ')),
+      current && moved && effortRow(ex),
       h('ol', { className: 'sets', 'aria-label': 'Sets' }, ...rows, !first && zone && h('li', { className: 'zonerow' }, zone)),
-      !readOnly && effortRow(ex),
-      !readOnly && addSetRow(ex),
+      !readOnly && !moved && effortRow(ex),
+      !readOnly && exerciseMenu(ex),
       showHint && h('p', { className: 'muted small' }, stepsHint(d)),
       ex.injury && h('p', { className: 'small injury' }, `Flagged for what you told Fitwell about an injury: ${ex.injury}. ${hasChat() ? 'Swap it or ask Claude for options' : 'Swap it for another exercise'}; Fitwell cannot say whether it is right for you.`),
       ex.lastNotes && !ex.notes && h('p', { className: 'muted small' }, `Last note: ${ex.lastNotes}`),
@@ -2832,6 +2852,32 @@ function cardioBody(i: number, c: PlannedCardio): Child[] {
   ];
 }
 
+/** The tallest step card so far, up to this: a longer one is as tall as it needs to be. */
+const STEP_HEIGHT_MAX = 660;
+/** Room for "New best" and "How hard?", which come under the sets once one is logged: kept free from the start, so they push nothing down. */
+const AFTERSET_ROOM = 80;
+let stepHeight = 0;
+/**
+ * Inline a card is as tall as its content, so Log set would move with every set, note and rest. The step cards share the height of the tallest one, and
+ * keep it, so the dock stays in one place through the workout. An open panel (a note, a guide, a menu) is left out: it closes again.
+ */
+function keepStepHeight() {
+  const panel = !!(state.noteEditing || state.swapOpen || state.guideOpen || state.menu || state.edit || state.restChange || state.cardioAsk);
+  for (const [pos, card] of ui!.cards.entries()) {
+    const slide = card.parentElement!;
+    slide.classList.toggle('stepslide', pos > 0);
+    if (pos === 0 || (panel && pos === state.pos)) continue;
+    const body = card.querySelector<HTMLElement>(':scope > .body');
+    const last = body?.lastElementChild as HTMLElement | null | undefined;
+    const first = body?.firstElementChild as HTMLElement | null | undefined;
+    if (!body || !first || !last) continue;
+    const free = body.clientHeight - (last.offsetTop + last.offsetHeight - first.offsetTop);
+    const room = items()[pos - 1]?.kind === 'ex' && !card.querySelector('.afterset') ? AFTERSET_ROOM : 0;
+    stepHeight = Math.max(stepHeight, Math.min(STEP_HEIGHT_MAX, slide.offsetHeight - Math.max(0, free) + room));
+  }
+  ui!.track.style.setProperty('--step-h', `${stepHeight}px`);
+}
+
 function render() {
   const plan = state.plan;
   if (!plan || !ui) return;
@@ -2841,13 +2887,16 @@ function render() {
   const focusKey = document.activeElement?.getAttribute('data-key');
   ui.pager.setCards(ui.cards.map((_, pos) => ({ key: String(pos), name: cardName(pos) })));
   updateHeader();
-  const last = ui.cards.length - 1;
   ui.cards.forEach((card, pos) => {
-    const body = pos === 0 ? overviewBody() : pos === last ? finishBody() : stepCardBody(pos - 1);
+    const body = pos === 0 ? overviewBody() : stepCardBody(pos - 1);
     const top = card.scrollTop;
     card.replaceChildren(...clean(body));
     card.scrollTop = top;
   });
+  const title = ui.header.querySelector<HTMLElement>('.titlebar strong');
+  const planName = ui.cards[0]?.querySelector<HTMLElement>('.planname');
+  if (title && planName) planName.hidden = title.scrollWidth <= title.clientWidth;
+  keepStepHeight();
   // Labels, inert, the scroll marks, the padding above the dock and the track height.
   ui.pager.refreshCards();
   const shown = ui.cards[state.pos];

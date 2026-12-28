@@ -22,7 +22,7 @@ const bottomOf = async (l: Locator) => {
   const b = await box(l);
   return b.y + b.height;
 };
-const total = (p: WorkoutPlan) => p.exercises.length + p.cardio.length + 2;
+const total = (p: WorkoutPlan) => p.exercises.length + p.cardio.length + 1;
 interface Scroller {
   scrollTop: number;
   scrollHeight: number;
@@ -68,6 +68,7 @@ describe('Specs: Overview, the Start button is in the dock (A3; FR4)', () => {
   it('says Continue once something is logged, and "Ask Claude to change the plan." stays in the body, not the dock', async () => {
     const { card } = await onCard(plan([ex('Squat', [closed('1'), set('2')])]), 0);
     await pwExpect(dockOf(card).getByRole('button', { name: 'Continue: Squat' })).toBeVisible();
+    await btn(card, 'Edit workout').click();
     await pwExpect(card.getByText('Ask Claude to change the plan.')).toBeVisible();
     await pwExpect(dockOf(card).getByText('Ask Claude to change the plan.')).toHaveCount(0);
   });
@@ -188,7 +189,7 @@ describe('Specs: Dock, the tab order, the focus and the accessible names (A3)', 
     const { v } = await onCard(fresh(), 0);
     expect(await v.inView(() => (globalThis as unknown as Dom).document.querySelector('[data-key="overview-go"]') !== null)).toBe(true);
     const inert = await v.inView(() => Array.from((globalThis as unknown as Dom).document.querySelectorAll('[aria-roledescription="card"]')).map((c) => c.inert));
-    expect(inert).toEqual([false, true, true, true]);
+    expect(inert).toEqual([false, true, true]);
   });
 
   it('Log set is named "Log set" (its text also carries the values)', async () => {
@@ -229,15 +230,21 @@ describe('Specs: Rest, the rest bar is the dock\'s rest state (A3; FR8)', () => 
     await pwExpect(dockOf(card).getByRole('button', { name: 'Log set' })).toHaveCount(0);
   });
 
-  it('Change puts Log set in the dock, above the rest controls, and the dock stays at the bottom', async () => {
-    const { card } = await onCard(fresh(), 1);
+  it('Change puts Log set in the dock beside Skip rest, exactly where it is without a rest', async () => {
+    const { v, card } = await onCard(fresh(), 1);
+    const main = async () => { const b = await box(dockOf(card).locator('.primary')); return [b.x + b.width, b.y, b.height].map(Math.round); };
+    const before = await main();
     await btn(card, 'Log set').click();
+    await settled(v);
+    expect(await main()).toEqual(before); // Skip rest
+    await wait(LOCK);
     await btn(card, 'Change').click();
     await expectDockAtBottom(card);
     const log = btn(dockOf(card), 'Log set');
     await pwExpect(log).toBeVisible();
     await pwExpect(zoneOf(card).getByRole('button', { name: /^Log set/ })).toHaveCount(0);
-    expect((await box(log)).y).toBeLessThan((await box(btn(card, 'Skip rest'))).y);
+    expect((await box(log)).y).toBeCloseTo((await box(btn(card, 'Skip rest'))).y, 0);
+    expect(await main()).toEqual(before);
   });
 
   it('Skip rest brings Skip set and Log set back', async () => {
@@ -263,9 +270,9 @@ describe('Specs: Exercise done, the way on is in the dock (A3)', () => {
     await expect.poll(() => counterText(v)).toBe(`3 of ${total(p)}`);
   });
 
-  it('on the last exercise it goes to the end of the workout', async () => {
+  it('on the last exercise it goes to the results', async () => {
     const { card } = await onCard(plan([ex('Squat', [closed('1'), closed('2')])]), 1);
-    await pwExpect(dockOf(card).getByRole('button', { name: 'Go to the end of the workout' })).toBeVisible();
+    await pwExpect(dockOf(card).getByRole('button', { name: 'See your results' })).toBeVisible();
   });
 });
 
@@ -350,21 +357,21 @@ describe('Specs: Cardio card, the dock holds Skip and Log cardio (A3; FR13)', ()
   });
 });
 
-describe('Specs: Finish card, the buttons are in the dock (A3; FR14)', () => {
-  it('Finish and send to Claude is the dock\'s button when nothing is open', async () => {
-    const { card } = await onCard(plan([ex('Squat', [closed('1'), closed('2')])]), 2);
+describe('Specs: Finishing on the first card, the buttons are in the dock (A3; FR14)', () => {
+  it('Finish workout is the dock\'s button when nothing is open', async () => {
+    const { card } = await onCard(plan([ex('Squat', [closed('1'), closed('2')])]), 0);
     await expectDockAtBottom(card);
-    await pwExpect(dockOf(card).getByRole('button', { name: 'Finish and send to Claude' })).toBeVisible();
+    await pwExpect(dockOf(card).getByRole('button', { name: 'Finish workout' })).toBeVisible();
   });
 
   it('Finish early is in the dock, and the confirm pair is stacked at full width: End first, Keep training under it', async () => {
-    const { card } = await onCard(plan([ex('Squat', [closed('1'), set('2')]), ex('Bench Press', [skipped('1'), set('2')])]), 3);
+    const { card } = await onCard(plan([ex('Squat', [closed('1'), set('2')]), ex('Bench Press', [skipped('1'), set('2')])]), 0);
     await expectDockAtBottom(card);
     await btn(card, 'Finish early').click();
     await expectDockAtBottom(card);
     await pwExpect(card).toContainText('End the workout now? 2 sets are not done.');
     const dock = await box(dockOf(card));
-    const end = await box(dockOf(card).getByRole('button', { name: 'End and send to Claude' }));
+    const end = await box(dockOf(card).getByRole('button', { name: 'End workout' }));
     const keep = await box(dockOf(card).getByRole('button', { name: 'Keep training' }));
     expect(end.width).toBeGreaterThan(dock.width - 2);
     expect(keep.width).toBeGreaterThan(dock.width - 2);
@@ -374,16 +381,14 @@ describe('Specs: Finish card, the buttons are in the dock (A3; FR14)', () => {
   });
 });
 
-describe('Specs: a finished workout has no dock (A3)', () => {
-  it('no card shows a dock once the workout is finished', async () => {
+describe('Specs: a finished workout has nothing left to do (A3)', () => {
+  it('only the first card keeps a dock once the workout is finished: Send to Claude', async () => {
     const v = await openView(plan([ex('Squat', [closed('1'), closed('2')])], [], { finished: true }));
     await settled(v);
-    expect(await v.inView(() => Array.from((globalThis as unknown as Dom).document.querySelectorAll('.dock')).length)).toBe(0);
-    for (const pos of [0, 1]) {
-      await jumpTo(v, pos);
-      await settled(v);
-      await pwExpect(dockOf(cardsOf(v).nth(pos))).toHaveCount(0);
-    }
+    expect(await v.inView(() => Array.from((globalThis as unknown as Dom).document.querySelectorAll('.dock')).map((d) => d.textContent))).toEqual(['Send to Claude']);
+    await jumpTo(v, 1);
+    await settled(v);
+    await pwExpect(dockOf(cardsOf(v).nth(1))).toHaveCount(0);
   });
 });
 

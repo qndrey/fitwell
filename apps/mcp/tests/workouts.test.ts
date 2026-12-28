@@ -64,6 +64,14 @@ describe('strength workouts', () => {
     expect(next.weekSessions).toBeGreaterThanOrEqual(1);
   });
 
+  it('tells the agent what is in the player, not how to reply, and never gives an unknown weight as 0 kg', async () => {
+    const { text } = await call(client, 'start_workout', { name: 'Legs', exercises: [{ id: SQUAT, sets: 3, reps: 5 }] });
+    expect(text).toContain('3×5 (weight not known yet: the person picks it in the player)');
+    expect(text).not.toMatch(/@ 0 kg|nothing more|no summary/);
+    const known = await call(client, 'start_workout', { name: 'Legs', exercises: [{ id: SQUAT, sets: 3, reps: 5, weight_kg: 80 }] });
+    expect(known.text).toContain('3×5 @ 80 kg');
+  });
+
   it('repeats the weight after a missed set, and an explicit weight always wins', async () => {
     await doWorkout(await start({ exercises: [{ id: SQUAT, sets: 2, reps: 5, weight_kg: 100 }] }), (_i, k) => (k === 0 ? 5 : 3));
     const next = await start({ exercises: [{ id: SQUAT, sets: 2, reps: 5 }] });

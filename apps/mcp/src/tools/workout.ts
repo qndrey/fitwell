@@ -421,7 +421,7 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
         'Start a workout now: opens the interactive workout player, where the person logs sets, and saves the workout. Give either a saved template (template_id from list_workout_templates) or exercises ' +
         '(ids from search_exercises) with sets, target reps, weight in kg and rest. Leave weight_kg out to let Fitwell fill it from past sessions ' +
         '(progression rule: add a step when every set hit its reps, repeat after a miss, deload after two). Bodyweight exercises need no weight. ' +
-        'At the end the player sends you a summary. Put any planning notes before calling this tool and write nothing after it, because text under the player makes the chat scroll away from it. ' +
+        'The player shows the plan, the progress and the results, and the person can send the summary to the chat when they are done. ' +
         'cardio adds a warm-up (when "before") or a finisher ("after"). An exercise can carry a note, shown again next time. save_as_template keeps the plan under a name. ' +
         'seconds instead of reps makes a timed exercise (plank, hold). Neighbouring exercises with the same superset letter are done back to back. ' +
         'Heavy barbell compound lifts get warm-up sets automatically (they never count in records); warmup: false turns that off, true adds them to another exercise. ' +
@@ -505,13 +505,13 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
       const lines = exercises.map((e) => {
         const work = e.sets.filter((x) => x.type === 'working');
         const warm = e.sets.length - work.length;
-        const what = e.mode === 'time' ? `${work.length}×${work[0]!.durationSec} s` : `${work.length}×${work[0]!.targetReps}${e.load === 'bodyweight' ? '' : ` @ ${work[0]!.weightKg} kg`}`;
+        const what = e.mode === 'time' ? `${work.length}×${work[0]!.durationSec} s` : `${work.length}×${work[0]!.targetReps}${e.load === 'bodyweight' ? '' : work[0]!.weightKg ? ` @ ${work[0]!.weightKg} kg` : ' (weight not known yet: the person picks it in the player)'}`;
         return `${e.supersetId ? '[superset] ' : ''}${e.exerciseName} ${what}${warm ? ` after ${warm} warm-up sets` : ''}${e.lastTime ? ` (last time ${e.lastTime})` : ''}`;
       });
       const flags = flagsFor(items.map((e) => e.id), await activeInjuries(profile.timeZone));
       const result = json({ workout: await withCoach(toPlan(w, profile.gym, await bestsFor(w), await planContext(w, profile.weightKg)), coaching, w.id), ...(args.save_as_template ? { savedTemplate: args.save_as_template } : {}), ...(flags.length ? { injuryFlags: flags } : {}) });
       const cardioText = cardioBlocks.length ? ` Cardio: ${cardioBlocks.map((b) => `${b.plannedMin} min ${b.activityName} (${b.when === 'before' ? 'warm-up' : 'finisher'})`).join('; ')}.` : '';
-      result.content = [{ type: 'text', text: `Workout "${w.name}" is open in the player (id ${w.id})${programStep ? `, ${programStep.label}` : ''}: ${lines.join('; ')}.${cardioText} The player shows all of this: reply with nothing more, no summary or recap.${flags.length ? ` One exception, in one short sentence: ${flags.map((f) => `${f.exercise} (${f.why})`).join('; ')}. Offer a swap (search_exercises with similar_to); do not diagnose and do not call anything safe.` : ''}` }];
+      result.content = [{ type: 'text', text: `Workout "${w.name}" is open in the player (id ${w.id})${programStep ? `, ${programStep.label}` : ''}: ${lines.join('; ')}.${cardioText}${flags.length ? ` Flagged for an injury the person told Fitwell about: ${flags.map((f) => `${f.exercise} (${f.why})`).join('; ')}. search_exercises with similar_to finds a swap; do not diagnose and do not call anything safe.` : ''}` }];
       return result;
     },
   );

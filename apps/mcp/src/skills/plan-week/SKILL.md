@@ -9,7 +9,7 @@ metadata:
 
 Tools: `show_week`, `get_planning_context`, `search_foods`, `save_meal_plan`, `get_meal_plan`, `show_meal_plan`, `show_grocery_list`, `get_recipes`, `save_recipe`, `import_recipe`, `save_workout_template`, `create_program`.
 
-To check a week, call `show_week`: it shows the workout plan, the meal prep plan and the shopping list on three tabs. For only the meals use `show_meal_plan`, for only the shopping list `show_grocery_list`. Write nothing after a view.
+To check a week, call `show_week`: it shows the workout plan, the meal prep plan and the shopping list on three tabs. For only the meals use `show_meal_plan`, for only the shopping list `show_grocery_list`.
 
 To plan one:
 1. Training: ask how many days and what equipment. Save workouts with `save_workout_template`; for a block of weeks propose `create_program` and create it only when they agree.

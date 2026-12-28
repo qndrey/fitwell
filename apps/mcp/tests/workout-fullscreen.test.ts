@@ -27,7 +27,7 @@ const box = async (l: ReturnType<Opened['frame']['locator']>) => (await l.boundi
 async function onExerciseCard(p: ReturnType<typeof tall>, o: Parameters<typeof openView>[1] = FULL) {
   const v = await openView(p, o);
   await jumpTo(v, 1);
-  await expect.poll(() => counterText(v)).toBe(`2 of ${p.exercises.length + p.cardio.length + 2}`);
+  await expect.poll(() => counterText(v)).toBe(`2 of ${p.exercises.length + p.cardio.length + 1}`);
   await settled(v);
   return v;
 }

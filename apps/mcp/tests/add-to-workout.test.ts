@@ -68,6 +68,19 @@ describe('adding to a workout in progress', () => {
     expect(found.exercises.map((e) => e.id)).toContain('ex:Barbell_Curl');
   });
 
+  it('reorders exercises, a superset as one, and removes one with nothing logged', async () => {
+    await call(client, 'save_workout_template', { name: 'Arms', exercises: [{ id: 'ex:Barbell_Curl', sets: 2, reps: 10, superset: 'a' }, { id: 'ex:Triceps_Pushdown', sets: 2, reps: 12, superset: 'a' }] });
+    const plan = await start();
+    const templates = (await call(client, 'find_exercises_to_add', { workoutId: plan.workoutId })).data.templates as { id: string }[];
+    const full = planOf(await call(client, 'add_to_workout', { workoutId: plan.workoutId, template_id: templates[0]!.id }));
+    const [squat, curl, push] = full.exercises;
+    const moved = planOf(await call(client, 'move_exercise', { workoutId: plan.workoutId, exerciseId: push!.uid, by: -1 }));
+    expect(moved.exercises.map((e) => e.uid)).toEqual([curl!.uid, push!.uid, squat!.uid]);
+    expect((await call(client, 'move_exercise', { workoutId: plan.workoutId, exerciseId: curl!.uid, by: -1 })).isError).toBe(true);
+    const left = planOf(await call(client, 'remove_from_workout', { workoutId: plan.workoutId, exerciseIds: [push!.uid] }));
+    expect(left.exercises.map((e) => [e.uid, e.supersetId])).toEqual([[curl!.uid, undefined], [squat!.uid, undefined]]);
+  });
+
   it('refuses a finished workout and more than the limit', async () => {
     const plan = await start();
     for (let i = 0; i < 18; i++) await call(client, 'add_set', { workoutId: plan.workoutId, exerciseId: plan.exercises[0]!.uid });

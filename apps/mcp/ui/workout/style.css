@@ -181,3 +181,6 @@ html.fullscreen .slide { min-height: 0; overflow-y: auto; overscroll-behavior-y:
 .ovrow .sub .line { display: block; }
 .ovhead { flex-wrap: wrap; }
 .ovhead .planname { flex-basis: 100%; order: 1; }
+.editrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding-bottom: var(--s2); }
+.editrow .move { min-width: var(--h-secondary); font-size: var(--fs-title); }
+.addcancel { justify-self: start; }

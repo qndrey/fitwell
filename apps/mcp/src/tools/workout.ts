@@ -877,8 +877,8 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     server,
     'remove_from_workout',
     {
-      title: 'Take back an addition',
-      description: 'Called by the workout player to undo what was just added: one set (give its id), or whole exercises. Anything already logged stays.',
+      title: 'Remove from a workout',
+      description: 'Called by the workout player to take something out of the workout in progress: one set (give its id), or whole exercises. Anything already logged stays.',
       inputSchema: z.object({ workoutId: z.uuid(), exerciseIds: z.array(z.string().max(20)).min(1).max(MAX_EXERCISES), setId: z.string().max(20).optional() }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       _meta: { ui: { resourceUri: WORKOUT_VIEW_URI, visibility: ['app'] } },
@@ -889,10 +889,42 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
       const chosen = w.exercises.filter((e) => exerciseIds.includes(e.uid ?? ''));
       const logged = chosen.flatMap((e) => e.sets).filter((s) => (setId ? s.id === setId : true) && s.done !== false);
       if (logged.length) return toolError('That is already logged, so it stays.');
-      const exercises = setId
+      const kept = setId
         ? w.exercises.map((e) => (exerciseIds.includes(e.uid ?? '') ? { ...e, sets: e.sets.filter((s) => s.id !== setId) } : e))
         : w.exercises.filter((e) => !exerciseIds.includes(e.uid ?? ''));
+      // A superset of one is no superset.
+      const exercises = kept.map((e) => (e.supersetId && kept.filter((x) => x.supersetId === e.supersetId).length < 2 ? { ...e, supersetId: undefined } : e));
       if (!exercises.length || exercises.some((e) => !e.sets.length)) return toolError('That is all there is of it.');
+      await workouts.saveExercises(workoutId, exercises);
+      return json({ workout: await planOf({ ...w, exercises }) });
+    },
+  );
+
+  registerAppTool(
+    server,
+    'move_exercise',
+    {
+      title: 'Reorder a workout',
+      description: 'Called by the workout player to move an exercise one place earlier (by -1) or later (by 1) in the workout in progress. A superset moves as one.',
+      inputSchema: z.object({ workoutId: z.uuid(), exerciseId: z.string().max(20), by: z.union([z.literal(-1), z.literal(1)]) }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      _meta: { ui: { resourceUri: WORKOUT_VIEW_URI, visibility: ['app'] } },
+    },
+    async ({ workoutId, exerciseId, by }) => {
+      const w = await inProgress(workoutId);
+      if (!w) return toolError('No such workout in progress.');
+      const groups: StoredExercise[][] = [];
+      for (const e of w.exercises) {
+        const last = groups.at(-1);
+        if (e.supersetId && last?.[0]!.supersetId === e.supersetId) last.push(e);
+        else groups.push([e]);
+      }
+      const at = groups.findIndex((g) => g.some((e) => e.uid === exerciseId));
+      if (at < 0) return toolError('No such exercise in this workout.');
+      const to = at + by;
+      if (to < 0 || to >= groups.length) return toolError('It is already at that end.');
+      [groups[at], groups[to]] = [groups[to]!, groups[at]!];
+      const exercises = groups.flat();
       await workouts.saveExercises(workoutId, exercises);
       return json({ workout: await planOf({ ...w, exercises }) });
     },

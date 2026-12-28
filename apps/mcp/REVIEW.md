@@ -50,7 +50,7 @@ The account and its data can stay. Without the secret it can only sign in by ema
 > Example prompts:
 > - "How am I doing?" opens the progress dashboard (`show_dashboard`).
 > - "How did my week go?" opens the weekly review (`show_weekly_review`).
-> - "Start Workout A" opens the workout player with suggested weights (`list_workout_templates`, `start_workout`). Log a set, then "Finish and send to Claude" (`log_set`, `finish_workout`).
+> - "Start Workout A" opens the workout player with suggested weights (`list_workout_templates`, `start_workout`). Log a set, then "Finish workout" (`log_set`, `finish_workout`).
 > - "Same breakfast as yesterday" logs it again (`log_food` with `copy_from`) and shows what's left of today's goals.
 > - "Show my shopping list" opens next week's checklist (`show_grocery_list`).
 > - "Which muscles did I train this month?" opens the muscle map (`show_muscle_map`).
@@ -65,7 +65,7 @@ The account and its data can stay. Without the secret it can only sign in by ema
 
 - **One-liner:** "Track food, training and weight by talking to Claude." Keep the invite in the description and the requirements field rather than here.
 - **Description:** start with what it does (food logging with macros, meal plans and shopping lists, a workout player, progress dashboards). End with: "Sign-up is open; see fitwell.fyi for how to join."
-- **Carousel (MCP App screenshots):** the five PNGs in [directory/](directory/README.md), with their paired prompts.
+- **Carousel (MCP App screenshots):** the five PNGs described in [directory/](directory/README.md), served from fitwell.fyi, with their paired prompts.
 - **Documentation URL:** https://fitwell.fyi (how to join, what it does). **Privacy policy:** https://mcp.fitwell.fyi/privacy. **Support:** hello@fitwell.fyi.
 
 Anyone who signs in from the directory gets a code by email like everyone else; an account is created once the code is typed (see "Open sign-up" in the README).

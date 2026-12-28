@@ -141,10 +141,12 @@ let flushing = false;
 
 /** "1 set", "2 sets" when only sets failed to save, else "1 change", "3 changes": what the header and the announcement say is not saved. */
 function unsavedText(): string {
-  const sets = [...failed].every((k) => k.startsWith('set:'));
+  const sets = [...failed].every((k) => k === 'finish' || k.startsWith('set:')) && !(failed.size === 1 && failed.has('finish'));
   const word = sets ? 'set' : 'change';
-  return `${failed.size} ${word}${failed.size === 1 ? '' : 's'}`;
+  return `${unsavedCount()} ${word}${unsavedCount() === 1 ? '' : 's'}`;
 }
+/** A finish that only waits for the sets before it is not a change of its own. */
+const unsavedCount = () => failed.size - (failed.size > 1 && failed.has('finish') ? 1 : 0);
 /** True while the save of this set (logged, skipped or edited) is failing. */
 const setUnsaved = (ex: PlannedExercise, set: PlannedSet) => failed.has(`set:${set.id}:${ex.uid}`);
 let lastFlushAt = 0;
@@ -217,6 +219,8 @@ function wakeAudio() {
 }
 window.addEventListener('pointerdown', wakeAudio, { capture: true });
 window.addEventListener('keydown', wakeAudio, { capture: true });
+// The network is back: no need to wait for the next try.
+window.addEventListener('online', () => failed.size > 0 && void flush());
 
 function beep(times = 1) {
   if (!audio || audio.state !== 'running') return;
@@ -692,6 +696,9 @@ async function finish() {
     state.summaryFailed = false;
   } else state.finishing = true;
   render();
+  // Tried again now, by this call.
+  const waiting = pending.delete('finish');
+  failed.delete('finish');
   if (pending.size > 0) await flush(); // what is still unsaved gets one more try before the workout is closed
   let summary: FinishSummary | null = null;
   try {
@@ -707,10 +714,27 @@ async function finish() {
   state.summaryNote = summary ? '' : 'Could not load the full summary.'; // the Try again button follows it, so the text does not say it
   state.finished = summary ?? summaryFromPlan();
   state.finishing = false;
+  // Without a network the workout is not closed yet, or closed short of the sets still waiting: finish again once they are through.
+  if ((!reopened || waiting) && (!summary || pending.size > 0)) finishLater(state.plan!.workoutId, !summary);
   render();
   if (reopened) return; // reopened a finished workout: nothing new to tell Claude
   state.plan!.finished = true;
   void sendSummary(summary);
+}
+
+/** Keeps finishing (it is safe to repeat) until every earlier change is saved too, so the server's summary counts them all. */
+function finishLater(workoutId: string, notClosed: boolean) {
+  pending.set('finish', async () => {
+    const res = await app.callServerTool({ name: 'finish_workout', arguments: { workoutId } });
+    if (res.isError) return false;
+    if (state.plan?.workoutId === workoutId) {
+      state.finished = res.structuredContent as unknown as FinishSummary;
+      state.summaryNote = '';
+      state.summaryFailed = false;
+    }
+    return pending.size === 1;
+  });
+  if (notClosed) failed.add('finish');
 }
 
 /** What the plan itself knows, when the server's summary is not available (or not here yet): time, volume, the sets that were logged and the cardio. */
@@ -728,7 +752,7 @@ function summaryFromPlan(): FinishSummary {
 async function sendSummary(summary: FinishSummary | null) {
   if (!hasChat()) return; // nobody to tell here: the workout is saved, and the summary card shows what was done
   const prs = summary?.exercises.filter((e) => e.personalRecord).map((e) => `${e.name}: ${e.personalRecord}`) ?? [];
-  const unsaved = failed.size > 0 ? ` ${failed.size} change${failed.size === 1 ? ' was' : 's were'} not saved to Fitwell.` : '';
+  const unsaved = failed.size > 0 ? ` ${unsavedCount()} change${unsavedCount() === 1 ? ' was' : 's were'} not saved to Fitwell.` : '';
   const text = summary
     ? `I finished my workout "${state.plan!.name}" in ${summary.minutes} min (volume ${summary.volumeKg} kg). ${summary.exercises.map((e) => `${e.name}: ${e.done}${e.effort ? ` (effort: ${e.effort})` : ''}${e.notes ? ` (note: ${e.notes})` : ''}`).join('; ')}.${summary.cardio?.length ? ` Cardio: ${summary.cardio.map((c) => `${c.minutes} min ${c.activity}${c.distanceKm ? ` ${kg(c.distanceKm)} km` : ''}`).join('; ')}.` : ''}${prs.length ? ` Personal records: ${prs.join('; ')}.` : ''}${muscleSetsText(state.plan!) ? ` Muscles: ${muscleSetsText(state.plan!)}.` : ''}${unsaved}`
     : `I finished my workout. ${progressText()}${unsaved}`;
@@ -1962,7 +1986,7 @@ function summaryBody(): Child[] {
               'Send again',
             ),
         ),
-      state.sendFailed && h('p', { className: 'muted small' }, failed.size === 0 ? 'Your workout is saved.' : `${failed.size} change${failed.size === 1 ? ' was' : 's were'} not saved to Fitwell.`),
+      state.sendFailed && h('p', { className: 'muted small' }, failed.size === 0 ? 'Your workout is saved.' : `${unsavedCount()} change${unsavedCount() === 1 ? ' was' : 's were'} not saved to Fitwell.`),
     ),
   ];
 }
@@ -2911,9 +2935,11 @@ function updateClocks() {
 
 // Once a second: update the clocks, and notice a rest or a hold that ran out. Times are absolute, so a throttled tab catches up.
 function tick() {
-  if (!state.plan || state.finished) return;
+  if (!state.plan) return;
   const now = Date.now();
+  // Also after finishing: a set logged without a network is still waiting.
   if (failed.size > 0 && now - lastFlushAt > 15_000) void flush();
+  if (state.finished) return;
   if (state.straight && state.straight.until <= now) {
     state.straight = null;
     render();

@@ -403,6 +403,27 @@ describe('Specs: Finish card rule 5, read-only after finish (P8.6; FR17, AC16)',
 });
 
 describe('Specs: Honest saving (P8.7; FR16, AC9)', () => {
+  it('keeps saving after a finish without a network, and finishes on the server once it is back', async () => {
+    let offline = true;
+    const refused = { content: [{ type: 'text', text: 'no' }], isError: true };
+    const p = plan([ex('Squat', [set('1')])]);
+    const v = await openView(p, { tools: (name) => (offline && (name === 'log_set' || name === 'finish_workout') ? refused : finishWith(true)(name)) });
+    await jumpTo(v, 1);
+    await wait(LOCK);
+    await btn(cardsOf(v).nth(1), 'Log set').click();
+    await pwExpect(v.frame.getByText(/1 set not saved\./).first()).toBeVisible();
+    await jumpTo(v, total(p) - 1);
+    await wait(LOCK);
+    await btn(finishCard(v), /^(Finish|End)/).click();
+    await pwExpect(finishCard(v)).toContainText('Workout finished');
+    offline = false;
+    const before = v.calls.length;
+    await v.frame.locator('body').evaluate(() => (globalThis as unknown as EventTarget).dispatchEvent(new Event('online')));
+    await pwExpect(v.frame.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await pwExpect(finishCard(v)).toContainText('34 min');
+    expect(v.calls.slice(before).map((c) => c.name).filter((n) => n === 'log_set' || n === 'finish_workout')).toEqual(['log_set', 'finish_workout']);
+  });
+
   it('shows "1 set not saved. Try again." only while a save is failing, and Try again clears it once it works', async () => {
     let fail = true;
     const p = plan([ex('Squat', [set('1'), set('2')])]);

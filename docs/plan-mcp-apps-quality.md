@@ -2,9 +2,9 @@
 
 Nothing here is built except step 0. Each item gets a yes or no from evidence before any feature work.
 
-## 0. App check (built, temporary)
+## 0. App check (done, removed)
 
-Ask Claude to "check what this app supports" (`check_app_support`). Tap **Try** on each row, then **Send results to chat**. Do it in each app used: phone, desktop, web, and ChatGPT. After "Tell the chat what is on screen", ask "what is the code word?".
+A temporary tool (`check_app_support`, PR #169) tried each feature on a real device. To check another app, bring it back from that commit.
 
 Record the answers here:
 
@@ -22,8 +22,6 @@ Record the answers here:
 | Drag with a finger | In full screen only; in the chat the swipe scrolls it | | |
 
 So on the phone: no picture-in-picture rest timer and no answers from the model inside a card. Scanning a barcode in the food view is possible. Voice logging would need the recording transcribed on the server.
-
-Remove the tool, the view and this step once the table is full, and before a directory submission.
 
 ## 1. Quality of what exists (first)
 

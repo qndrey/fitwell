@@ -68,7 +68,7 @@ export function batchCooking(items: PlannedItem[]) {
   }
   return [...by.values()]
     .filter((b) => b.meals.length >= 2)
-    .map((b) => ({ recipe: b.name, cookServings: b.servings, meals: b.meals, ingredients: [...b.ingredients].map(([name, g]) => ({ name, grams: r0(g) })).sort((x, y) => y.grams - x.grams) }));
+    .map((b) => ({ recipe: b.name, cookServings: Math.round(b.servings * 10) / 10, meals: b.meals, ingredients: [...b.ingredients].map(([name, g]) => ({ name, grams: r0(g) })).sort((x, y) => y.grams - x.grams) }));
 }
 
 export function registerPlanningTools(server: McpServer, deps: FoodDeps & { plans: PlanData; households: HouseholdData }) {

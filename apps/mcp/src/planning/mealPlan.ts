@@ -34,7 +34,23 @@ async function checked(deps: MealPlanDeps, week: string, items: PlannedItem[]) {
   return checkPlan(weekDaysOf(week), items, await deps.data.goals(), profile.diet.allergies, profile.diet.dislikes);
 }
 
-const warningText = (w: Warning) => `${w.kind === 'allergy' ? (w.trace ? 'ALLERGY (may contain traces)' : 'ALLERGY') : 'Disliked food'}: ${w.item} (${weekdayOf(w.day)} ${w.slot}) ${w.trace ? 'may contain traces of' : 'contains'} ${w.matches.join(', ')}.`;
+/** Every allergy on its own line; a disliked food once, with all its meals: "Disliked food: Pasta (Tue, Thu dinner) contains olives." */
+function warningTexts(warnings: Warning[]): string[] {
+  const allergies = warnings
+    .filter((w) => w.kind === 'allergy')
+    .map((w) => `${w.trace ? 'ALLERGY (may contain traces)' : 'ALLERGY'}: ${w.item} (${weekdayOf(w.day)} ${w.slot}) ${w.trace ? 'may contain traces of' : 'contains'} ${w.matches.join(', ')}.`);
+  const dislikes = new Map<string, { item: string; matches: string; days: Map<string, string[]> }>();
+  for (const w of warnings.filter((x) => x.kind === 'dislike')) {
+    const matches = w.matches.join(', ');
+    const key = `${w.item}|${matches}`;
+    const at = dislikes.get(key) ?? { item: w.item, matches, days: new Map<string, string[]>() };
+    const days = at.days.get(w.slot) ?? [];
+    if (!days.includes(weekdayOf(w.day))) days.push(weekdayOf(w.day));
+    at.days.set(w.slot, days);
+    dislikes.set(key, at);
+  }
+  return [...allergies, ...[...dislikes.values()].map((d) => `Disliked food: ${d.item} (${[...d.days].map(([slot, days]) => `${days.join(', ')} ${slot}`).join('; ')}) contains ${d.matches}.`)];
+}
 
 /** The week as the view draws it; null when there is no plan for it. */
 export async function buildMealPlan(deps: MealPlanDeps, week: string, now: Date = new Date()): Promise<MealPlanView | null> {
@@ -50,7 +66,7 @@ export async function buildMealPlan(deps: MealPlanDeps, week: string, now: Date 
       day,
       weekday: weekdayOf(day),
       past: day < today,
-      meals: plan.items.flatMap((i, index) => (i.day === day ? [{ index, slot: i.slot, name: i.name, kind: i.kind, servings: i.kind === 'recipe' ? (i.servings ?? 1) : null, kcal: r0(i.kcal), protein: r0(i.protein), logged: i.loggedAt !== undefined }] : [])),
+      meals: plan.items.flatMap((i, index) => (i.day === day ? [{ index, slot: i.slot, name: i.name, kind: i.kind, servings: i.kind === 'recipe' ? Math.round((i.servings ?? 1) * 100) / 100 : null, kcal: r0(i.kcal), protein: r0(i.protein), logged: i.loggedAt !== undefined }] : [])),
       totals: c ? { kcal: c.totals.kcal, protein: c.totals.protein } : null,
       status: { kcal: c?.status.kcal ?? null, protein: c?.status.protein ?? null },
       vsGoal: { kcal: c?.vsGoal.kcal ?? null, protein: c?.vsGoal.protein ?? null },
@@ -68,7 +84,7 @@ export async function buildMealPlan(deps: MealPlanDeps, week: string, now: Date 
     goals: { kcal: goals?.kcal ?? null, proteinG: goals?.proteinG ?? null },
     days,
     ...(info ? { household: { members: info.members.map((m) => ({ label: m.nickname ?? m.email ?? 'member', portion: m.portion, you: m.you })) } } : {}),
-    warnings: check.warnings.map(warningText),
+    warnings: warningTexts(check.warnings),
     problems: check.problems.filter((p) => !/^(ALLERGY|Disliked food)/.test(p)),
     recipes,
   };

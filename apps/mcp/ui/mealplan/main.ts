@@ -164,11 +164,14 @@ function draw() {
   }
   const goals = [p.goals.kcal !== null ? `${n(p.goals.kcal)} kcal` : null, p.goals.proteinG !== null ? `${n(p.goals.proteinG)} g protein` : null].filter(Boolean).join(' · ');
   const last = p.days[6]!.day;
+  const allergies = p.warnings.filter((w) => w.startsWith('ALLERGY'));
   const parts: (Node | null | false)[] = [
     h('header', {}, h('h1', {}, 'Meal plan'), h('span', { className: 'muted small' }, `${fmtDay(p.weekStart, false)} to ${fmtDay(last, false)}${goals ? ` · goal ${goals} a day` : ''}`)),
     state.error ? h('p', { className: 'error', role: 'alert' }, state.error) : null,
     p.household ? h('p', { className: 'muted small' }, `Follows your household's plan, for ${p.household.members.map((x) => `${x.you ? 'you' : x.label} (${x.portion})`).join(', ')}. Changing a meal makes this week yours alone.`) : null,
-    p.warnings.length > 0 ? h('section', { className: 'warn', role: 'alert', 'aria-label': 'Allergies and dislikes' }, ...p.warnings.map((w) => h('span', {}, w))) : null,
+    // An allergy is a warning; a dislike is only worth knowing.
+    allergies.length > 0 ? h('section', { className: 'warn', role: 'alert', 'aria-label': 'Allergies' }, ...allergies.map((w) => h('span', {}, w))) : null,
+    ...p.warnings.filter((w) => !allergies.includes(w)).map((w) => h('p', { className: 'muted small' }, w)),
     ...p.days.map((d) => dayCard(p, d)),
     p.problems.length > 0 ? h('section', { className: 'card', 'aria-label': 'Notes' }, h('h2', {}, 'Notes'), ...grouped(p.problems, p).map((x) => h('p', { className: 'muted small' }, x))) : null,
     hasChat(app) && h(

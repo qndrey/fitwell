@@ -64,7 +64,7 @@ const extrasFor = (per100g: Extras | undefined, grams: number) => {
 };
 
 /** Allergy matches for one food: its name against the person's words, and a packaged product's allergen tags. */
-function allergyNotes(name: string, terms: string[], food: { allergens?: string[]; traces?: string[] }): string[] {
+export function allergyNotes(name: string, terms: string[], food: { allergens?: string[]; traces?: string[] }): string[] {
   if (!terms.length) return [];
   const out: string[] = [];
   const byName = termsIn(name, terms);

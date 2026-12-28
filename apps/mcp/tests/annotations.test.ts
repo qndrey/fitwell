@@ -46,7 +46,7 @@ const DESTRUCTIVE = [
 ];
 
 /** Tools that reach outside Fitwell: Open Food Facts, a web page, or an email to someone else. */
-const OPEN_WORLD = ['search_foods', 'lookup_barcode', 'import_recipe'];
+const OPEN_WORLD = ['search_foods', 'lookup_barcode', 'import_recipe', 'today_find_barcode', 'today_log_barcode'];
 
 async function listTools() {
   const { env } = createTestEnv();

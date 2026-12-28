@@ -5,11 +5,18 @@ import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
 import { textButton } from '../shared/icons';
 import { hasChat } from '../shared/chat';
+import { scanCard } from './scan';
 
 const state = { today: null as TodayView | null, error: '', busy: new Set<string>() };
 
 const root = document.getElementById('app')!;
 const app = new App({ name: 'Fitwell today', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
+
+const scan = scanCard(app, (data) => {
+  const today = data.today as TodayView | undefined;
+  if (today) state.today = today;
+  render();
+});
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -87,6 +94,7 @@ function draw() {
     state.error ? h('p', { className: 'error', role: 'alert' }, state.error) : null,
     left(t),
     t.planned.length > 0 ? h('section', { className: 'card', 'aria-label': 'Planned meals' }, h('h2', {}, 'Planned'), h('ul', { className: 'rows' }, ...t.planned.map(meal))) : null,
+    scan.element,
     t.quickAdd.length > 0
       ? h('section', { className: 'card', 'aria-label': 'Log again' }, h('h2', {}, 'Log again'), h('p', { className: 'muted small' }, 'Foods you eat often, with the amount you had last time.'), h('ul', { className: 'rows' }, ...t.quickAdd.map(again)))
       : null,
@@ -165,6 +173,10 @@ app.ontoolresult = (result) => {
     state.error = 'Today could not be opened. Claude will explain why.';
     render();
   }
+};
+app.onteardown = () => {
+  scan.stop();
+  return {};
 };
 app.onhostcontextchanged = (ctx) => {
   applyHost(ctx);

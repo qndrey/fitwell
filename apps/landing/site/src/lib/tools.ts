@@ -722,6 +722,8 @@ export const UNLISTED_TOOLS: string[] = [
   "remove_from_workout",
   "move_exercise",
   "remove_logged_food",
+  "today_find_barcode",
+  "today_log_barcode",
   "get_week_data",
   "set_grocery_checked",
   "get_dashboard_data",

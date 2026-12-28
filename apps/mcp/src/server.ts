@@ -132,7 +132,7 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerStreakTools(server, { data, workouts, body, achievements });
   registerCelebrationTools(server, { data, workouts, body, achievements });
   registerDeleteTool(server, { data, workouts, body, plans, injuries });
-  registerTodayTools(server, { data, plans, workouts, body, coaching });
+  registerTodayTools(server, { off: deps.off, data, plans, workouts, body, coaching });
   registerMealPlanTools(server, { data, plans, households });
   registerWeekTools(server, { off: deps.off, data, plans, households, workouts, programs });
   registerFriendTools(server, friends, nicknames);

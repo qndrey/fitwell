@@ -69,6 +69,17 @@ export function validatePlugin(manifest: unknown, mcp: unknown, assetExists: (pa
     const server = isObj(s) ? s : {};
     if (server.type !== 'streamable-http') errors.push(`mcp.json ${name}: type must be streamable-http`);
     if (typeof server.url !== 'string' || !server.url.startsWith('https://')) errors.push(`mcp.json ${name}: url must be https://`);
+    // The portal wants the OAuth endpoints and the client mode here even though the server publishes them (https://developers.openai.com/plugins/build/plugins).
+    const oa = isObj(server.extensions) && isObj(server.extensions['com.openai']) ? server.extensions['com.openai'] : {};
+    const auth = isObj(oa.auth) ? oa.auth : {};
+    if (auth.type === 'oauth' || auth.type === 'mixed') {
+      const mode = isObj(auth.client) ? auth.client.mode : undefined;
+      if (mode !== 'dcr' && mode !== 'cimd' && mode !== 'provided') errors.push(`mcp.json ${name}: auth.client.mode must be dcr, cimd or provided`);
+      for (const k of ['authorizationUrl', 'tokenUrl', ...(mode === 'dcr' ? ['registrationUrl'] : [])]) {
+        if (typeof auth[k] !== 'string' || !auth[k].startsWith('https://')) errors.push(`mcp.json ${name}: auth.${k} must be an https:// URL`);
+      }
+      if (isObj(auth.client) && 'clientSecret' in auth.client) errors.push(`mcp.json ${name}: no client secret in the package`);
+    }
     if (server.headers !== undefined) errors.push(`mcp.json ${name}: no headers (tokens must not be in the package)`);
   }
   return errors;

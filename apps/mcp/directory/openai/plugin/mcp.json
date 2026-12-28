@@ -6,7 +6,13 @@
       "url": "https://mcp.fitwell.fyi/mcp",
       "extensions": {
         "com.openai": {
-          "auth": { "type": "oauth" }
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://mcp.fitwell.fyi/authorize",
+            "tokenUrl": "https://mcp.fitwell.fyi/oauth/token",
+            "registrationUrl": "https://mcp.fitwell.fyi/oauth/register",
+            "client": { "mode": "dcr" }
+          }
         }
       }
     }

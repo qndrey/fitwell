@@ -1,4 +1,4 @@
-// The finished report (the last card): only what is worth reading, the muscles as a ranked list with an upright figure beside it,
+// The finished report (the first card, once the workout is finished): only what is worth reading, the muscles as a ranked list with an upright figure beside it,
 // one line on what is next and a link to ask for the next workout. The built view runs in a real Chromium inside an
 // iframe and the test page plays the MCP Apps host (tests/support/workoutHost.ts).
 import { expect as pwExpect } from 'playwright/test';
@@ -25,7 +25,7 @@ const PUSH = [
 const finished = () => plan([ex('Bench Press', [closed('1'), closed('2')], { notes: 'Felt heavy' })], [], { finished: true });
 const report = async (extra: Record<string, unknown> = {}, o: Parameters<typeof openView>[1] = {}) => {
   const v = await openView(finished(), { tools: summary(extra), ...o });
-  const card = cardsOf(v).last();
+  const card = cardsOf(v).first();
   await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
   await pwExpect(card).not.toContainText('Loading the summary…');
   return { v, card };
@@ -108,7 +108,7 @@ describe('the muscles of the report', () => {
       tools: summary({ muscles: PUSH }),
       noWebGL: true,
     });
-    const card = cardsOf(v).last();
+    const card = cardsOf(v).first();
     await pwExpect(rows(card)).toHaveCount(4);
     await pwExpect(card.locator('.figure')).toHaveCount(0);
   });
@@ -126,15 +126,15 @@ describe('the rest of the report', () => {
     expect(v.messages).toHaveLength(0); // an opened old report tells Claude nothing
   });
 
-  it('says what is next in one line, with a link to ask for the next workout and no dock', async () => {
+  it('says what is next in one line, with a link to ask for the next workout, and only Send to Claude in the dock', async () => {
     const { v, card } = await report({ muscles: PUSH, next: NEXT });
-    await pwExpect(card.locator('.next-line')).toHaveText('Next Chest and triceps worked hardest. Hamstrings is due.');
-    await pwExpect(card.locator('.dock')).toHaveCount(0); // a finished workout has no dock
+    await pwExpect(card.locator('.next-line')).toHaveText('Worked hardest: chest and triceps. Due next: hamstrings.');
+    await pwExpect(card.locator('.dock')).toHaveText('Send to Claude');
     const link = card.getByRole('button', { name: 'Plan my next workout' });
     await pwExpect(link).toBeVisible();
     await link.click();
     await expect.poll(() => v.messages.length).toBe(1);
-    expect(v.messages[0]).toBe('Plan my next workout. I just worked chest and triceps hard. Hamstrings is due.');
+    expect(v.messages[0]).toBe('Plan my next workout. I just worked chest and triceps hard. Due next: hamstrings.');
   });
 
   it('says nothing about next when there is nothing to say, and the link stays', async () => {
@@ -151,14 +151,17 @@ describe('on a host with no chat behind it (the Telegram Mini App)', () => {
     const { v, card } = await report({ muscles: PUSH, next: NEXT }, NO_CHAT);
     await pwExpect(card.locator('.next-line')).toBeVisible();
     await pwExpect(card.getByRole('button', { name: 'Plan my next workout' })).toHaveCount(0);
+    await pwExpect(card.locator('.dock')).toHaveCount(0);
     expect(v.messages).toHaveLength(0);
   });
 
   it('says to change the plan in Claude or ChatGPT instead of asking Claude, and keeps the chat link on every other host', async () => {
     const v = await openView(plan([ex('Bench Press', [closed('1'), closed('2')])]), NO_CHAT);
+    await v.frame.getByRole('button', { name: 'Edit workout' }).click();
     await pwExpect(cardsOf(v).first()).toContainText('To change the plan, use Fitwell in Claude or ChatGPT.');
     await pwExpect(cardsOf(v).first()).not.toContainText('Ask Claude');
     const normal = await openView(plan([ex('Bench Press', [closed('1'), closed('2')])]));
+    await normal.frame.getByRole('button', { name: 'Edit workout' }).click();
     await pwExpect(cardsOf(normal).first()).toContainText('Ask Claude to change the plan.');
   });
 });

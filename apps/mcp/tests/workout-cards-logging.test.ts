@@ -60,7 +60,7 @@ const freeze = async (v: Opened) => {
 async function onStep(p: WorkoutPlan, k: number, o: HostOptions = {}) {
   const v = await openView(p, o);
   await jumpTo(v, k + 1);
-  await expect.poll(() => counterText(v)).toBe(`${k + 2} of ${p.exercises.length + p.cardio.length + 2}`);
+  await expect.poll(() => counterText(v)).toBe(`${k + 2} of ${p.exercises.length + p.cardio.length + 1}`);
   await settled(v);
   return { v, card: cardOf(v, k) };
 }
@@ -469,7 +469,7 @@ describe('Specs: Edit and re-open (P5.5; AC3)', () => {
 
     const v = await openView(plan([e], [], { finished: true }));
     await jumpTo(v, 1);
-    await expect.poll(() => counterText(v)).toBe('2 of 3');
+    await expect.poll(() => counterText(v)).toBe('2 of 2');
     const card = cardOf(v, 0);
     await rowOf(card, '1').click({ force: true });
     await pwExpect(saveBtn(card)).toHaveCount(0);
@@ -539,11 +539,11 @@ describe('Specs: Rest rule 1 (P5.6; AC2)', () => {
     const { v, card } = await onStep(plan([squat3(), bench()]), 0);
     await logBtn(card).click();
     await jumpTo(v, 2);
-    await expect.poll(() => counterText(v)).toBe('3 of 4');
+    await expect.poll(() => counterText(v)).toBe('3 of 3');
     const chip = v.frame.getByText(/^Rest \d+:\d\d · Squat/);
     await pwExpect(chip).toBeVisible();
     await v.frame.getByRole('button', { name: 'Go', exact: true }).click();
-    await expect.poll(() => counterText(v)).toBe('2 of 4');
+    await expect.poll(() => counterText(v)).toBe('2 of 3');
   });
 });
 
@@ -654,7 +654,7 @@ describe('Specs: Rest rules 4 and 5 (P5.8; AC20)', () => {
     const { v, card } = await onStep(plan([squat3(), bench()]), 0, { clock: true });
     await logBtn(card).click();
     await jumpTo(v, 2);
-    await expect.poll(() => counterText(v)).toBe('3 of 4');
+    await expect.poll(() => counterText(v)).toBe('3 of 3');
     const read = () =>
       v.inView(() => {
         const d = globalThis as unknown as Dom;
@@ -725,18 +725,18 @@ describe('Swipe effect while the track is dragged', () => {
     await dragTo(v, 1.3);
     const slideIsPlain = await cardsOf(v).nth(1).evaluate((el) => {
       const slide = (el as unknown as { parentElement: { style: { transform: string }; className: string } }).parentElement;
-      return slide.className === 'slide' && slide.style.transform === '';
+      return slide.className.split(' ')[0] === 'slide' && slide.style.transform === '';
     });
     expect(slideIsPlain).toBe(true);
     await expect
       .poll(() => trackOf(v).evaluate((el) => { const t = el as unknown as { scrollLeft: number; clientWidth: number }; return Math.round(Math.abs(t.scrollLeft - t.clientWidth)); }), { timeout: 5000 })
       .toBeLessThanOrEqual(2);
-    expect(await counterText(v)).toBe('2 of 4');
+    expect(await counterText(v)).toBe('2 of 3');
   });
 
   it('the strip and the counter move as soon as a jump starts, not when the scroll has finished', async () => {
     const v = await openView(plan([ex('Squat', [set('1')]), ex('Bench Press', [set('1')]), ex('Pullups', [set('1')])]));
-    await expect.poll(() => counterText(v)).toBe('1 of 5');
+    await expect.poll(() => counterText(v)).toBe('1 of 4');
     await v.frame.getByRole('button', { name: /^Pullups,/ }).click();
     const seen = await trackOf(v).evaluate((el) => {
       const t = el as unknown as { scrollLeft: number; clientWidth: number; ownerDocument: { querySelectorAll(s: string): Iterable<{ className: string }> } };
@@ -745,7 +745,7 @@ describe('Swipe effect while the track is dragged', () => {
     });
     expect(seen.current).toBe(3);
     expect(seen.left).toBeLessThan(3);
-    await expect.poll(() => counterText(v)).toBe('4 of 5');
+    await expect.poll(() => counterText(v)).toBe('4 of 4');
   });
 
   it('with reduced motion the cards are not transformed while dragging', async () => {

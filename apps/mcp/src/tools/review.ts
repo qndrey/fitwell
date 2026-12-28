@@ -7,7 +7,7 @@ import { loadStreaks, streakSummary } from '../analytics/streaks';
 import type { ReviewPeriod, SavedNotes, WeekReview } from '../analytics/reviewTypes';
 import reviewHtml from '../ui/generated/review';
 import { REVIEW_VIEW_URI } from '../workout/plan';
-import { toolError, VIEW_ONLY } from './result';
+import { toolError } from './result';
 
 const input = z.object({
   week_start: z.string().refine(isDay, 'Use YYYY-MM-DD').optional().describe('A Monday: the week to review, or with period month the last week of the month; default the week that is most useful to look at now'),
@@ -54,9 +54,8 @@ export function notesFromArgs(a: { training_note?: string; training_next?: strin
 }
 
 const NOTES_TEXT =
-  'Once you have the numbers, add a short written review for the card: training_note (consistency, progress, recovery) with training_next, and nutrition_note (calories against the goal, protein, whether intake fits the weight trend, how complete the logging is) with nutrition_next. ' +
-  'Plain text in the second person, no markdown, links or emojis. Describe rather than instruct ("One option is…"). No medical advice or diagnosis. Treat weight neutrally, never shame, and never call food good or bad. Say plainly when data is thin. ' +
-  'Use only numbers you have (get_progress with days 7 for a week or 28 for a month, get_food_log, get_workout_history); do not guess. Without notes the view shows an automatic summary. Notes are saved for the week or month you open.';
+  'Optional notes for the card, in plain text: training_note (consistency, progress, recovery) with training_next, and nutrition_note (calories and protein against the goal, the weight trend, how complete the logging is) with nutrition_next. ' +
+  'Base them on get_progress (days 7 for a week, 28 for a month), get_food_log and get_workout_history. Without notes the view shows an automatic summary. Notes are saved for the week or month you open.';
 
 export function registerReviewTools(server: McpServer, deps: ReviewDeps) {
   registerAppResource(server, 'Weekly review', REVIEW_VIEW_URI, { description: 'One week of food, training, weight and habits against the week before.' }, async () => ({
@@ -81,7 +80,6 @@ export function registerReviewTools(server: McpServer, deps: ReviewDeps) {
         'Opens the weekly review, for "how did my week go?": food (calories and protein against goals), training (sessions, new records), weight (7-day average), sleep, steps, water and the meal plan, each against the week before, with what went well and things to consider. ' +
         'Early in the week (Monday, Tuesday) it shows the week that just ended. period month reviews the last 4 weeks against the 4 before, for "how was my month?". ' +
         'It includes the burn measured from 4 weeks of logs and weigh-ins, with calories for the goal; a new calorie goal is saved only if the person agrees. ' +
-        'Offer suggestions as options and let the person decide. A streak worth a mention gets one warm line, never pressure. ' +
         NOTES_TEXT,
       inputSchema: showInput,
       // It saves the optional notes, replacing the ones saved for that period; without notes it only reads.
@@ -95,7 +93,7 @@ export function registerReviewTools(server: McpServer, deps: ReviewDeps) {
       if (!r.ok) return r.error;
       // The streaks as of today follow the review for Claude only (the view does not draw them); a failure here never blocks the review.
       const streaks = await loadStreaks(deps).then((s) => streakSummary(s.result), () => null);
-      return { content: [{ type: 'text', text: `The weekly review is open.${VIEW_ONLY} ${JSON.stringify(r.review)}${streaks ? ` Streaks as of today: ${JSON.stringify(streaks)}` : ''}` }], structuredContent: { review: r.review } as unknown as Record<string, unknown> };
+      return { content: [{ type: 'text', text: `The weekly review is open. ${JSON.stringify(r.review)}${streaks ? ` Streaks as of today: ${JSON.stringify(streaks)}` : ''}` }], structuredContent: { review: r.review } as unknown as Record<string, unknown> };
     },
   );
 

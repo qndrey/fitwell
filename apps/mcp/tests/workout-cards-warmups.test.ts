@@ -19,7 +19,7 @@ const squat = (warmups: PlannedSet[]) => ex('Squat', [...warmups, set('1', { wei
 async function onStep(p: WorkoutPlan, k = 0) {
   const v = await openView(p);
   await jumpTo(v, k + 1);
-  await expect.poll(() => counterText(v)).toBe(`${k + 2} of ${p.exercises.length + p.cardio.length + 2}`);
+  await expect.poll(() => counterText(v)).toBe(`${k + 2} of ${p.exercises.length + p.cardio.length + 1}`);
   await settled(v);
   return { v, card: cardOf(v, k) };
 }

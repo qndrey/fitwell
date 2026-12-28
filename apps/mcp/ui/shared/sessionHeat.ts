@@ -28,9 +28,8 @@ export interface SessionMuscle {
   sets: number;
 }
 
-/** A hex colour for each muscle that took sets, by the share of the top one; the rest keep the skin on the figure. */
-export function sessionColours(muscles: SessionMuscle[], dark: boolean): Map<string, number> {
-  const top = Math.max(0, ...muscles.map((m) => m.sets));
+/** A hex colour for each muscle that took sets, by the share of the top one (or of `top`, the most a workout in progress will give); the rest keep the skin on the figure. */
+export function sessionColours(muscles: SessionMuscle[], dark: boolean, top = Math.max(0, ...muscles.map((m) => m.sets))): Map<string, number> {
   return new Map(muscles.filter((m) => m.sets > 0).map((m) => [m.muscle, sessionColour(sessionLevel(m.sets, top), dark)]));
 }
 

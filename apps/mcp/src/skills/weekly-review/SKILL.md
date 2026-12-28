@@ -10,7 +10,7 @@ metadata:
 Tools: `get_progress`, `show_weekly_review`, `show_dashboard`, `show_lift_progress`, `show_muscle_map`, `suggest_targets`, `set_goals`, `get_streaks`, `set_streak_freeze`, `show_celebration`.
 
 1. Read the numbers first with `get_progress` (days 7 for a week, 28 for a month).
-2. Open `show_weekly_review` (period month for a month) with short Training notes and Nutrition notes: training_note, training_next, nutrition_note, nutrition_next. Say anything you need to before opening it and write nothing after it.
+2. Open `show_weekly_review` (period month for a month) with short Training notes and Nutrition notes: training_note, training_next, nutrition_note, nutrition_next.
 3. When there are a few weeks of food logs and weigh-ins, compare the goal with the measured burn: `suggest_targets` with expenditure_kcal. Call `set_goals` only after the person agrees.
 
 The notes:

@@ -16,7 +16,10 @@ import {
   nextPlatesText,
   nextTarget,
   openGroups,
-  sendPreview,
+  bestToday,
+  muscleProgress,
+  noWeightYet,
+  targetValues,
   openingCard,
   plateText,
   setName,
@@ -264,7 +267,7 @@ describe('Specs: Overview (FR4, FR15, AC1)', () => {
 
   it('a cardio row says what is planned, or what was logged once done, and nothing when skipped', () => {
     const o = buildOverview(plan([ex('Squat', [set('1')])], [cardio('a', 'before', { plannedMin: 10, plannedKm: 1.5 }), cardio('b', 'after', { done: true, minutes: 12, distanceKm: 2 }), cardio('c', 'after', { skipped: true }), cardio('d', 'after', { plannedMin: 8 })]));
-    expect(o.rows.filter((r) => r.name.startsWith('Cardio')).map((r) => r.todayTarget)).toEqual(['10 min · 1.5 km', '12 min · 2 km', undefined, '8 min']);
+    expect(o.rows.filter((r) => r.name.startsWith('Cardio')).map((r) => r.result ?? r.todayTarget)).toEqual(['10 min · 1.5 km', '12 min · 2 km', undefined, '8 min']);
   });
 
   it('exerciseCount excludes cardio blocks and rows cover every step in order', () => {
@@ -291,13 +294,13 @@ describe('Specs: Overview (FR4, FR15, AC1)', () => {
     expect(o.rows[0]?.todayTarget).toBe('5 × 87.5 kg');
   });
 
-  it('a row shows the last-time line only when formatLastTime parses the text', () => {
-    const parsed = ex('Squat', [set('1')], { lastTime: '5 @ 80, 5 @ 80, 4 @ 80 kg (2026-10-09)' });
+  it('a row shows the last-time line only when formatLastTime parses the text and the target does not already say what it adds', () => {
+    const parsed = ex('Squat', [set('1', { weightKg: 75 })], { lastTime: '5 @ 80, 5 @ 80, 4 @ 80 kg (2026-10-09)' });
     const odd = ex('Plank', [set('1')], { lastTime: 'held a while' });
     const none = ex('Row', [set('1')]);
     const o = buildOverview(plan([parsed, odd, none]));
     expect(o.rows[0]?.lastTime).toBe('Last time (9 Oct): 5, 5, 4 × 80 kg');
-    const grouped = buildOverview(plan([ex('Bench', [set('1')], { lastTime: '3×5 @ 60 kg (2026-10-09)' })]));
+    const grouped = buildOverview(plan([ex('Bench', [set('1', { weightKg: 60 })], { lastTime: '3×5 @ 60 kg (2026-10-09)' })]));
     expect(grouped.rows[0]?.lastTime).toBe('Last time (9 Oct): 5, 5, 5 × 60 kg');
     expect(o.rows[1]?.lastTime).toBeUndefined();
     expect(o.rows[2]?.lastTime).toBeUndefined();
@@ -708,7 +711,7 @@ describe('Specs: Supersets, one round count (A9), supersetRound', () => {
   });
 });
 
-describe('Specs: Finish card before finishing (A10), grouped lines and the preview', () => {
+describe('Specs: What is skipped and not done (A10), grouped lines', () => {
   const steps = stepsOf(plan([
     ex('Squat', [set('w1', { warmup: true }), closed('1', { reps: 5, weightKg: 100 }), set('2'), set('3')]),
     ex('Pullups', [skipped('1'), skipped('2')], { bodyweight: true }),
@@ -719,11 +722,32 @@ describe('Specs: Finish card before finishing (A10), grouped lines and the previ
     expect(openGroups(steps, 'notDone', false)).toEqual(['Squat: 2 sets', 'Row']);
     expect(openGroups(steps, 'skipped', true)).toEqual(['Bike', 'Pullups: 2 sets']);
   });
-  it('previews the working sets done, the weight lifted and the cardio minutes', () => {
-    expect(sendPreview(steps)).toBe('Will send: 2 sets, ~500 kg');
-    const withCardio = stepsOf(plan([ex('Squat', [closed('1', { reps: 5, weightKg: 215 })])], [cardio('c', 'after', { done: true, minutes: 10 })]));
-    expect(sendPreview(withCardio)).toBe('Will send: 1 set, ~1,075 kg, cardio 10 min');
-    expect(sendPreview(stepsOf(plan([ex('Squat', [set('1')])])))).toBe('Will send: 0 sets');
+});
+
+describe('the results while the workout runs', () => {
+  it('counts the working sets done and planned per muscle, a helping muscle as a part', () => {
+    const p = plan([ex('Squat', [closed('w1', { warmup: true }), closed('1'), set('2')], { muscles: [['quadriceps', 1], ['glutes', 0.5]] }), ex('Row', [skipped('1')], { muscles: [['lats', 1]] })]);
+    expect(muscleProgress(p)).toEqual([{ muscle: 'quadriceps', sets: 1, planned: 2 }, { muscle: 'glutes', sets: 0.5, planned: 1 }, { muscle: 'lats', sets: 0, planned: 1 }]);
+  });
+  it('has no best without earlier sessions to beat', () => {
+    expect(bestToday(ex('Squat', [closed('1')]))).toBeNull();
+    expect(bestToday(ex('Squat', [set('1')]))).toBeNull();
+  });
+});
+
+describe('a weight nobody knows yet', () => {
+  const push = (o: Partial<PlannedExercise> = {}) => ex('Pushdown', [set('1', { weightKg: 0, targetReps: 12 })], { equipment: 'cable', lastTime: undefined, ...o });
+  it('is asked for, never shown as 0 kg', () => {
+    expect(noWeightYet(push(), 0)).toBe(true);
+    expect(noWeightYet(push(), undefined)).toBe(true);
+    expect(targetValues(push(), push().sets[0]!)).toBe('12 reps');
+  });
+  it('is not asked for with a weight, a last time, bodyweight, a hold, or equipment without a load', () => {
+    expect(noWeightYet(push(), 20)).toBe(false);
+    expect(noWeightYet(push({ lastTime: '3×12 @ 0 kg (2026-10-09)' }), 0)).toBe(false);
+    expect(noWeightYet(push({ bodyweight: true }), 0)).toBe(false);
+    expect(noWeightYet(push({ timed: true }), 0)).toBe(false);
+    expect(noWeightYet(push({ equipment: 'bands' }), 0)).toBe(false);
   });
 });
 

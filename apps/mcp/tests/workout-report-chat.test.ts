@@ -18,7 +18,7 @@ const stored = () => plan([ex('Squat', [closed('1', { weightKg: 80 }), closed('2
 describe('the report of a finished workout, shown from finish_workout', () => {
   it('opens the stored workout on its report instead of waiting for a plan', async () => {
     const v = await openView(stored(), { initial: summary('w-done') });
-    const card = cardsOf(v).last();
+    const card = cardsOf(v).first();
     await pwExpect(card.getByRole('heading', { name: 'Workout finished' })).toBeVisible();
     await pwExpect(card).toContainText('2 working sets');
     await pwExpect(v.frame.getByText('Waiting for the workout…')).toHaveCount(0);

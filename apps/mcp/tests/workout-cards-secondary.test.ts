@@ -33,7 +33,7 @@ afterEach(closeOpened);
 const LOCK = 700; // out of the 600 ms lock window
 const cardOf = (v: Opened, k: number) => cardsOf(v).nth(k + 1);
 const btn = (card: Locator, name: string | RegExp) => card.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name });
-const total = (p: WorkoutPlan) => p.exercises.length + p.cardio.length + 2;
+const total = (p: WorkoutPlan) => p.exercises.length + p.cardio.length + 1;
 const expectAt = async (v: Opened, p: WorkoutPlan, pos: number) => {
   await expect.poll(() => counterText(v), { timeout: 5000 }).toBe(`${pos + 1} of ${total(p)}`);
 };

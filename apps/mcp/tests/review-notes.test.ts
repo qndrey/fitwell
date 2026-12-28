@@ -75,10 +75,8 @@ describe('the tool arguments (AC1)', () => {
 
   it('asks for the notes in the tool description, with their limits in the arguments, and in the weekly-review skill', async () => {
     const tool = (await client.listTools()).tools.find((t) => t.name === 'show_weekly_review')!;
-    expect(tool.description).toContain('add a short written review for the card: training_note (consistency, progress, recovery) with training_next');
-    expect(tool.description).toContain('Treat weight neutrally, never shame, and never call food good or bad.');
-    expect(tool.description).toContain('No medical advice or diagnosis.');
-    expect(tool.description).toContain('do not guess');
+    expect(tool.description).toContain('Optional notes for the card, in plain text: training_note (consistency, progress, recovery) with training_next');
+    expect(tool.description).toContain('Without notes the view shows an automatic summary.');
     const args = (tool.inputSchema as { properties: Record<string, { description?: string }> }).properties;
     for (const note of ['training_note', 'nutrition_note']) expect(args[note]?.description).toContain('at most 480 characters');
     for (const next of ['training_next', 'nutrition_next']) expect(args[next]?.description).toContain('at most 140 characters');

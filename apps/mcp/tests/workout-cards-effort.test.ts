@@ -18,7 +18,7 @@ const squat = (o: Partial<PlannedExercise> = {}) => ex('Squat', [set('w1', { war
 async function onStep(p: WorkoutPlan, k = 0) {
   const v = await openView(p);
   await jumpTo(v, k + 1);
-  await expect.poll(() => counterText(v)).toBe(`${k + 2} of ${p.exercises.length + p.cardio.length + 2}`);
+  await expect.poll(() => counterText(v)).toBe(`${k + 2} of ${p.exercises.length + p.cardio.length + 1}`);
   await settled(v);
   return { v, card: cardOf(v, k) };
 }
@@ -92,5 +92,28 @@ describe('Specs: Effort tap', () => {
     await pwExpect(group(card)).toHaveCount(0);
     await card.locator('[data-set-id="1"] button.rowbtn').click();
     await pwExpect(btn(card, 'Hard')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('goes with the person after the last set of an exercise: named, at the top of the next card, and saved with the right set', async () => {
+    const { v, card } = await onStep(plan([ex('Squat', [set('1', { weightKg: 82.5 })]), ex('Row', [set('1')])]));
+    await log(v, card);
+    await expect.poll(() => counterText(v)).toBe('3 of 3');
+    const next = cardOf(v, 1);
+    const moved = next.locator('.afterset.moved');
+    await pwExpect(moved).toContainText('Squat · set 1 of 1');
+    expect((await moved.boundingBox())!.y).toBeLessThan((await btn(next, 'Log set').boundingBox())!.y);
+    await moved.getByRole('button', { name: 'Hard' }).click();
+    await expect.poll(() => logCalls(v).at(-1)).toMatchObject({ setId: '1', effort: 3 });
+  });
+
+  it('asks for a weight nobody knows yet instead of logging 0 kg', async () => {
+    const { v, card } = await onStep(plan([ex('Pushdown', [set('1', { weightKg: 0, targetReps: 12 })], { equipment: 'cable', lastTime: undefined })]));
+    await pwExpect(btn(card, 'Log set')).toHaveCount(0);
+    await pwExpect(card).not.toContainText('0 kg');
+    await btn(card, 'Enter the weight').click();
+    await v.page.keyboard.type('25');
+    await v.page.keyboard.press('Enter');
+    await btn(card, 'Log set').click();
+    await expect.poll(() => logCalls(v)).toMatchObject([{ setId: '1', reps: 12, weightKg: 25 }]);
   });
 });

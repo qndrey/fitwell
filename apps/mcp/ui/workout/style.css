@@ -3,7 +3,9 @@
 @import '../shared/cards.css';
 @import '../shared/controls.css';
 /* The zone holds the set line, steppers, plates, last time and the progression reason; Log set and Skip set are in the dock. */
-:root { --zone-h: 148px; }
+:root { --zone-h: 168px; }
+/* The step cards share one height, so Log set stays where it is (keepStepHeight in main.ts). */
+.slide.stepslide { min-height: max(var(--track-h), var(--step-h, 0px)); }
 .center-text { text-align: center; }
 /* The clock sits in the title bar beside the counter. */
 .clock { flex: none; font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -30,6 +32,7 @@
 .primary.log { min-height: var(--h-log); }
 .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
 .afterset { display: grid; gap: var(--s1); }
+.afterset.moved { padding: var(--s2) var(--s3); border-radius: var(--radius-sm); background: var(--surface); }
 .cue { font-size: var(--fs-small); font-weight: 600; }
 .effort { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
 .effort > span { flex: none; }
@@ -37,7 +40,8 @@
 .effort > button { flex: 1 1 0; min-width: 0; min-height: var(--h-secondary); padding: 0 var(--s1); color: var(--muted); }
 .effort > button[aria-pressed="true"] { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 
-.dock .primary.log { min-height: var(--h-log); }
+/* One height for every main button, so it is in the same place whatever the dock shows. */
+.dock .primary { min-height: var(--h-log); }
 
 /* steppers: the +/- buttons are the only filled things inside a zone */
 .steppers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
@@ -74,7 +78,7 @@ ol.list button.ovrow { width: 100%; display: flex; justify-content: space-betwee
 ol.list li.ss button.ovrow { box-shadow: inset 3px 0 0 var(--muted); padding-left: 10px; }
 .rowtext { display: grid; gap: 1px; min-width: 0; }
 .rowtext .name { white-space: normal; overflow-wrap: anywhere; }
-.rowtext .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: var(--fs-small); line-height: 17px; color: var(--muted); }
+.rowtext .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; font-size: var(--fs-small); line-height: 17px; color: var(--muted); }
 .dots { flex: none; font-size: var(--fs-label); letter-spacing: 2px; white-space: nowrap; color: var(--muted); }
 .wdots { font-size: 0.8em; margin-right: 6px; }
 .wsum .wdots { margin-right: 0; }
@@ -90,8 +94,6 @@ ol.sets { list-style: none; margin: 0; padding: 0; display: grid; grid-template-
 .srow .sname { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .srow .svalues { flex: none; font-variant-numeric: tabular-nums; }
 .srow.skipped { color: var(--muted); }
-/* a row that is only read (a set still to do) is shorter than one that is pressed (a logged set opens its editor, a skipped one has Undo) */
-.srow:not(.logged):not(.skipped) { min-height: 36px; }
 .srow.logged { padding: 0; }
 .srow .rowbtn { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: var(--h-row); padding: 0; text-align: left; border: 0; border-radius: 0; background: transparent; }
 .srow.logged:has(.rowbtn[aria-expanded='true']) { background: var(--surface); border-radius: var(--radius-sm); }
@@ -109,7 +111,7 @@ li.zonerow { display: block; padding: var(--s1) 0; border-bottom: 0; }
 /* the one tinted block of the exercise card */
 .zone { container-type: inline-size; display: grid; align-content: start; gap: var(--s2); min-height: var(--zone-h); padding: var(--s3); border: 0; border-radius: var(--radius); background: var(--surface); }
 .zone.auto { min-height: 0; }
-.zone.rest { text-align: center; align-content: center; }
+.zone.rest { text-align: center; align-content: center; gap: 0; }
 .zone.rest .next { display: flex; align-items: center; justify-content: center; gap: var(--s2); padding: 0; border: 0; }
 .setline { font-size: var(--fs-body); font-weight: 600; }
 .straight { min-height: 20px; }
@@ -123,13 +125,17 @@ li.zonerow { display: block; padding: var(--s1) 0; border-bottom: 0; }
 /* the dock while a rest runs: a progress line on its top edge, then three buttons (the clock is the zone's) */
 .dock .bar { position: absolute; inset: -1px 0 auto 0; height: 2px; border-radius: 0; }
 .restbtns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); gap: var(--s2); }
-.restbtns button { width: 100%; min-height: var(--h-primary); padding: 0 var(--s1); }
+.restbtns.change { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.restbtns button { width: 100%; min-height: var(--h-log); padding: var(--s1); }
 
-/* panels, finish, summary */
+/* panels, confirm, results */
 .panel { border-top: 1px solid var(--border); padding-top: var(--s2); display: grid; gap: var(--s2); text-align: left; }
-.summary p, .finish > p:not(.muted) { padding: 6px 0; border-bottom: 1px solid var(--border); }
-.bests { border: 0; padding: 0; gap: 0; display: grid; }
-.bests p { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.ovrow .result { color: var(--text); font-variant-numeric: tabular-nums; }
+.ovrow .best { color: var(--text); font-weight: 600; }
+.planname[hidden] { display: none; }
+.exmenu { display: grid; justify-items: start; }
+.exmenu > div { width: 100%; }
+.exmenu-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .confirm { gap: var(--s2); }
 .block { display: block; }
 /* 16px at least: a smaller field makes iOS zoom the page when it is focused. */
@@ -141,15 +147,15 @@ li.zonerow { display: block; padding: var(--s1) 0; border-bottom: 0; }
 .guide .animation { display: grid; gap: var(--s2); justify-items: start; }
 .guide .animation button { min-height: var(--h-secondary); padding: 0 var(--s2); text-decoration: underline; text-underline-offset: 2px; }
 
-/* the finished report: the muscles of the workout (an upright figure beside the list) and one line on what is next */
-.summary h2 { font-size: var(--fs-body); font-weight: 600; }
+/* the muscles of the workout (an upright figure beside the list) and, after it, one line on what is next */
+.report h2 { font-size: var(--fs-body); font-weight: 600; }
 .report { display: grid; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
-.report p { border-bottom: 0; padding: 0; }
 .report-body { display: grid; grid-template-columns: minmax(104px, 34%) minmax(0, 1fr); gap: var(--s3); align-items: center; }
 .report-body.solo { grid-template-columns: minmax(0, 1fr); }
 .figure:has(.motion[hidden]) { display: none; }
 .report-body:has(.figure .motion[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .figure .motion { display: grid; }
+.figure-wait { aspect-ratio: 18 / 25; }
 .figure .motion canvas { width: 100%; aspect-ratio: 18 / 25; display: block; border-radius: 12px; }
 .figure .motion canvas:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .report-rows { display: grid; gap: var(--s1); justify-items: start; }
@@ -160,7 +166,6 @@ li.zonerow { display: block; padding: var(--s1) 0; border-bottom: 0; }
 .figure .motion p { text-align: center; padding: 0; border-bottom: 0; }
 .report .link, .next-up .link { min-height: var(--h-secondary); padding: 0; font-weight: 600; justify-self: start; }
 .next-up { display: grid; gap: var(--s2); padding: var(--s2) 0; }
-.next-up p { border-bottom: 0; padding: 0; }
 .injury { border-left: 3px solid var(--series-2, currentColor); padding-left: var(--s2, 8px); }
 
 /* The clock and the full screen icon share the title bar's slot. The icon is hidden unless the host offers full screen, so nothing moves without it. */

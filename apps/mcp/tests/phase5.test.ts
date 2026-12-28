@@ -157,7 +157,7 @@ describe('weekly review', () => {
     await call(client, 'log_past_workout', { day: '2026-09-29', exercises: [{ id: bench, sets: [{ reps: 5, weight_kg: 60 }] }] });
     const r = ((await call(client, 'show_weekly_review', { week_start: WEEK })).data as unknown as { review: import('../src/analytics/reviewTypes').WeekReview }).review;
     expect(r.days[1]!.workout).toBe('strength');
-    const p = ((await call(client, 'get_dashboard_data', { days: 90 })).data as unknown as { progress: { training: { days: { day: string; type: string }[] } } }).progress;
+    const p = ((await call(client, 'get_dashboard_data', { days: 365 })).data as unknown as { progress: { training: { days: { day: string; type: string }[] } } }).progress;
     expect(p.training.days.filter((d) => d.day === '2026-09-29').map((d) => d.type).sort()).toEqual(['cardio', 'strength']);
   });
 

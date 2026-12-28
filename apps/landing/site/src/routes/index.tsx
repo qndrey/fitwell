@@ -73,6 +73,8 @@ const SUPPORT: { name: string; kind: string; url: string }[] = [
 const supportLinks = SUPPORT.filter((s) => s.url !== "");
 const EMAIL = "hello@fitwell.fyi";
 const MCP_URL = "https://mcp.fitwell.fyi/mcp";
+/** The Telegram bot (set the link to "" to hide every Telegram mention on the page). Only people who already have an account can link it. */
+const TELEGRAM_URL = "https://t.me/fitwell_coach_bot";
 const CHATGPT_URL = "https://chatgpt.com/plugins/plugin_asdk_app_6ae08dda0428819197d312b4f55c23e9";
 
 export const Route = createFileRoute("/")({
@@ -648,6 +650,14 @@ const little = [
 ];
 
 const faqs = [
+  ...(TELEGRAM_URL
+    ? [
+        {
+          q: "Can I use Fitwell on Telegram?",
+          a: "Yes, if you already have an account, which is made the first time you sign in from Claude or ChatGPT. Open the Fitwell bot, send start and your email, and type the code we send you. It gives you your reminders and summaries, the dashboard and the workout player open in the chat, and it does not use AI unless you add your own API key.",
+        },
+      ]
+    : []),
   {
     q: "Is this medical advice?",
     a: "No. Calories, burn and macros are estimates to help you plan. Talk to a doctor or dietitian for medical questions.",
@@ -796,6 +806,14 @@ function Index() {
                   Connect it to your assistant
                 </a>
               </p>
+              {TELEGRAM_URL && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Already use Fitwell?{" "}
+                  <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline underline-offset-4">
+                    Open it in Telegram too
+                  </a>
+                </p>
+              )}
               <ul className="mt-10 flex flex-wrap gap-2 text-sm">
                 {["Your Fitwell records stored in the EU", "Open source (MIT)", "Works in Claude, ChatGPT and Cursor"].map((f) => (
                   <li key={f} className="flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-muted-foreground backdrop-blur">
@@ -1012,6 +1030,16 @@ function Index() {
                 <p>
                   A good first message is <span className="font-semibold text-foreground">"Set up my Fitwell profile"</span>.
                 </p>
+                {TELEGRAM_URL && (
+                  <p className="mt-3">
+                    Want it in a chat app too? Once you have an account, open{" "}
+                    <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline underline-offset-4">
+                      Fitwell on Telegram
+                    </a>
+                    , send <span className="font-semibold text-foreground">start</span>, your email and the code we send you. You get your reminders and summaries there, and your
+                    dashboard and workout player open in the chat. It does not use AI unless you add your own API key.
+                  </p>
+                )}
               </Step>
             </ol>
           </div>

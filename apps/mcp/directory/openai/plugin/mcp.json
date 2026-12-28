@@ -10,8 +10,12 @@
             "type": "oauth",
             "authorizationUrl": "https://mcp.fitwell.fyi/authorize",
             "tokenUrl": "https://mcp.fitwell.fyi/oauth/token",
-            "registrationUrl": "https://mcp.fitwell.fyi/oauth/register",
-            "client": { "mode": "dcr" }
+            "authorizationServerBase": "https://mcp.fitwell.fyi",
+            "resource": "https://mcp.fitwell.fyi/mcp",
+            "client": { "mode": "cimd" },
+            "defaultScopes": ["fitwell"],
+            "baseScopes": [],
+            "oidcEnabled": false
           }
         }
       }

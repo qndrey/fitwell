@@ -23,15 +23,18 @@ describe('OpenAI plugin package', () => {
     expect(read<McpConfig>('mcp.json').mcpServers.fitwell.url).toBe('https://mcp.fitwell.fyi/mcp');
   });
 
-  it('declares the sign-in addresses the Worker publishes', async () => {
+  it('declares the sign-in the Worker publishes and the live plugin uses: what is left out is cleared by an update', async () => {
     const res = await worker.fetch(new Request('https://mcp.fitwell.test/.well-known/oauth-authorization-server'), createTestEnv().env, ctx);
-    const published = (await res.json()) as Record<string, string>;
+    const published = (await res.json()) as Record<string, unknown>;
     const auth = read<McpConfig>('mcp.json').mcpServers.fitwell.extensions['com.openai'].auth;
     const path = (u: unknown) => new URL(String(u)).pathname;
     expect(path(auth.authorizationUrl)).toBe(path(published.authorization_endpoint));
     expect(path(auth.tokenUrl)).toBe(path(published.token_endpoint));
-    expect(path(auth.registrationUrl)).toBe(path(published.registration_endpoint));
-    expect(auth.client).toEqual({ mode: 'dcr' });
+    // CIMD, as the live plugin: another mode would change how everyone's ChatGPT signs in. (The server offers it only on Cloudflare, so not in this test.)
+    expect(auth.client).toEqual({ mode: 'cimd' });
+    expect(auth.registrationUrl).toBeUndefined();
+    expect(auth.defaultScopes).toEqual(published.scopes_supported);
+    expect(auth).toMatchObject({ authorizationServerBase: 'https://mcp.fitwell.fyi', resource: read<McpConfig>('mcp.json').mcpServers.fitwell.url, baseScopes: [], oidcEnabled: false });
   });
 
   it('catches OAuth without its addresses or client mode', () => {

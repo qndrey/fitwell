@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { BookOpen, Check, LayoutPanelTop, Pencil, ShieldQuestion } from "lucide-react";
+import { BookOpen, Check, Download, LayoutPanelTop, Link2, Pencil, Refrigerator, Share2, ShieldQuestion, Sunrise, TriangleAlert, Users } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { BackToTop, SiteHeader, useReveal } from "@/components/landing-extras";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Footer } from "@/components/site-footer";
+import { SitePage } from "@/components/landing-extras";
+import { ButtonLink, Cutout, Strips } from "@/components/paper";
 import { CATEGORIES, type Tool, type ToolKind } from "@/lib/tools";
 
 // The screenshots are shared with the home page: <name>-light.png and <name>-dark.png, taken from the real views (apps/mcp/scripts).
@@ -69,7 +68,7 @@ function Shot({ name, alt }: { name: string; alt: string }) {
   const [width, height] = SIZES[name] ?? [796, 1200];
   const card = name === "sharecard";
   return (
-    <figure className={cn("w-full overflow-hidden rounded-[1.5rem] border bg-card p-1.5 shadow-phone", card ? "max-w-[300px]" : "max-w-[300px]")}>
+    <figure className={cn("w-full overflow-hidden rounded-[1.5rem] border bg-muted p-1.5", card ? "max-w-[300px]" : "max-w-[300px]")}>
       <img src={light} alt={alt} width={width} height={height} loading="lazy" decoding="async" className="shot-light block h-auto w-full rounded-[1.1rem]" />
       <img src={dark} alt="" aria-hidden width={width} height={height} loading="lazy" decoding="async" className="shot-dark block h-auto w-full rounded-[1.1rem]" />
     </figure>
@@ -80,11 +79,11 @@ function ToolCard({ tool }: { tool: Tool }) {
   const kind = KIND[tool.kind];
   const Icon = kind.icon;
   return (
-    <li className={cn("rounded-2xl border bg-background p-5", tool.shots && "md:col-span-2")}>
+    <li className={cn("sheet p-5 sm:p-6", tool.shots && "md:col-span-2")}>
       <div className={cn(tool.shots && "grid gap-6 md:grid-cols-[1fr_auto] md:items-start md:gap-8")}>
         <div className="min-w-0">
           <h3 className="flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-bold">
-            <code className="rounded-md bg-card px-2 py-0.5 font-mono text-sm font-semibold">{tool.name}</code>
+            <code className="rounded-md bg-muted px-2 py-0.5 font-mono text-sm font-semibold">{tool.name}</code>
             <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold text-muted-foreground">
               <Icon className="size-3" aria-hidden />
               {kind.label}
@@ -114,24 +113,25 @@ function ToolCard({ tool }: { tool: Tool }) {
   );
 }
 
+const little = [
+  { icon: Link2, title: "Recipes from a link", text: "Paste a link to a recipe and it is saved to your recipes." },
+  { icon: Refrigerator, title: "What can I cook?", text: "Ranks your recipes by what is in the fridge." },
+  { icon: TriangleAlert, title: "Allergen warnings", text: "Warnings for packaged foods that contain your allergens." },
+  { icon: Sunrise, title: "A morning brief", text: "Set up a scheduled task in your assistant for a daily summary." },
+  { icon: Users, title: "Friends by nickname", text: "Connect without sharing an email, and share only what you choose." },
+  { icon: Share2, title: "Share cards", text: "Save a picture of a milestone in feed, story or square size." },
+  { icon: Download, title: "Export or delete", text: "Take everything with you, or delete your account any time." },
+];
+
 function Tools() {
-  useReveal();
   const total = CATEGORIES.reduce((n, c) => n + c.tools.length, 0);
   return (
-    <div id="top" className="min-h-screen">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">
-        Skip to content
-      </a>
-      <SiteHeader page="/tools">
-        <a href="/#join" className="whitespace-nowrap rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          How to join
-        </a>
-        <ThemeToggle />
-      </SiteHeader>
-
-      <main id="main">
+    <SitePage page="/tools" demo>
         <section className="mx-auto max-w-6xl px-5 pb-10 pt-12 sm:px-8 md:pb-14 md:pt-20">
-          <h1 className="max-w-3xl text-4xl sm:text-6xl">Every tool, explained</h1>
+          <div className="flex items-end justify-between gap-6">
+            <Strips as="h1" boxClass="min-w-0 flex-1 md:mb-6" lines={[{ text: "Every tool," }, { text: "explained", tone: "hot" }]} />
+            <Cutout name="spill" priority className="hidden h-[230px] w-auto md:block" />
+          </div>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
             Fitwell is a set of {total} things your assistant can do for you. You never type their names: just say what you want, and the assistant picks the right one. This page shows what each one is called, what it does and what to say.
           </p>
@@ -139,7 +139,7 @@ function Tools() {
             {(Object.keys(KIND) as ToolKind[]).map((k) => {
               const { label, icon: I } = KIND[k];
               return (
-                <li key={k} className="flex items-start gap-2 rounded-xl border bg-card/60 p-3">
+                <li key={k} className="flex items-start gap-2 sheet rounded-xl p-4">
                   <I className="mt-0.5 size-4 shrink-0 text-amber" aria-hidden />
                   <span>
                     <strong className="text-foreground">{label}</strong>
@@ -156,7 +156,7 @@ function Tools() {
             <ul className="flex flex-wrap gap-2">
               {CATEGORIES.map((c) => (
                 <li key={c.id}>
-                  <a href={`#${c.id}`} className="inline-block rounded-full border bg-card/60 px-4 py-1.5 text-sm font-semibold hover:bg-card">
+                  <a href={`#${c.id}`} className="sheet inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-bold underline-offset-4 hover:underline">
                     {c.title}
                   </a>
                 </li>
@@ -165,7 +165,35 @@ function Tools() {
           </nav>
         </section>
 
-        <section className="border-t bg-card/40">
+        {/* Walkthrough: recorded by apps/mcp/scripts/demo-walkthrough.ts into public/demo */}
+        <section id="walkthrough" className="torn scroll-mt-16 bg-background">
+          <div data-reveal className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1fr_auto] md:gap-16 md:py-20">
+            <div>
+              <h2 className="max-w-xl text-3xl sm:text-4xl">A minute in the real views</h2>
+              <p className="mt-5 max-w-xl leading-relaxed text-muted-foreground">
+                Each opened by one plain request shown above it: the progress dashboard, a logged meal, a workout in the player, next week's shopping list and an exercise guide.
+              </p>
+              <p className="mt-4 max-w-xl text-sm text-muted-foreground">
+                Recorded with a made-up demo person; your assistant's wording will differ.{" "}
+                <a className="underline underline-offset-4" href="/demo/fitwell-walkthrough.webm">Open the video file</a>.
+              </p>
+            </div>
+            <video
+              controls
+              playsInline
+              preload="none"
+              poster="/demo/fitwell-walkthrough-poster.png"
+              width={398}
+              height={664}
+              aria-label="Walkthrough of Fitwell: progress dashboard, logging a meal, a workout, the shopping list and an exercise guide"
+              className="mx-auto h-auto w-full max-w-[320px] rounded-[22px] border-[10px] border-card shadow-phone"
+            >
+              <source src="/demo/fitwell-walkthrough.webm" type="video/webm" />
+            </video>
+          </div>
+        </section>
+
+        <section className="torn bg-floor">
           <div data-reveal className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1fr_auto] md:gap-16 md:py-20">
             <div>
               <h2 className="max-w-xl text-3xl sm:text-4xl">See streaks and friends work</h2>
@@ -185,7 +213,7 @@ function Tools() {
               width={398}
               height={664}
               aria-label="Fitwell streaks and friends: a milestone page, making a share card in story size and dark, and the crew feed with a kudos tap"
-              className="mx-auto h-auto w-full max-w-[320px] rounded-2xl border shadow-phone"
+              className="mx-auto h-auto w-full max-w-[320px] rounded-[22px] border-[10px] border-card shadow-phone"
             >
               <source src="/demo/fitwell-friends.webm" type="video/webm" />
             </video>
@@ -193,7 +221,7 @@ function Tools() {
         </section>
 
         {CATEGORIES.map((c, i) => (
-          <section key={c.id} id={c.id} className={cn("scroll-mt-8 border-t", i % 2 === 1 && "bg-card/40")}>
+          <section key={c.id} id={c.id} className={cn("torn scroll-mt-16", i % 2 === 1 ? "bg-floor" : "bg-background")}>
             <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 md:py-20">
               <div data-reveal>
                 <h2 className="text-3xl sm:text-4xl">{c.title}</h2>
@@ -208,23 +236,35 @@ function Tools() {
           </section>
         ))}
 
-        <section className="border-t">
+        {/* Little things */}
+        <section className={cn("torn", CATEGORIES.length % 2 === 1 ? "bg-floor" : "bg-background")}>
+          <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 md:py-20">
+            <h2 className="text-3xl sm:text-4xl">And a few small things</h2>
+            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {little.map(({ icon: Icon, title, text }) => (
+                <li key={title} className="sheet flex gap-4 p-5 sm:block">
+                  <Icon className="size-6 shrink-0 text-amber" aria-hidden />
+                  <div>
+                    <h3 className="font-bold sm:mt-3">{title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className={cn("torn", CATEGORIES.length % 2 === 1 ? "bg-background" : "bg-floor")}>
           <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 md:py-20">
             <h2 className="text-3xl sm:text-4xl">Emails, if you want them</h2>
             <p className="mt-4 max-w-3xl leading-relaxed text-muted-foreground">
               Four optional emails, each off until you ask your assistant to turn it on: a Sunday summary of your week, one nudge after a few quiet days, a morning reminder when a workout your coach assigned is due, and a Monday summary of your trainees if you coach. They arrive at a sensible hour in your own day, say plainly what happened, never what you should have done, and every one has an unsubscribe link.
             </p>
             <p className="mt-6">
-              <a href="/#join" className="inline-block rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90">
-                How to join
-              </a>
+              <ButtonLink href="/#join">Add Fitwell</ButtonLink>
             </p>
           </div>
         </section>
-      </main>
-
-      <Footer demo />
-      <BackToTop />
-    </div>
+    </SitePage>
   );
 }

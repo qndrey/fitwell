@@ -1,6 +1,7 @@
-// Makes the 1200x630 picture of every blog post (public/blog/<slug>.jpg) and of the home page (public/og.png) from the real screenshots in
-// src/assets, with the post's title: the same picture is the sharing card (og:image) and the header image of the post.
-// Run it when a post is added or a title changes:  node scripts/make-post-images.mjs   (needs Playwright's Chromium; the output is committed,
+// Makes the 1200x630 picture of a blog post (public/blog/<slug>.jpg) from the real screenshots in src/assets, with the post's title: the same
+// picture is the sharing card (og:image) and the header image of the post. The home page's picture and the posts in PAPER are made by
+// make-paper-images.mjs.
+// Run it when a post is added or a title changes:  node scripts/make-post-images.mjs [slug ...]   (all posts without a slug; needs Playwright's Chromium; the output is committed,
 // so the normal build does not need it). Screenshots show made-up demo data.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -24,7 +25,6 @@ const logo = b64(here("../public/icon-512.png"));
 
 // Which two screenshots show best what each post is about.
 const SHOTS = {
-  home: ["food", "today"],
   "track-calories-with-claude-or-chatgpt": ["food", "today"],
   "set-up-fitwell-in-claude-and-chatgpt": ["dashboard", "today"],
   "calorie-goal-from-your-real-burn": ["energy", "dashboard"],
@@ -42,6 +42,9 @@ const SHOTS = {
   "release-notes-18-december-2026": ["warmup", "review"],
   "release-notes-28-december-2026-workout-player": ["results", "guide-squat"],
 };
+
+// Posts with a picture in the paper style instead (POST_CARDS in make-paper-images.mjs).
+const PAPER = ["fitwell-is-made-of-paper-now"];
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const THEMES = {
@@ -80,12 +83,9 @@ const render = async (html, file, type) => {
   writeFileSync(file, await page.screenshot(type === "jpeg" ? { type, quality: 88 } : { type }));
 };
 
-await render(
-  card({ label: "Fitness and nutrition coach", title: "Track food, training and weight by talking to your assistant", foot: "Open sign-up · fitwell.fyi", shots: SHOTS.home }),
-  here("../public/og.png"),
-  "png",
-);
-for (const p of POSTS) {
+const only = process.argv.slice(2);
+const todo = POSTS.filter((p) => !PAPER.includes(p.slug) && (only.length === 0 || only.includes(p.slug)));
+for (const p of todo) {
   const shots = SHOTS[p.slug];
   if (!shots) throw new Error(`no screenshots chosen for ${p.slug}: add it to SHOTS`);
   // The light card is also the sharing card (og:image); the page shows the dark one in the dark theme.
@@ -94,4 +94,4 @@ for (const p of POSTS) {
   await render(card({ ...args, theme: "dark" }), here(`../public/blog/${p.slug}-dark.jpg`), "jpeg");
 }
 await browser.close();
-console.log(`${POSTS.length} post images and og.png written`);
+console.log(`${todo.length} post images written`);

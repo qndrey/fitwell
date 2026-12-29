@@ -161,7 +161,7 @@ export const ITEMS: RoadmapItem[] = [
     status: "shipped",
     title: "How hard it felt",
     summary: "Tap Easy, Solid, Hard or Max after a set, or ignore it.",
-    detail: "Saved with the set and shown in your history and summary, so Claude can see how close to the limit you trained.",
+    detail: "Saved with the set and shown in your history and summary, so your assistant can see how close to the limit you trained.",
   },
   {
     id: "rpe",
@@ -188,9 +188,9 @@ export const ITEMS: RoadmapItem[] = [
     theme: "coaching",
     status: "shipped",
     title: "Week and month reviews",
-    summary: "Your week or month against the one before, with notes from Claude.",
+    summary: "Your week or month against the one before, with notes from your assistant.",
     detail:
-      "Calories eaten against burned, a day-by-day strip, training volume and a calendar of trained days. Claude writes a short training and nutrition note that stays with that review.",
+      "Calories eaten against burned, a day-by-day strip, training volume and a calendar of trained days. Your assistant writes a short training and nutrition note that stays with that review.",
   },
   {
     id: "extras",
@@ -210,7 +210,7 @@ export const ITEMS: RoadmapItem[] = [
     title: "A guided first day",
     summary: "From signing in to goals, a first workout and a first meal, in one chat.",
     detail:
-      "The first time you talk to Fitwell, Claude does what you asked and then offers to set up your profile, suggested targets and a starting template. Skip any step, and it is never offered twice.",
+      "The first time you talk to Fitwell, your assistant does what you asked and then offers to set up your profile, suggested targets and a starting template. Skip any step, and it is never offered twice.",
   },
   {
     id: "request",
@@ -348,7 +348,7 @@ export const ITEMS: RoadmapItem[] = [
     theme: "coaching",
     status: "shipped",
     title: "Injuries remembered",
-    summary: "Tell Claude once about a sore knee, not in every chat.",
+    summary: "Tell your assistant once about a sore knee, not in every chat.",
     detail:
       "Saved only when you agree. Exercises that load that area are flagged in searches, workouts and templates, and swaps rank the others first. Fitwell does not diagnose, and this stays private like the rest of your health data: never shared with friends.",
   },

@@ -31,78 +31,124 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-floor: var(--floor);
+  --color-brick: var(--brick);
+  --color-on-brick: var(--on-brick);
+  --color-sage: var(--sage);
+  --color-on-sage: var(--on-sage);
+  --color-night: var(--night);
+  --color-on-night: var(--on-night);
 }
 
 :root {
   --radius: 0.75rem;
-  --background: #faf8f5;
+  --background: #ebe5d8; /* the wall */
+  --floor: #d9cdb6;
+  --wall-top: rgb(233 229 215);
   --foreground: #1f1d1a;
-  --card: #f1ede7;
+  --card: #fffdf8; /* a sheet of paper */
   --card-foreground: #1f1d1a;
-  --popover: #f1ede7;
+  --popover: #fffdf8;
   --popover-foreground: #1f1d1a;
-  --primary: #5a5650;
-  --primary-foreground: #ffffff;
-  --secondary: #f1ede7;
+  --primary: #24211e;
+  --primary-foreground: #fffdf8;
+  --secondary: #fffdf8;
   --secondary-foreground: #1f1d1a;
   --muted: #f1ede7;
-  --muted-foreground: #6b655d;
-  --accent: #5a5650;
-  --accent-foreground: #ffffff;
-  --amber: #c2603f;
+  --muted-foreground: #5d574f;
+  --accent: #24211e;
+  --accent-foreground: #fffdf8;
+  --amber: #9c4324; /* terracotta for small text and icons */
+  --hot: #b9532f; /* the coloured strip */
+  --on-hot: #fffdf8;
+  --contrast: #24211e; /* the strip that stands out most */
+  --on-contrast: #fffdf8;
+  --brick: #b9532f;
+  --on-brick: #fffdf8;
+  --sage: #8a9a72;
+  --on-sage: #1f1d1a;
+  --night: #24211e;
+  --on-night: #fffdf8;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #ddd6cc;
-  --input: #ddd6cc;
-  --ring: #5a5650;
-  --shadow-phone: 0 1px 2px rgb(31 29 26 / 0.06), 0 24px 48px -16px rgb(31 29 26 / 0.22);
+  --border: #cfc5b2;
+  --input: #cfc5b2;
+  --ring: #1f1d1a;
+  --paper-shadow: 0 2px 0 #d3c9b7, 5px 8px 14px rgb(31 29 26 / 0.12);
+  --shadow-phone: 0 2px 0 #d3c9b7, 10px 16px 28px rgb(31 29 26 / 0.2);
 }
 
 /* Dark follows the system unless the visitor picked a theme with the toggle (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #1b1a18;
-    --foreground: #f2efe9;
-    --card: #262421;
-    --card-foreground: #f2efe9;
-    --popover: #262421;
-    --popover-foreground: #f2efe9;
-    --primary: #cfc9bf;
-    --primary-foreground: #1b1a18;
-    --secondary: #262421;
-    --secondary-foreground: #f2efe9;
-    --muted: #262421;
-    --muted-foreground: #b2aba1;
-    --accent: #cfc9bf;
-    --accent-foreground: #1b1a18;
-    --amber: #e8896a;
-    --border: #3a3733;
-    --input: #3a3733;
-    --ring: #cfc9bf;
-    --shadow-phone: 0 1px 2px rgb(0 0 0 / 0.3), 0 24px 48px -16px rgb(0 0 0 / 0.6);
+    --background: #2c2620;
+    --floor: #372f26;
+    --wall-top: rgb(84 77 65);
+    --foreground: #f7f0e3;
+    --card: #3b342b;
+    --card-foreground: #f7f0e3;
+    --popover: #3b342b;
+    --popover-foreground: #f7f0e3;
+    --primary: #f7f0e3;
+    --primary-foreground: #241f19;
+    --secondary: #3b342b;
+    --secondary-foreground: #f7f0e3;
+    --muted: #2c2620;
+    --muted-foreground: #cdc4b4;
+    --accent: #f7f0e3;
+    --accent-foreground: #241f19;
+    --amber: #ec9a76;
+    --hot: #ec9a76;
+    --on-hot: #241f19;
+    --contrast: #f7f0e3;
+    --on-contrast: #241f19;
+    --brick: #9a4527;
+    --on-brick: #f7f0e3;
+    --sage: #59633f;
+    --on-sage: #f7f0e3;
+    --night: #1d1813;
+    --on-night: #f7f0e3;
+    --border: #5a5044;
+    --input: #5a5044;
+    --ring: #f7f0e3;
+    --paper-shadow: 0 2px 0 rgb(0 0 0 / 0.35), 5px 8px 14px rgb(0 0 0 / 0.3);
+    --shadow-phone: 0 2px 0 rgb(0 0 0 / 0.35), 10px 16px 28px rgb(0 0 0 / 0.42);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --background: #1b1a18;
-  --foreground: #f2efe9;
-  --card: #262421;
-  --card-foreground: #f2efe9;
-  --popover: #262421;
-  --popover-foreground: #f2efe9;
-  --primary: #cfc9bf;
-  --primary-foreground: #1b1a18;
-  --secondary: #262421;
-  --secondary-foreground: #f2efe9;
-  --muted: #262421;
-  --muted-foreground: #b2aba1;
-  --accent: #cfc9bf;
-  --accent-foreground: #1b1a18;
-  --amber: #e8896a;
-  --border: #3a3733;
-  --input: #3a3733;
-  --ring: #cfc9bf;
-  --shadow-phone: 0 1px 2px rgb(0 0 0 / 0.3), 0 24px 48px -16px rgb(0 0 0 / 0.6);
+  --background: #2c2620;
+  --floor: #372f26;
+  --wall-top: rgb(84 77 65);
+  --foreground: #f7f0e3;
+  --card: #3b342b;
+  --card-foreground: #f7f0e3;
+  --popover: #3b342b;
+  --popover-foreground: #f7f0e3;
+  --primary: #f7f0e3;
+  --primary-foreground: #241f19;
+  --secondary: #3b342b;
+  --secondary-foreground: #f7f0e3;
+  --muted: #2c2620;
+  --muted-foreground: #cdc4b4;
+  --accent: #f7f0e3;
+  --accent-foreground: #241f19;
+  --amber: #ec9a76;
+  --hot: #ec9a76;
+  --on-hot: #241f19;
+  --contrast: #f7f0e3;
+  --on-contrast: #241f19;
+  --brick: #9a4527;
+  --on-brick: #f7f0e3;
+  --sage: #59633f;
+  --on-sage: #f7f0e3;
+  --night: #1d1813;
+  --on-night: #f7f0e3;
+  --border: #5a5044;
+  --input: #5a5044;
+  --ring: #f7f0e3;
+  --paper-shadow: 0 2px 0 rgb(0 0 0 / 0.35), 5px 8px 14px rgb(0 0 0 / 0.3);
+  --shadow-phone: 0 2px 0 rgb(0 0 0 / 0.35), 10px 16px 28px rgb(0 0 0 / 0.42);
   color-scheme: dark;
 }
 
@@ -144,7 +190,7 @@
   }
   h1, h2, h3 {
     letter-spacing: -0.025em;
-    font-weight: 750;
+    font-weight: 800;
     text-wrap: balance;
   }
   :focus-visible {
@@ -158,30 +204,213 @@
   }
 }
 
-/* Hero backdrop: a soft accent glow over a faint dot grid. */
-.hero-backdrop {
-  background:
-    radial-gradient(40rem 28rem at 85% 20%, color-mix(in oklab, var(--amber) 16%, transparent), transparent 70%),
-    radial-gradient(30rem 24rem at 5% 90%, color-mix(in oklab, var(--primary) 10%, transparent), transparent 70%),
-    radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) 9%, transparent) 1px, transparent 0) 0 0 / 22px 22px;
-  mask-image: linear-gradient(to bottom, black 60%, transparent);
+/* ---- The paper style -------------------------------------------------------------------------------------------------
+   Cut paper, scissors and tape: headlines are crooked strips, screens and cards are sheets, sections end in a torn edge.
+   Clumsy on purpose, never broken: body text, buttons, numbers and form fields are never tilted. */
+
+/* A headline on one or two strips. The class goes on the heading, each line is a <span>. A strip is always one line: the letters get smaller when the
+   column is narrow. So the heading sits in a .strips-box (the column), and --ems is the width of its longest line in letter sizes. */
+.strips-box {
+  container-type: inline-size;
+  width: 100%;
+}
+.strips {
+  --size: 2.1rem;
+  --ems: 8.7; /* up to 15 letters */
+  font-size: min(var(--size), calc(100cqi / var(--ems)));
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.14em;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+}
+.strips.fit-20 {
+  --ems: 10.6; /* up to 20 letters */
+}
+.strips.fit-32 {
+  --ems: 15; /* up to 32 letters */
+}
+h1.strips {
+  --size: 2.35rem;
+}
+ol.strips {
+  --size: 1.45rem;
+}
+@media (min-width: 640px) {
+  .strips { --size: 3rem; }
+  h1.strips { --size: 3.75rem; }
+  ol.strips { --size: 1.875rem; }
+}
+@media (min-width: 1024px) {
+  h1.strips { --size: 4.1rem; }
+}
+@media (max-width: 767px) {
+  .strips.mid-on-phone { align-items: center; }
+}
+.strips > span,
+.strip-line {
+  background: var(--card);
+  color: var(--card-foreground);
+  padding: 0.12em 0.32em 0.2em;
+  border-radius: 7px;
+  box-shadow: var(--paper-shadow);
+  transform: rotate(-1deg);
+}
+.strips > span:nth-child(2n),
+li:nth-child(2n) > .strip-line {
+  transform: rotate(0.7deg);
+}
+.strips > .hot {
+  background: var(--hot);
+  color: var(--on-hot);
+}
+.strips > .contrast,
+.strip-line.contrast {
+  background: var(--contrast);
+  color: var(--on-contrast);
 }
 
-
-@keyframes typing {
-  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
-  30% { opacity: 1; transform: translateY(-3px); }
+.strip-line {
+  display: inline-block;
 }
-.typing-dot { animation: typing 1s ease-in-out infinite; }
+.bg-hot-bubble {
+  background: var(--hot);
+  color: var(--on-hot);
+}
 
-/* Scroll reveal: only hides content once JS has confirmed motion is fine. */
+/* A sheet of paper lying on the wall. */
+.sheet {
+  background: var(--card);
+  color: var(--card-foreground);
+  border-radius: 18px;
+  box-shadow: var(--paper-shadow);
+}
+.tilt-a { transform: rotate(-0.7deg); }
+.tilt-b { transform: rotate(0.6deg); }
+
+/* A strip of tape on the top edge. Its element needs position: relative. */
+.taped::before {
+  content: "";
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 92px;
+  height: 26px;
+  margin-left: -46px;
+  transform: rotate(-3deg);
+  background: color-mix(in srgb, var(--hot) 42%, transparent);
+  clip-path: polygon(0 0, 4% 14%, 0 30%, 4% 46%, 0 62%, 4% 80%, 0 100%, 100% 100%, 96% 84%, 100% 68%, 96% 52%, 100% 36%, 96% 18%, 100% 0);
+}
+
+/* The torn edge a section shows over the one above it. */
+.torn {
+  position: relative;
+}
+.torn::before {
+  content: "";
+  position: absolute;
+  inset: -21px 0 auto;
+  height: 22px;
+  background: inherit;
+  clip-path: polygon(0 60%, 6% 30%, 13% 70%, 21% 20%, 30% 62%, 39% 28%, 48% 70%, 57% 24%, 66% 66%, 75% 30%, 84% 72%, 92% 26%, 100% 58%, 100% 100%, 0 100%);
+  z-index: 4;
+}
+
+/* The gym: day in the light theme, the same room with the lights off in the dark one. */
+.gym {
+  background: url("./assets/paper/gym-light.webp") 50% 100% / cover no-repeat var(--floor);
+}
+@media (max-width: 767px) {
+  .gym {
+    background-image: url("./assets/paper/gym-phone-light.webp");
+  }
+}
+/* A thin dark layer, so that words standing right on the dark wall stay easy to read. */
+:root[data-theme="dark"] .gym {
+  background-image: linear-gradient(rgb(28 21 14 / 0.36), rgb(28 21 14 / 0.36)), url("./assets/paper/gym-dark.webp");
+}
+@media (max-width: 767px) {
+  :root[data-theme="dark"] .gym {
+    background-image: linear-gradient(rgb(28 21 14 / 0.36), rgb(28 21 14 / 0.36)), url("./assets/paper/gym-phone-dark.webp");
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gym {
+    background-image: linear-gradient(rgb(28 21 14 / 0.36), rgb(28 21 14 / 0.36)), url("./assets/paper/gym-dark.webp");
+  }
+}
+@media (prefers-color-scheme: dark) and (max-width: 767px) {
+  :root:not([data-theme="light"]) .gym {
+    background-image: linear-gradient(rgb(28 21 14 / 0.36), rgb(28 21 14 / 0.36)), url("./assets/paper/gym-phone-dark.webp");
+  }
+}
+
+/* Its torn edge has the colour of the top of the wall in the picture (scripts/make-paper-images.mjs prints it). */
+.gym.torn::before {
+  background: var(--wall-top);
+}
+
+.cutout {
+  filter: drop-shadow(7px 10px 8px rgb(0 0 0 / 0.22));
+}
+
+/* A small piece of cut paper as a list marker. */
+.bits > li {
+  position: relative;
+  padding-left: 1.75rem;
+}
+.bits > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.42em;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: var(--bit, var(--hot));
+  transform: rotate(12deg);
+}
+.bits > li:nth-child(2n)::before {
+  transform: rotate(-9deg);
+}
+
+/* The squat: five frames side by side, moved one at a time like stop motion. Three squats when it comes into view, then it rests. */
+.squat {
+  overflow: hidden;
+  aspect-ratio: 453 / 720;
+}
+.squat > img {
+  height: 100%;
+  width: 500%;
+  max-width: none;
+  transform: translateX(-60%);
+}
+.motion-ok .is-in .squat > img,
+.motion-ok .squat.is-in > img {
+  animation: squat 2.4s step-end 3 0.3s;
+}
+@keyframes squat {
+  0%, 92% { transform: translateX(0); }
+  8%, 84% { transform: translateX(-20%); }
+  16%, 76% { transform: translateX(-40%); }
+  24%, 68% { transform: translateX(-60%); }
+  32% { transform: translateX(-80%); }
+  100% { transform: translateX(-60%); }
+}
+
+/* Things drop in, in a few steps instead of a smooth slide: only hidden once JS has confirmed that motion is fine. */
 .motion-ok [data-reveal] {
   opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.3s, translate 0.3s;
-  transition-delay: var(--d, 0ms), var(--d, 0ms), 0ms, 0ms;
+  translate: 0 22px;
+  rotate: -1.2deg;
+  transition: opacity 0.12s, translate 0.36s steps(4), rotate 0.36s steps(4);
+  transition-delay: var(--d, 0ms);
 }
 .motion-ok [data-reveal].is-in {
   opacity: 1;
-  transform: none;
+  translate: none;
+  rotate: none;
 }

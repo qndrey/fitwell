@@ -12,6 +12,8 @@ const newest = POSTS.map((p) => p.updated ?? p.date).sort().at(-1) ?? today;
 const urls = [
   { loc: `${SITE}/`, lastmod: today, priority: "1.0" },
   { loc: `${SITE}/tools`, lastmod: today, priority: "0.8" },
+  { loc: `${SITE}/help`, lastmod: today, priority: "0.7" },
+  { loc: `${SITE}/roadmap`, lastmod: today, priority: "0.5" },
   { loc: `${SITE}/blog`, lastmod: newest, priority: "0.8" },
   ...POSTS.map((p) => ({ loc: `${SITE}/blog/${p.slug}`, lastmod: p.updated ?? p.date, priority: "0.7" })),
 ];
@@ -38,8 +40,10 @@ writeFileSync(
 
 ## Pages
 
-- [Home](${SITE}/): overview, how to join (three steps), FAQ and troubleshooting.
+- [Home](${SITE}/): overview and how to join (three steps).
 - [Tools](${SITE}/tools): every capability, what to say to use it, and screenshots.
+- [Help](${SITE}/help): questions and troubleshooting.
+- [Roadmap](${SITE}/roadmap): what is done and what comes next.
 - [Blog](${SITE}/blog): guides.
 - [Privacy notice](https://mcp.fitwell.fyi/privacy)
 

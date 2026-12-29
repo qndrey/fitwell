@@ -1,0 +1,103 @@
+# The app views in the clumsy paper style: plan
+
+Mockups: `brand-assets/app-mock/` (`chat-light.png`, `chat-dark.png`, `compare.png`; trial styles in `source/`). They are the real views with sample data and a trial stylesheet on top, not drawings. Brand direction: [apps/landing/REDESIGN.md](../landing/REDESIGN.md).
+
+## Goal
+
+A person who came from a Reel should recognise Fitwell inside the chat. Logging a set must stay exactly as quick and calm as it is today.
+
+## Two versions, two places
+
+| | A: paper accents | B: full paper |
+|---|---|---|
+| Where | The 13 views inside Claude and ChatGPT | What Fitwell owns: website, share card, sign-in pages, emails, Telegram Mini App |
+| Background, text, font | The chat's own | Paper wall, ink, Figtree. Dark: wall `#2c2620`, sheet `#3b342b`, text `#f7f0e3`, accent `#ec9a76` with ink `#241f19`, second series `#b3bd8e` |
+| Accent, tape, crooked title, character | Yes | Yes |
+
+**Why not B everywhere:** OpenAI's UI guidelines ask for the system font and system text colours, and allow brand colour on accents and the main button. Anthropic's MCP Apps guidelines ask for the host's palette in the core interface. Both read as guidance, but OpenAI's submission rules say plugins should follow it, and the listing is in review. (Read 2026-12-29: developers.openai.com/apps-sdk/concepts/ui-guidelines, developers.openai.com/apps-sdk/app-submission-guidelines, claude.com/docs/connectors/building/mcp-apps/design-guidelines.) The crooked title is a coloured badge, the closest call of the set: if a reviewer objects, it becomes plain text with a coloured underline.
+
+## Rules
+
+- **Colours (light / dark):** accent `#b9532f` / `#ec9a76`, main button and title `#b04f2f` with white / `#ec9a76` with ink, second series `#76865c` / `#a9ba8a`, third `#8f7236` / `#dcc07e`. Text at least 4.5:1, bars and lines at least 3:1; add this as a test.
+- **Crooked:** the title badge (about 1.4 degrees), tape on the first card and every third one, the "Logged" stamp. **Never crooked:** buttons, numbers, tables, charts, inputs.
+- **The character appears only when nothing is waiting for a tap:** finished, milestone, empty, loading, could not open. Never on the set, rest or swap screens.
+- **Jokes** follow the same rule. None near allergies, injuries, weight, calories, deleting or sharing. An error first says what happened and what to do.
+- **Nothing moves** that did not move before: Log set stays where it is, targets stay 44 px, no layout shift when a picture loads (fixed size).
+- **Pictures** are decoration (empty alt text), built into the view, 11 to 41 KB each. Only the views that use one carry it.
+
+## Texts
+
+| Moment | Picture | Text |
+|---|---|---|
+| Workout finished | On the floor, water spilled | Done. You may lie on the floor now. |
+| Milestone | Tape on the forehead | Held together by tape. Still counts. |
+| No friends yet | The missed high five | Nobody to miss a high five with. |
+| Loading (after 1 second only) | Tangled in the rope | Untangling your week… |
+| Could not open | Tripping over the kettlebell | That was me, not you. (then what happened and what to do) |
+| No plan, no list, no milestone yet | Phone upside down | Nothing here yet. I checked twice. |
+| New best | Tiny dumbbell, big face | Heavier than last time. Somehow. |
+
+## Ideas that fit the concept
+
+Nothing here needs an AI on the server: the words are picked by fixed rules from numbers the app already has.
+
+### First: "What did I just lift?"
+
+After a new best, or on the finish card, the weight is shown as a real thing: the character holds a plank overhead with the object on it. "102.5 kg. That is about one panda." For a whole workout: "2,240 kg. That is about 9,000 burgers."
+
+- **Where:** a short line in the place already kept free for "New best" while training (no picture, nothing moves). The full scene is on the finish card.
+- **Objects and weights in kg:** cat 5, watermelon 9, sack of potatoes 25, big dog 35, washing machine 75, panda 100, motorbike 190, piano 240, small old car 500, cow 650, hippo 1,500, elephant 4,000. Burger 0.2 and the burger cart only as an extra line. Looked up on 2026-12-29: car (Fiat 500 of 1957: 499), piano (about 240), hippo, elephant, dog (27 to 45), washing machine (61 to 92). Panda is from a weak source; cat, watermelon, motorbike and cow still need one.
+- **Rule for a match:** one object within 10%; else 2 to 12 of the same object within 5%; else one object within 15%; else no comparison at all. Tested from 10 to 300 kg in steps of 2.5: only 12.5, 42.5, 47.5, 117.5, 132.5 and 160 kg stay without one. From about 8,400 kg a workout total can miss too; add a bigger object later.
+- **Same workout, same object:** picked from the workout's id, so it does not change on reopening. A new best gets an object the person has not had yet, when one fits.
+- **Never:** compared with calories ("you earned a burger"), with the person's own weight, or used for bodyweight exercises, where the number would be their body weight.
+
+### Then
+
+| Idea | What the person sees | Data |
+|---|---|---|
+| Record share card | The scene as a picture for Stories: character, object, exercise, weight. The weight can be switched off | Extends today's milestone card |
+| Sticker album | Two shelves, "in one set" and "in one workout". An object is there once a set or a workout reached its weight; the next one is a named outline, later ones a "?" | Finished workouts |
+| Kudos stickers | Friends pick one of six stickers in place of one Kudos button | New field on kudos |
+| Silly awards in the weekly review | One a week: "Most loyal food: skyr, 6 times", "Bravest hour: Tuesday, 06:10" | Food log, workouts |
+| Small moments | First workout, back after two weeks, shopping list done | Already known |
+
+### Left out on purpose
+
+- Pictures while a set is being logged, sounds and confetti: they get in the way on the third day.
+- Jokes about a missed day, a broken streak, eating over the goal or weight.
+- The object in the friends feed: it would give away a weight that friends are not shown today.
+
+## Steps, one PR each
+
+1. **Accents:** `ui/shared/paper.css`, title badge, cards, tape, stamp, main button, chart colours, food colours. All views change together because they share the styles. Contrast test; update the tests that check colours.
+2. **Moments:** pictures and texts from the table, one shared `moment()` helper.
+3. **"What did I just lift?"** with the record share card.
+4. **Full paper where Fitwell owns the page:** share card, sign-in and code pages, emails (colours only, email apps drop the rest), Mini App.
+5. **New screenshots** for the website, the directory images and the review notes.
+
+6. **Later, one at a time:** sticker album, kudos stickers, silly awards.
+
+## Order with the website
+
+The website goes first (decided 2026-12-29), then these steps. The website shows today's screens until step 5 here takes new ones. A resubmission for OpenAI is not started until the current review has answered.
+
+## Pictures
+
+All five sheets arrived on 2026-12-29 and are used: objects, big objects, lifting poses, small moments, kudos stickers. Originals in `brand-assets/toolkit/site-pictures/`, cut-outs in `toolkit/objects/`, finished scenes in `app-mock/scenes/`. Mockups: `app-mock/records.png`, `album-kudos.png`, `moments.png`, `story-day.png`, `stories/`.
+
+**Contact scenes (2026-12-29).** The scenes put together from two pictures ("pushing") are dropped: the hands did not touch anything. Hippo, elephant, car and cow are now each one picture in which the character really touches the object: `toolkit/scenes/` (large, for share pictures) and `app-mock/scenes/with-*.webp` (for the app). They are only for **one** of the object, in a workout total. Several of the same ("seven pianos") use the small object picture. The panda and the other lighter objects stay on the plank.
+
+`brand-assets/` is a local folder in the main checkout, left out of git through `.git/info/exclude`. The pictures the app really ships are copied into `apps/mcp` when they are built in.
+
+Size: all 14 lifting scenes together 229 KB, four contact scenes 159 KB, the 14 small objects 105 KB, six stickers 31 KB. The workout view is 1.8 MB today, so it can carry them; the server should still send only the scene that is needed if that turns out simple.
+
+## Found on the way
+
+- Share pictures use `toolkit/gym.jpg` by day and `toolkit/gym-night.jpg` by night. The four contact scenes are 1,350 to 1,760 px wide, so they stay sharp at Story size (1080 x 1920).
+- In Today and Shopping the text at the right of the title touches the edge of the view, today as well. Cause: `header:has(> button)` in `ui/shared/panel.css` also matches the hidden full-screen button and pulls the header 8 px outward. Use `:has(> button:not([hidden]))` in step 1.
+- The 3D body stands on a floor with its own fixed colours; match them to the new cards in step 1.
+- A normal `@font-face` is blocked under a strict sandbox without `font-src`, but a font added by script loads. Only relevant if B is ever used in a view.
+
+## Not checked
+
+The mockups ran in the local preview, with colours set by hand to look like ChatGPT. Step 1 has to be looked at in the real Claude and ChatGPT apps, on a phone and a computer, before it is merged.

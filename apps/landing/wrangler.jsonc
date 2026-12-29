@@ -12,5 +12,5 @@
     { "pattern": "www.fitwell.fyi", "custom_domain": true }
   ],
   "workers_dev": false,
-  "assets": { "directory": "./site/.output/public", "html_handling": "auto-trailing-slash" }
+  "assets": { "directory": "./site/.output/public", "html_handling": "auto-trailing-slash", "not_found_handling": "404-page" }
 }

@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { BackToTop, SiteHeader, useReveal } from "@/components/landing-extras";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Footer } from "@/components/site-footer";
+import { SitePage } from "@/components/landing-extras";
+import { Strips } from "@/components/paper";
 import { POSTS, SITE, fmtDate, postImage } from "@/lib/blog";
 
 const TITLE = "Fitwell blog: tracking food, training and progress with your AI assistant";
@@ -30,24 +29,17 @@ export const Route = createFileRoute("/blog/")({
 });
 
 function BlogIndex() {
-  useReveal();
   return (
-    <div id="top" className="min-h-screen">
-      <SiteHeader page="/blog">
-        <a href="/#join" className="whitespace-nowrap rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          How to join
-        </a>
-        <ThemeToggle />
-      </SiteHeader>
-      <main id="main" className="mx-auto max-w-4xl px-5 pb-20 pt-12 sm:px-8 md:pt-20">
-        <h1 className="text-4xl sm:text-6xl">The Fitwell blog</h1>
+    <SitePage page="/blog">
+      <div className="mx-auto max-w-4xl px-5 pb-28 pt-12 sm:px-8 md:pt-16">
+        <Strips as="h1" lines={[{ text: "The blog." }, { text: "Now with paper cuts.", tone: "hot" }]} />
         <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
           Plain guides on tracking food, training and progress by talking to your AI assistant, and release notes with a dated history of what Fitwell shipped.
         </p>
         <ul className="mt-12 space-y-5">
           {POSTS.map((p) => (
             <li key={p.slug}>
-              <article className="grid gap-5 rounded-2xl border bg-card/60 p-5 transition-colors hover:bg-card sm:grid-cols-[240px_1fr] sm:p-6">
+              <article className="grid gap-5 sheet p-5 sm:grid-cols-[240px_1fr] sm:p-6">
                 <a href={`/blog/${p.slug}`} tabIndex={-1} aria-hidden>
                   <img src={postImage(p.slug)} alt="" width={1200} height={630} loading="lazy" decoding="async" className="shot-light h-auto w-full rounded-xl border" />
                   <img src={postImage(p.slug, true)} alt="" width={1200} height={630} loading="lazy" decoding="async" className="shot-dark h-auto w-full rounded-xl border" />
@@ -67,9 +59,7 @@ function BlogIndex() {
             </li>
           ))}
         </ul>
-      </main>
-      <Footer />
-      <BackToTop />
-    </div>
+      </div>
+    </SitePage>
   );
 }

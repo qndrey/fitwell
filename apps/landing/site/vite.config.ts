@@ -43,7 +43,7 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
     // Each page is prerendered by name: crawlLinks is off, so a new page must be listed here.
-    ...(staticBuild && { prerender: { enabled: true, crawlLinks: false }, pages: [{ path: "/" }, { path: "/tools" }, { path: "/blog" }, ...POSTS.map((p) => ({ path: `/blog/${p.slug}` }))] }),
+    ...(staticBuild && { prerender: { enabled: true, crawlLinks: false }, pages: [{ path: "/" }, { path: "/tools" }, { path: "/help" }, { path: "/roadmap" }, { path: "/404" }, { path: "/blog" }, ...POSTS.map((p) => ({ path: `/blog/${p.slug}` }))] }),
   },
   ...(staticBuild && { vite: { plugins: [localLovableAssets()] } }),
 });

@@ -1,6 +1,9 @@
 // "What did I just lift?" (ui/shared/liftedAs.ts): a weight is only compared with something that really weighs about as much, and always with the same thing.
 import { describe, expect, it } from 'vitest';
-import { liftedAs, liftedInTotal, liftedText, THINGS } from '../ui/shared/liftedAs';
+import { readFileSync } from 'node:fs';
+import { IN_A_SET, liftedAs, liftedInSet, liftedInTotal, liftedText, PLANET, THINGS } from '../ui/shared/liftedAs';
+
+const loads = readFileSync('ui/workout/loads.ts', 'utf8');
 
 const says = (kg: number) => { const l = liftedAs(kg); return l && liftedText(l); };
 
@@ -13,7 +16,8 @@ describe('liftedAs', () => {
   });
 
   it('counts several of the same when one does not fit, the fewest that do', () => {
-    expect(says(140)).toBe('four big dogs');
+    expect(says(27.5)).toBe('one standard poodle');
+    expect(says(140)).toBe('five standard poodles');
     expect(says(50)).toBe('two sacks of potatoes');
     expect(says(1675)).toBe('seven pianos');
   });
@@ -38,6 +42,30 @@ describe('liftedAs', () => {
     expect(plates.filter((kg) => !liftedAs(kg)).length).toBeLessThanOrEqual(8);
   });
 
+  it('puts only things on the board that a set can reach and the player has a picture of', () => {
+    expect(IN_A_SET.map((t) => t.key)).toEqual(['cat', 'watermelon', 'potatoes', 'dog', 'washer', 'panda', 'motorbike', 'piano', 'car', 'cow']);
+    for (const t of IN_A_SET) expect(loads, t.key).toMatch(new RegExp(`^  ${t.key}: \\{ src:`, 'm'));
+  });
+
+  it('says half of something after a set, only when nothing whole fits', () => {
+    const set = (kg: number) => { const l = liftedInSet(kg); return l && liftedText(l); };
+    expect(set(14)).toBe('half a standard poodle');
+    expect(set(47.5)).toBe('half a panda');
+    expect(set(12.5)).toBe('half a sack of potatoes');
+    expect(set(105)).toBe('one panda');
+    expect(set(50)).toBe('two sacks of potatoes');
+    expect(set(132.5)).toBeNull();
+    for (let kg = 1; kg < 400; kg += 0.5) {
+      const l = liftedInSet(kg);
+      if (l?.half) expect(Math.abs(kg * 2 - l.thing.kg) / l.thing.kg, `${kg} kg`).toBeLessThanOrEqual(0.1);
+    }
+  });
+
+  it('never compares anything with the planet', () => {
+    expect(THINGS).not.toContain(PLANET);
+    expect(liftedText(liftedInTotal(9e23)!)).toMatch(/ rockets$/);
+  });
+
   it('gives every thing its words', () => {
     expect(new Set(THINGS.map((t) => t.key)).size).toBe(THINGS.length);
     for (const t of THINGS) expect(t.aside.endsWith('.'), t.key).toBe(true);
@@ -47,10 +75,14 @@ describe('liftedAs', () => {
 describe('liftedInTotal', () => {
   const total = (kg: number) => { const l = liftedInTotal(kg); return l && liftedText(l); };
 
-  it('uses the big things, and any number of elephants', () => {
+  it('uses the big things, any number of elephants when none fits, and rockets past twelve of them', () => {
     expect(total(1630)).toBe('one hippo');
     expect(total(182_400)).toBe('46 elephants');
-    expect(total(5_000_000)).toBe('1,250 elephants');
+    expect(total(7_000)).toBe('one truck');
+    expect(total(43_000)).toBe('one plane');
+    expect(total(560_000)).toBe('one rocket');
+    expect(total(5_000_000)).toBe('nine rockets');
+    expect(total(20_000_000)).toBe('36 rockets');
     expect(total(60)).toBeNull();
   });
 

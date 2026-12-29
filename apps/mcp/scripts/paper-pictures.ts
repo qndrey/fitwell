@@ -29,9 +29,9 @@ const PICTURES: { name: string; src: string; h: number; person?: boolean; out?: 
   { name: 'trophy', src: 'objects/k-trophy.png', h: 150 },
   { name: 'team', src: 'poses/team.png', h: 330 },
   me('hold', 'objects/hold.png', 380),
-  ...['cat', 'watermelon', 'potatoes', 'dog', 'washer', 'panda', 'motorbike', 'piano', 'car', 'cow', 'hippo', 'elephant'].map((n) => ({ name: `o-${n}`, src: `objects/${n}.png`, h: 170 })),
+  ...['cat', 'watermelon', 'potatoes', 'dog', 'washer', 'panda', 'motorbike', 'piano', 'car', 'cow', 'hippo', 'elephant', 'truck', 'plane', 'rocket', 'planet'].map((n) => ({ name: `o-${n}`, src: `objects/${n}.png`, h: 170 })),
   ...['weight', 'utensils', 'dumbbell', 'trending-up', 'list-check', 'ruler', 'calendar', 'bars', 'heart-pulse', 'lightbulb', 'bag', 'barcode'].map((n) => ({ name: `i-${n}`, src: `icons/${n}.png`, h: 72 })),
-  ...['car', 'cow', 'hippo', 'elephant'].map((n) => ({ name: `with-${n}`, src: `scenes/${n}.png`, h: n === 'elephant' ? 420 : 360 })),
+  ...['car', 'cow', 'hippo', 'elephant', 'truck', 'plane', 'rocket', 'planet'].map((n) => ({ name: `with-${n}`, src: `scenes/${n}.png`, h: n === 'car' || n === 'cow' || n === 'hippo' ? 360 : n === 'truck' ? 330 : 420 })),
 ];
 
 // The same, large, for the pictures people share (1080 px wide). They are not in the views: the server hands them out one by one (src/tools/shareArt.ts).
@@ -40,7 +40,7 @@ mkdirSync(SHARE, { recursive: true });
 PICTURES.push(
   { ...me('hold', 'objects/hold.png', 880), out: SHARE },
   { ...me('tape', 'poses/tape.png', 880), out: SHARE },
-  ...['cat', 'watermelon', 'potatoes', 'dog', 'washer', 'panda', 'motorbike', 'piano', 'car', 'cow', 'hippo', 'elephant'].map((n) => ({ name: `o-${n}`, src: `objects/${n}.png`, h: 330, out: SHARE })),
+  ...['cat', 'watermelon', 'potatoes', 'dog', 'washer', 'panda', 'motorbike', 'piano', 'car', 'cow'].map((n) => ({ name: `o-${n}`, src: `objects/${n}.png`, h: 330, out: SHARE })),
 );
 
 const browser = await chromium.launch();

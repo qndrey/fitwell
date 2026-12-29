@@ -4,7 +4,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { expect as pwExpect } from 'playwright/test';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import art from '../src/ui/generated/shareArt';
-import { liftedAs, THINGS } from '../ui/shared/liftedAs';
+import { IN_A_SET, liftedAs } from '../ui/shared/liftedAs';
 import { describeRecord, recordCardText, recordDefaults } from '../ui/shared/recordCardText';
 import { createTestEnv } from './support/env';
 import { connectAs, signedInUser } from './support/mcp';
@@ -29,7 +29,7 @@ describe('the large pictures', () => {
   });
 
   it('there is one for everything a card can show, and the server hands out one at a time', async () => {
-    for (const name of ['hold', 'tape', 'gym-light', 'gym-dark', ...THINGS.map((t) => `o-${t.key}`)]) {
+    for (const name of ['hold', 'tape', 'gym-light', 'gym-dark', ...IN_A_SET.map((t) => `o-${t.key}`)]) {
       const c = (await client.readResource({ uri: `fitwell://share-art/${name}` })).contents[0] as { mimeType?: string; blob: string };
       expect(c.mimeType).toBe('image/webp');
       expect(Buffer.from(c.blob, 'base64').subarray(8, 12).toString(), name).toBe('WEBP');

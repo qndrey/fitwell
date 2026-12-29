@@ -53,14 +53,16 @@ Nothing here needs an AI on the server: the words are picked by fixed rules from
 On the finish card a new best is shown as a real thing: the character holds a plank overhead with the object on it. "105 kg. That's about one panda." That is the **only** picture of the finish card (decided by Andrey on 2026-12-29: one punchline, not three). Without a new best the character sits on the floor; after the very first workout there is a gold star. What everything weighs together is on the dashboard's Training card, for the chosen period: "137,865 kg. About 34 elephants."
 
 - **Where:** a short line in the place already kept free for "New best" while training (no picture, nothing moves). The full scene is on the finish card.
-- **Objects and weights in kg:** cat 5, watermelon 9, sack of potatoes 25, big dog 35, washing machine 75, panda 100, motorbike 190, piano 240, small old car 500, cow 700, hippo 1,500, elephant 4,000. The burger (0.2) is not used. Checked on 2026-12-29:
+- **Objects and weights in kg:** cat 5, watermelon 9, sack of potatoes 25, standard poodle 28, washing machine 75, panda 100, motorbike 190, piano 240, small old car 500, cow 700, hippo 1,500, elephant 4,000. The burger (0.2) is not used. Checked on 2026-12-29:
   - panda: median of adults at the Chengdu base, females 103, males 115 ([Animals 2024](https://mdpi.com/2076-2615/14/24/3694)); females 70 to 100, males 85 to 125 ([San Diego Zoo](https://ielc.libguides.com/sdzg/factsheets/giantpanda/characteristics));
   - cow: a mature Holstein about 700 ([Wikipedia](https://en.wikipedia.org/wiki/Dairy_cow)). Study figures between 636 and 738 came up in a search, but those pages could not be opened to check;
   - watermelon: "medium" is 8.2 to 10.9 ([NC State](https://cucurbitbreeding.wordpress.ncsu.edu/watermelon-breeding/giant-watermelon-fruit)); shop melons are often smaller, the one in the picture is a big one;
   - motorbike: a Honda CB400 Four weighs 179 dry ([Motorcycle Classics](https://www.motorcycleclassics.com/classic-japanese-motorcycles/honda-cb400-four)), so about 190 with fuel;
   - cat: usually 3.6 to 5.4 ([PetMD](https://www.petmd.com/cat/general-health/average-weight-cats)), so 5 is at the upper end and the text says "a well-fed cat". With 4.5, common weights such as 15 and 20 kg would have no comparison;
-  - looked up earlier the same day: car (Fiat 500 of 1957: 499), piano (about 240), hippo, elephant, dog (27 to 45), washing machine (61 to 92).
-- **Rule for a match:** one object within 10%; else 2 to 12 of the same object within 5%; else one object within 15%; else no comparison at all. Tested from 10 to 300 kg in steps of 2.5: only 12.5, 42.5, 47.5, 117.5, 132.5 and 160 kg stay without one. For the total of a period only the big things count (car, cow, hippo, elephant), and from twelve elephants on it is simply as many elephants as it takes.
+  - truck, 7,000: tractor units weigh 6,835 to 7,225 empty ([Volvo](https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42t3a_gbr_eng.pdf)); plane, 41,000: an empty Boeing 737-800, 41,140 ([data file](https://booksite.elsevier.com/9780340741528/appendices/data%2Da/table-2/table.htm)); rocket, 550,000: a Falcon 9 with fuel, 549,054 ([NASA](https://blogs.nasa.gov/commercialcrew/2020/05/30/the-spacex-falcon-9-rocket/)); planet: the Earth, 5.97 × 10²⁴ ([NASA](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html?level=1)). These four are used for a total or a whole workout, never for one set;
+  - looked up earlier the same day: car (Fiat 500 of 1957: 499), piano (about 240), hippo, elephant, washing machine (61 to 92);
+  - standard poodle, 28: males 27 to 32, females 18 to 23 ([Rover](https://www.rover.com/blog/breeds/poodle/), [Orvis](https://www.orvis.com/poodle)). With 28 the fewest gym weights stay without a comparison.
+- **Rule for a match:** one object within 10%; else 2 to 12 of the same object within 5%; else one object within 15%; else no comparison at all. Tested from 10 to 300 kg in steps of 2.5: after a set, half of something within 10% when nothing whole fits ("14 kg. That's about half a standard poodle."); then only 32.5, 42.5 and 132.5 kg stay without one. For the total of a period only the big things count (car, cow, hippo, elephant), and from twelve elephants on it is simply as many elephants as it takes.
 - **Same workout, same object:** picked from the workout's id, so it does not change on reopening. A new best gets an object the person has not had yet, when one fits.
 - **Never:** compared with calories ("you earned a burger"), with the person's own weight, or used for bodyweight exercises, where the number would be their body weight.
 
@@ -91,7 +93,8 @@ Steps 1 to 3 are built together (branch `claude/app-paper-accents`), except the 
 5. **New screenshots** for the website and the directory images: done.
 
 6. **Silly awards and "you're back"**: done.
-7. **Later, one at a time:** sticker album, kudos stickers.
+7. **Sticker album:** done, as the last card of the dashboard (`ui/dashboard/album.ts`, data in `src/analytics/album.ts`). Shelves: in one set, in one workout, all together, milestones and firsts. The planet is never collected. At half the weight a sticker is coloured halfway up ("Half a panda"), so the album is not only for strong people; for the same reason the motorbike and the piano are on the shelf for a whole workout.
+8. **Later:** kudos stickers.
 
 ## Order with the website
 

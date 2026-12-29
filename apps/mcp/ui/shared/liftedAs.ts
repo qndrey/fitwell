@@ -2,7 +2,7 @@
 // Only for weights that were lifted: never for calories, a person's own weight or a bodyweight exercise.
 
 export interface Thing {
-  key: 'cat' | 'watermelon' | 'potatoes' | 'dog' | 'washer' | 'panda' | 'motorbike' | 'piano' | 'car' | 'cow' | 'hippo' | 'elephant';
+  key: 'cat' | 'watermelon' | 'potatoes' | 'dog' | 'washer' | 'panda' | 'motorbike' | 'piano' | 'car' | 'cow' | 'hippo' | 'elephant' | 'truck' | 'plane' | 'rocket' | 'planet';
   one: string;
   many: string;
   kg: number;
@@ -15,7 +15,7 @@ export const THINGS: readonly Thing[] = [
   { key: 'cat', one: 'well-fed cat', many: 'well-fed cats', kg: 5, aside: 'No approval given.' },
   { key: 'watermelon', one: 'watermelon', many: 'watermelons', kg: 9, aside: 'Seeds included.' },
   { key: 'potatoes', one: 'sack of potatoes', many: 'sacks of potatoes', kg: 25, aside: 'Unpeeled.' },
-  { key: 'dog', one: 'big dog', many: 'big dogs', kg: 35, aside: 'Very good.' },
+  { key: 'dog', one: 'standard poodle', many: 'standard poodles', kg: 28, aside: 'Haircut included.' },
   { key: 'washer', one: 'washing machine', many: 'washing machines', kg: 75, aside: 'Empty, luckily.' },
   { key: 'panda', one: 'panda', many: 'pandas', kg: 100, aside: 'Still eating.' },
   { key: 'motorbike', one: 'motorbike', many: 'motorbikes', kg: 190, aside: 'Engine off.' },
@@ -24,11 +24,22 @@ export const THINGS: readonly Thing[] = [
   { key: 'cow', one: 'cow', many: 'cows', kg: 700, aside: 'Mostly bored.' },
   { key: 'hippo', one: 'hippo', many: 'hippos', kg: 1500, aside: 'Scarf included.' },
   { key: 'elephant', one: 'elephant', many: 'elephants', kg: 4000, aside: 'No complaints.' },
+  { key: 'truck', one: 'truck', many: 'trucks', kg: 7000, aside: 'Handbrake on.' },
+  { key: 'plane', one: 'plane', many: 'planes', kg: 41_000, aside: 'Seat belts fastened.' },
+  { key: 'rocket', one: 'rocket', many: 'rockets', kg: 550_000, aside: 'Fuel included.' },
 ];
+
+/** The last sticker of the album (ui/dashboard/album.ts). Nothing is ever compared with it, and nobody will get it. */
+export const PLANET: Thing = { key: 'planet', one: 'planet', many: 'planets', kg: 5.97e24, aside: 'Keep going.' };
+
+/** What can stand on the board after one set; the workout player carries only the pictures of these. */
+export const IN_A_SET = THINGS.filter((t) => t.kg <= 700);
 
 export interface Lifted {
   thing: Thing;
   count: number;
+  /** Half of one: "half a standard poodle". */
+  half?: true;
 }
 
 const MOST = 12;
@@ -52,16 +63,27 @@ export function liftedAs(kg: number, things = THINGS): Lifted | null {
   return single(kg, 0.1, things) ?? several ?? single(kg, 0.15, things);
 }
 
+/** After one set: what fits, and when nothing does, half of something within 10 %. "12.5 kg. That's about half a sack of potatoes." */
+export function liftedInSet(kg: number): Lifted | null {
+  const whole = liftedAs(kg, IN_A_SET);
+  if (whole) return whole;
+  const near = single(kg * 2, 0.1, IN_A_SET);
+  return near ? { ...near, half: true } : null;
+}
+
 const BIG = THINGS.filter((t) => t.kg >= 500);
 
-/** The same for what many workouts weigh together: only the big things, and from twelve elephants on simply as many elephants as it takes. */
+/** The same for what many workouts weigh together: only the big things. When none of them fits, simply as many elephants as it takes, and past twelve rockets as many rockets. */
 export function liftedInTotal(kg: number): Lifted | null {
   const few = liftedAs(kg, BIG);
   if (few) return few;
-  const thing = BIG[BIG.length - 1]!;
+  const rocket = BIG.at(-1)!;
+  const thing = kg > MOST * rocket.kg ? rocket : BIG.find((t) => t.key === 'elephant')!;
   const count = Math.round(kg / thing.kg);
   return Number.isFinite(count) && count > MOST ? { thing, count } : null;
 }
 
-/** "one panda", "seven pianos", "46 elephants". */
-export const liftedText = ({ thing, count }: Lifted) => `${WORDS[count] ?? count.toLocaleString('en-US')} ${count === 1 ? thing.one : thing.many}`;
+/** "half a panda". */
+export const halfText = (thing: Thing) => `half ${/^[aeiou]/.test(thing.one) ? 'an' : 'a'} ${thing.one}`;
+/** "one panda", "seven pianos", "46 elephants", "half a panda". */
+export const liftedText = ({ thing, count, half }: Lifted) => half ? halfText(thing) : `${WORDS[count] ?? count.toLocaleString('en-US')} ${count === 1 ? thing.one : thing.many}`;

@@ -7,9 +7,9 @@ import { createCardPager, type CardPager, type StripState } from '../shared/card
 import { APP_CAPABILITIES, fullscreenControl, type DisplayMode } from '../shared/fullscreen';
 import { renderGuide } from '../shared/guide';
 import { icon, type IconName } from '../shared/icons';
-import { liftedAs, liftedText, type Lifted } from '../shared/liftedAs';
+import { liftedInSet, liftedText, type Lifted } from '../shared/liftedAs';
 import { moment, tripped } from '../shared/moment';
-import { picture } from '../shared/picture';
+import { halfPicture, picture } from '../shared/picture';
 import { bits } from '../shared/paper';
 import { door, hold, spill, star } from '../shared/pictures';
 import { LOADS } from './loads';
@@ -1942,7 +1942,7 @@ function statsLine(): Child[] {
 
 /** " · about one panda" after the live cue, when something weighs about as much; the cue itself says the facts. */
 const likeText = (weightKg: number | undefined): string => {
-  const like = liftedAs(weightKg ?? 0);
+  const like = liftedInSet(weightKg ?? 0);
   return like ? ` · about ${liftedText(like)}` : '';
 };
 
@@ -1951,7 +1951,7 @@ function bestLift(records: (string | undefined)[]): { ex: PlannedExercise; set: 
   const lifts = stepsOf(state.plan!).flatMap((step, k) => {
     if (step.kind !== 'ex' || step.ex.bodyweight || step.ex.timed || !(records[k] || bestToday(step.ex))) return [];
     const set = topSet(step.ex);
-    const like = liftedAs(set?.weightKg ?? 0);
+    const like = liftedInSet(set?.weightKg ?? 0);
     return set && like ? [{ ex: step.ex, set, like }] : [];
   });
   return lifts.sort((a, b) => b.set.weightKg! - a.set.weightKg!)[0] ?? null;
@@ -1975,7 +1975,7 @@ function finishPicture(records: (string | undefined)[]): Node {
     h(
       'div',
       { className: 'board', 'aria-hidden': 'true' },
-      h('div', { className: 'load' }, ...Array.from({ length: like.count <= 3 ? like.count : 1 }, () => picture(LOADS[like.thing.key])), like.count > 3 && h('span', { className: 'times' }, `× ${like.count}`)),
+      h('div', { className: 'load' }, ...Array.from({ length: like.count <= 3 ? like.count : 1 }, () => (like.half ? halfPicture : picture)(LOADS[like.thing.key]!)), like.count > 3 && h('span', { className: 'times' }, `× ${like.count}`)),
       picture(hold),
     ),
     h(

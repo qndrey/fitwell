@@ -43,3 +43,16 @@ table.sessions td { padding: 3px 6px 3px 0; border-top: 1px solid var(--border);
 .heap img { width: auto; max-height: 170px; }
 .heap .times { right: auto; left: 0; top: 0; }
 .heap figcaption { display: grid; gap: 2px; min-width: 0; }
+
+/* The sticker album: a sheet for each shelf, four stickers across on a phone. It is about everything so far, so its card has no period to choose. What is not collected yet is only an outline. */
+.shelf h3 { margin: 0; color: var(--muted); font-size: var(--fs-small); font-weight: 600; }
+.stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: var(--s3) var(--s1); margin: var(--s2) 0 0; padding: 0; list-style: none; }
+.stickers li { display: grid; justify-items: center; align-content: start; gap: 1px; min-width: 0; font-size: var(--fs-label); line-height: 1.25; text-align: center; }
+.stickers strong { font-weight: 600; overflow-wrap: anywhere; }
+.stickers .thing { display: grid; align-items: end; justify-items: center; height: 60px; margin-bottom: 3px; }
+.stickers .thing img { width: auto; height: auto; max-width: 76px; max-height: 60px; }
+.stickers .todo { color: var(--muted); }
+.badge { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 3px; border: 3px solid var(--accent); border-radius: 50%; background: var(--bg); color: var(--text); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.badge.long { font-size: 13px; }
+.todo .badge { border: 2px dashed var(--border); background: transparent; color: var(--muted); }
+.lifetime .periods { visibility: hidden; }

@@ -204,7 +204,7 @@ ol.list li.dropafter { box-shadow: 0 2px 0 0 currentColor; }
 .board > img { width: 101px; height: auto; }
 /* The load stands on the board: it is pulled down over the board's top edge. */
 .load { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -7px; }
-.load > img { width: auto; height: 76px; margin: 0 -5px; }
+.load > img, .load > .half > img { width: auto; height: 76px; margin: 0 -5px; }
 /* Two or three of them share the board. */
 .load > img:has(+ img), .load > img + img { height: 58px; }
 .record figcaption { display: grid; justify-items: start; gap: 2px; min-width: 0; }

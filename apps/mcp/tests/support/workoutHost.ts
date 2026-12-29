@@ -94,6 +94,8 @@ export interface HostOptions {
   hostCapabilities?: Record<string, unknown>;
   width?: number;
   theme?: 'light' | 'dark';
+  /** What the computer is set to, which need not be what the chat is. */
+  system?: 'light' | 'dark';
   reducedMotion?: boolean;
   touch?: boolean;
   finish?: 'error';
@@ -135,6 +137,7 @@ export async function openView(p: WorkoutPlan | 'error', o: HostOptions = {}): P
   const width = o.width ?? 375;
   const context = await browser.newContext({
     viewport: { width, height: 1000 },
+    colorScheme: o.system ?? 'light',
     reducedMotion: o.reducedMotion ? 'reduce' : 'no-preference',
     hasTouch: !!o.touch,
     isMobile: !!o.touch,

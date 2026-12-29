@@ -53,6 +53,30 @@
 @supports (color: color-mix(in srgb, red, blue)) {
   :root { --seg-off: color-mix(in srgb, var(--muted) 40%, transparent); }
 }
+/* Dark because the chat says so (data-theme, set by applyDocumentTheme), whatever the computer is set to. The same list twice, as CSS cannot join a
+   media query and a selector; tests/theme.test.ts checks that they stay equal. */
+:root[data-theme='dark'] {
+  --bg: var(--color-background-primary, #1b1a18);
+  --surface: var(--color-background-secondary, #262421);
+  --text: var(--color-text-primary, #f2efe9);
+  --muted: var(--color-text-secondary, #b2aba1);
+  --border: var(--color-border-secondary, #3a3733);
+  --danger: var(--color-text-danger, #ff9d90);
+  --accent: #ec9a76;
+  --kraft: #cdb692;
+  --on-accent: #1f1d1a;
+  --series-2: #a9ba8a;
+  --series-3: #dcc07e;
+  --btn: #ec9a76;
+  --on-btn: #1f1d1a;
+  --strip: #ec9a76;
+  --on-strip: #1f1d1a;
+  --stamp: #c3d3a4;
+  --tape: rgba(236, 222, 184, 0.34);
+  --shade: rgba(0, 0, 0, 0.3);
+  --lift: rgba(236, 154, 118, 0.34);
+}
+/* Dark because the computer is, where the chat says nothing. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: var(--color-background-primary, #1b1a18);

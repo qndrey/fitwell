@@ -44,19 +44,22 @@ const EL_MAX = 1.1;
 const LIGHT: Palette = { tint: TINT.light, body: SKIN.light, load: 0x55514b, steel: 0x8b9094, furniture: 0xa59a88 };
 const DARK: Palette = { tint: TINT.dark, body: SKIN.dark, load: 0xb8b2a8, steel: 0x8b9094, furniture: 0x776e62 };
 
+/** A colour variable as the browser paints it: a chat may send `light-dark(#fff, #212121)`, which only an element resolves. */
 function cssColor(name: string): Color | null {
-  try {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    return raw ? new Color(raw) : null;
-  } catch {
-    return null;
-  }
+  const probe = document.createElement('i');
+  probe.style.cssText = `display: none; color: var(${name}, transparent)`;
+  document.documentElement.append(probe);
+  const c = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(getComputedStyle(probe).color);
+  probe.remove();
+  return c && c[4] !== '0' ? new Color(`rgb(${c[1]}, ${c[2]}, ${c[3]})`) : null;
 }
 
-/** Whether the host's theme is dark: from its background colour, else the system setting. */
+/** Whether the view is dark: from the background it is painted on, else what the chat says, else the system setting. */
 export function isDarkTheme(): boolean {
   const bg = cssColor('--bg') ?? cssColor('--surface');
-  return bg ? bg.getHSL({ h: 0, s: 0, l: 0 }).l < 0.45 : window.matchMedia?.('(prefers-color-scheme: dark)').matches === true;
+  if (bg) return bg.getHSL({ h: 0, s: 0, l: 0 }).l < 0.45;
+  const theme = document.documentElement.dataset.theme;
+  return theme ? theme === 'dark' : window.matchMedia?.('(prefers-color-scheme: dark)').matches === true;
 }
 
 /** Colours follow the theme: kraft paper for the figure, the text colour for the load (never a brand colour). */

@@ -11,7 +11,7 @@
 button { font: inherit; font-size: var(--fs-body); color: inherit; min-height: var(--h-secondary); padding: 0 var(--s2); border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; opacity: 0.45; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: var(--h-primary); padding: 0 var(--s3); border-radius: var(--radius); background: var(--btn); color: var(--on-btn); font-size: var(--fs-body); font-weight: 600; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: var(--h-primary); padding: 0 var(--s3); border-radius: var(--cut-btn); background: var(--btn); color: var(--on-btn); font-size: var(--fs-body); font-weight: 600; }
 .btn.log { min-height: var(--h-log); }
 
 .quiet { display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); min-width: var(--h-secondary); min-height: var(--h-secondary); padding: 0 var(--s2); color: var(--muted); white-space: nowrap; }
@@ -31,4 +31,4 @@ button:disabled { cursor: default; opacity: 0.45; }
 .icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .step .icon { width: 20px; height: 20px; }
 /* The diamond marks a new best in the charts, which draw it filled. */
-.icon[data-icon='diamond'] { fill: currentColor; }
+.icon[data-icon='diamond'] { color: var(--accent); fill: currentColor; }

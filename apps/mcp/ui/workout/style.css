@@ -2,6 +2,7 @@
 @import '../shared/tokens.css';
 @import '../shared/cards.css';
 @import '../shared/controls.css';
+@import '../shared/paper.css';
 /* The zone holds the set line, steppers, plates, last time and the progression reason; Log set and Skip set are in the dock. */
 :root { --zone-h: 168px; }
 /* The step cards share one height, so Log set stays where it is (keepStepHeight in main.ts). */
@@ -28,12 +29,12 @@
 .body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s2); flex: 1 0 auto; }
 
 /* buttons: three looks (controls.css). Primary is filled (one a screen). A plain button is quiet text with no box. A stepper tile is a flat fill inside a zone. Nothing is outlined. */
-.primary { background: var(--btn); color: var(--on-btn); font-size: var(--fs-body); font-weight: 600; min-height: var(--h-primary); border-radius: var(--radius); }
+.primary { background: var(--btn); color: var(--on-btn); font-size: var(--fs-body); font-weight: 600; min-height: var(--h-primary); }
 .primary.log { min-height: var(--h-log); }
 .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
 .afterset { display: grid; gap: var(--s1); }
 .afterset.moved { padding: var(--s2) var(--s3); border-radius: var(--radius-sm); background: var(--surface); }
-.cue { font-size: var(--fs-small); font-weight: 600; }
+.cue { overflow: hidden; font-size: var(--fs-small); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .effort { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
 .effort > span { flex: none; }
 /* The effort choices are words in a row; the chosen one is ink, semibold and underlined, like the toggles of the dashboard, so colour is not the only sign. */
@@ -79,8 +80,9 @@ ol.list li.ss button.ovrow { box-shadow: inset 3px 0 0 var(--muted); padding-lef
 .rowtext { display: grid; gap: 1px; min-width: 0; }
 .rowtext .name { white-space: normal; overflow-wrap: anywhere; }
 .rowtext .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; font-size: var(--fs-small); line-height: 17px; color: var(--muted); }
-.dots { flex: none; font-size: var(--fs-label); letter-spacing: 2px; white-space: nowrap; color: var(--muted); }
-.wdots { font-size: 0.8em; margin-right: 6px; }
+.dots { flex: none; white-space: nowrap; }
+.wdots { margin-right: 8px; }
+.wdots .bit { width: 8px; height: 8px; margin-left: 3px; }
 .wsum .wdots { margin-right: 0; }
 .done { color: var(--ok); }
 .error, .unsaved { color: var(--danger); }
@@ -109,7 +111,7 @@ li.zonerow { display: block; padding: var(--s1) 0; border-bottom: 0; }
 .swaps button > span + span { flex: none; }
 
 /* the one tinted block of the exercise card */
-.zone { container-type: inline-size; display: grid; align-content: start; gap: var(--s2); min-height: var(--zone-h); padding: var(--s3); border: 0; border-radius: var(--radius); background: var(--surface); }
+.zone { container-type: inline-size; display: grid; align-content: start; gap: var(--s2); min-height: var(--zone-h); padding: var(--s3); border: 0; background: var(--surface); }
 .zone.auto { min-height: 0; }
 .zone.rest { text-align: center; align-content: center; gap: 0; }
 .zone.rest .next { display: flex; align-items: center; justify-content: center; gap: var(--s2); padding: 0; border: 0; }
@@ -150,13 +152,13 @@ li.zonerow { display: block; padding: var(--s1) 0; border-bottom: 0; }
 /* the muscles of the workout (an upright figure beside the list) and, after it, one line on what is next */
 .report h2 { font-size: var(--fs-body); font-weight: 600; }
 .report { display: grid; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
-.report-body { display: grid; grid-template-columns: minmax(104px, 34%) minmax(0, 1fr); gap: var(--s3); align-items: center; }
+.report-body { display: grid; grid-template-columns: minmax(130px, 42%) minmax(0, 1fr); gap: var(--s3); align-items: center; }
 .report-body.solo { grid-template-columns: minmax(0, 1fr); }
 .figure:has(.motion[hidden]) { display: none; }
 .report-body:has(.figure .motion[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .figure .motion { display: grid; }
-.figure-wait { aspect-ratio: 18 / 25; }
-.figure .motion canvas { width: 100%; aspect-ratio: 18 / 25; display: block; border-radius: 12px; }
+.figure-wait { aspect-ratio: 21 / 25; }
+.figure .motion canvas { width: 100%; aspect-ratio: 21 / 25; display: block; border-radius: 12px; }
 .figure .motion canvas:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .report-rows { display: grid; gap: var(--s1); justify-items: start; }
 .report-list { list-style: none; margin: 0; padding: 0; display: grid; width: 100%; }
@@ -194,3 +196,17 @@ html.fullscreen .slide { min-height: 0; overflow-y: auto; overscroll-behavior-y:
 ol.list li.dragging { z-index: 2; opacity: 0.85; background: var(--surface, var(--color-background-primary, Canvas)); }
 ol.list li.dropbefore { box-shadow: 0 -2px 0 0 currentColor; }
 ol.list li.dropafter { box-shadow: 0 2px 0 0 currentColor; }
+
+/* "What did I just lift?" on the finish card: the new best on the board. */
+.record { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s3); margin: 0; padding: var(--s2) 0; }
+.board { display: grid; justify-items: center; width: 132px; }
+.board > img { width: 101px; height: auto; }
+/* The load stands on the board: it is pulled down over the board's top edge. */
+.load { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -7px; }
+.load > img { width: auto; height: 76px; margin: 0 -5px; }
+/* Two or three of them share the board. */
+.load > img:has(+ img), .load > img + img { height: 58px; }
+.record figcaption { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.record .label { padding: 2px 9px; border-radius: 2px 4px 3px 2px; background: var(--strip); color: var(--on-strip); font-size: var(--fs-small); font-weight: 700; transform: rotate(-2deg); }
+.record .heavy { margin-top: var(--s1); font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.record .says { font-size: 19px; }

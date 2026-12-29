@@ -3,6 +3,9 @@ import type { Celebration, CelebrationResult } from '../../src/analytics/celebra
 import { fmtDay } from '../shared/chart';
 import { h, svg } from '../shared/dom';
 import { icon, textButton } from '../shared/icons';
+import { moment, tripped, waiting } from '../shared/moment';
+import { picture } from '../shared/picture';
+import { box, tape } from '../shared/pictures';
 import { sharePanel } from './share';
 
 const state = { celebrations: null as Celebration[] | null, error: '' };
@@ -46,9 +49,11 @@ function card(c: Celebration) {
   return h(
     'section',
     { className: 'card celebrate', 'aria-label': c.title },
-    badge(c),
+    // A goal weight is about somebody's body: the ring alone, no jokes.
+    c.kind === 'goal_weight' ? badge(c) : h('div', { className: 'medal' }, badge(c), picture(tape)),
     h('h1', {}, c.atLeast ? `At least ${c.title}` : c.title),
     c.detail && h('p', { className: 'muted center-text' }, c.detail),
+    c.kind !== 'goal_weight' && h('p', { className: 'center-text' }, 'Held together by tape. Still counts.'),
     c.took.length > 0 &&
       h(
         'dl',
@@ -65,11 +70,11 @@ function card(c: Celebration) {
 function draw() {
   const list = state.celebrations;
   if (!list) {
-    root.replaceChildren(h('p', { className: state.error ? 'error center' : 'muted center' }, state.error || 'Loading your milestone…'));
+    root.replaceChildren(waiting(state.error, 'Loading your milestone…'));
     return;
   }
   if (list.length === 0) {
-    root.replaceChildren(h('p', { className: 'muted center' }, 'No new milestone right now.'));
+    root.replaceChildren(h('div', { className: 'center' }, moment(box, 'Nothing here yet. I checked twice.', h('p', { className: 'muted' }, 'No new milestone right now.'))));
     return;
   }
   root.replaceChildren(...list.map(card));
@@ -80,7 +85,7 @@ function render() {
     draw();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    root.replaceChildren(h('p', { className: 'error center' }, 'The milestone could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('The milestone could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `celebration draw failed: ${message}` }).catch(() => undefined);
   }
 }

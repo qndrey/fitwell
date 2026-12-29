@@ -198,7 +198,7 @@ describe('review cards: structure (AC4)', () => {
     for (const t of await tabs.all()) {
       expect((await t.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect((await t.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-      await pwExpect(t.locator('svg.icon')).toHaveAttribute('aria-hidden', 'true');
+      await pwExpect(t.locator('img.papericon')).toHaveAttribute('alt', ''); // decoration: the tab has its own name
     }
     expect(await v.frame.locator('.strip').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     await pwExpect(v.frame.locator('[data-key=dock-prev] svg.icon')).toHaveCount(6); // the dock is on every card

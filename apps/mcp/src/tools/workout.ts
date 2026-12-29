@@ -379,7 +379,7 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     });
     const minutes = Math.round(((w.finishedAt ?? Date.now()) - (w.startedAt ?? w.createdAt)) / 60000);
     const cardio = w.cardioBlocks.filter((b) => b.done).map(cardioLine);
-    return { workoutId: w.id, name: w.name, day: w.day, minutes, volumeKg: Math.round(volumeKg), exercises, ...(cardio.length ? { cardio } : {}), ...(await muscleReport(w)) };
+    return { workoutId: w.id, name: w.name, day: w.day, minutes, volumeKg: Math.round(volumeKg), exercises, ...(cardio.length ? { cardio } : {}), ...((await workouts.isFirst(w)) ? { first: true } : {}), ...(await muscleReport(w)) };
   }
 
   /** Small muscle groups that other lifts train anyway: never suggested as "due". */

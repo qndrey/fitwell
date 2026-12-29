@@ -81,7 +81,7 @@ await page.goto(pathToFileURL(pagePath).href);
 for (const s of shots) {
   // The page's own globals (`showExercise`, `showHeat`, the player's `fitwellMotion`) are reached as text: this file has no DOM types.
   if (s.heads) {
-    // Colours far apart for heads next to each other in the list.
+    // Four colours far apart, in turn: the body is cut from at most four.
     await page.evaluate('showExercise(null)');
     await page.waitForFunction('fitwellMotion.bodyReady()');
     const names = (await page.evaluate('fitwellMotion.heads().map((h) => h.name)')) as string[];
@@ -93,7 +93,7 @@ for (const s of shots) {
       };
       return (f(0) << 16) | (f(8) << 8) | f(4);
     };
-    s.heat = Object.fromEntries(names.map((n, i) => [n, hue(i)]));
+    s.heat = Object.fromEntries(names.map((n, i) => [n, hue(i % 4)]));
   }
   await page.evaluate(`(${s.heat ? `showHeat(${JSON.stringify(s.heat)})` : `showExercise(${JSON.stringify(s.exercise ?? null)}, ${JSON.stringify(s.muscles?.primary ?? [])}, ${JSON.stringify(s.muscles?.secondary ?? [])})`})`);
   await page.waitForFunction('fitwellMotion.bodyReady()');

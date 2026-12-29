@@ -1,0 +1,74 @@
+/* The paper look: Fitwell is made by one slightly clumsy person with scissors and tape. Import it after the other shared styles.
+   Crooked: the title's strip, the tape and the stamp. Never crooked: buttons, numbers, tables, charts and fields. Nothing here moves or changes
+   the size of a control, so Log set stays where it is. The plan and the rules: UI-REDESIGN.md. */
+
+/* Sheets of paper: the cards and the one tinted block of a pager's card. */
+.card, .sheet, .tint, .zone { position: relative; border-radius: var(--cut); box-shadow: 0 1px 0 var(--shade), 0 4px 10px -2px var(--shade); }
+
+/* A strip of tape holds the first card and every third one after it. The items of a list of cards get theirs from
+   taped() in paper.ts. */
+main > .card:nth-of-type(3n + 1)::before, .zone::before, .taped::before { content: ''; position: absolute; top: -8px; left: 14px; width: 52px; height: 17px; background: var(--tape); transform: rotate(-5deg); clip-path: polygon(0 0, 4% 25%, 0 50%, 4% 75%, 0 100%, 100% 100%, 96% 75%, 100% 50%, 96% 25%, 100% 0); pointer-events: none; }
+main > .card:nth-of-type(6n + 4)::before, .taped.right::before { left: auto; right: 18px; transform: rotate(6deg); }
+/* Room for the tape, so it never lies on what is above it or leaves the page. */
+main > .card:nth-of-type(3n + 1) { margin-top: var(--s2); }
+
+/* The one crooked strip of a screen: its title. It is as wide as its words, and a long one still ends in "...". */
+header > h1, .head > h1, .musclemap > .head > h2, .card.single > .guide > h2, .titlebar strong { padding: 3px 12px 4px; border-radius: 2px 4px 3px 2px; background: var(--strip); color: var(--on-strip); font-weight: 700; letter-spacing: -0.01em; box-shadow: 0 2px 5px var(--shade); transform: rotate(-1.4deg); }
+.titlebar strong { flex: 0 1 auto; margin-right: auto; }
+.card.single > .guide > h2 { justify-self: start; }
+
+/* The main button is straight, with a second sheet showing behind it. */
+.btn, .primary { border-radius: var(--cut-btn); box-shadow: 0 3px 0 var(--lift); }
+.dock { padding-bottom: 4px; border-top-style: dashed; }
+.quiet.action { border-radius: 4px 7px 5px 8px; }
+.choices:has(> .action) { gap: var(--s2); }
+
+/* Where you are in the pager. */
+.sg.current, .sg.current:not(.full):not(.half) { background: var(--strip); }
+.sg.current.half { background: linear-gradient(90deg, var(--strip) 50%, var(--lift) 50%); }
+.strip.icons > .tab[aria-current='true'] { border-bottom-color: var(--strip); }
+/* The paper icons of tabs: the open one is larger, tilted and in full colour, and still has its line or its underlined name, so colour is not the only sign. */
+.papericon { display: block; flex: none; width: auto; height: 26px; max-width: 36px; object-fit: contain; }
+.strip.icons .papericon { height: 25px; max-width: 34px; opacity: 0.84; }
+.strip.icons > .tab[aria-current='true'] .papericon { height: 34px; max-width: 46px; opacity: 1; transform: rotate(-4deg); }
+.strip.icons > .tab:hover .papericon, .tabs > button:hover .papericon { opacity: 1; }
+.tabs > button { flex-direction: column; gap: 3px; padding-block: 6px; }
+.tabs .papericon { height: 24px; opacity: 0.84; }
+.tabs > button[aria-pressed='true'] .papericon { opacity: 1; transform: rotate(-4deg) scale(1.15); }
+.withicon { display: flex; align-items: center; gap: var(--s2); }
+
+/* Small things: bits of paper for bullets, set marks and legends, a boxed tick, a marker line through what is ticked. */
+.bit { display: inline-block; width: 10px; height: 10px; margin-left: 4px; border: 1.5px solid var(--muted); border-radius: 3px 2px 4px 2px; font-size: 0; vertical-align: middle; transform: rotate(-6deg); }
+.bit:nth-child(2n) { transform: rotate(5deg); }
+.bit.on { border-color: var(--strip); background: var(--strip); }
+.bit.skip { height: 0; border-width: 1px 0; }
+.mark.tick { color: var(--strip); font-weight: 700; transform: rotate(-6deg); }
+.guide ul.bullets { padding-left: 0; list-style: none; }
+.guide ul.bullets > li { position: relative; padding-left: 20px; }
+.guide ul.bullets > li::before { content: ''; position: absolute; left: 2px; top: 0.4em; width: 8px; height: 8px; border-radius: 2px 3px 2px 1px; background: var(--accent); transform: rotate(12deg); }
+.guide ul.bullets > li:nth-child(2n)::before { transform: rotate(-9deg); }
+.guide ol.steps > li::marker { color: var(--strip); font-weight: 700; }
+.legend i:not(.goalsw), .guide .sw, .swatch { border-radius: 3px 2px 4px 2px; transform: rotate(-5deg); }
+.box { border-radius: 4px 6px 3px 6px; }
+[aria-checked='true'] > .box { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+[aria-checked='true'] > .box .icon { width: 17px; height: 17px; stroke-width: 3; transform: rotate(-7deg); }
+[aria-checked='true'] > .what { text-decoration: line-through 1.5px var(--accent); }
+input[type='checkbox'] { accent-color: var(--accent); }
+
+/* The paper person. The pictures have a fixed size, so nothing jumps when they load. */
+.moment { display: grid; justify-items: center; gap: var(--s3); margin: 0; padding: var(--s3) 0; text-align: center; }
+.moment img, .board img, .heap img, .medal img { display: block; max-width: 100%; user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 3px 4px var(--shade)); }
+.moment figcaption { display: grid; gap: var(--s1); max-width: 320px; }
+.says { font-size: var(--fs-big); font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+/* How many of a thing, on a tag beside its picture. */
+.times { position: absolute; right: -30px; top: 6px; padding: 1px 7px; border-radius: 2px 4px 3px 2px; background: var(--strip); color: var(--on-strip); font-size: var(--fs-small); font-weight: 700; white-space: nowrap; transform: rotate(5deg); }
+
+/* Loading: the picture shows up only after a second, in a place that is already kept for it. */
+.moment.late img { animation: late 1ms linear 1s both; }
+@keyframes late { from { visibility: hidden; } to { visibility: visible; } }
+
+/* A rubber stamp for what is done ("Logged"). */
+.stamp { padding: 2px 8px; border: 1.5px solid currentColor; border-radius: 4px; color: var(--stamp); font-size: var(--fs-small); font-weight: 700; white-space: nowrap; transform: rotate(-3deg); }
+
+/* Windows' high contrast mode draws its own colours: the decoration would only be in the way. */
+@media (forced-colors: active) { .card::before, .zone::before, .taped::before { display: none; } }

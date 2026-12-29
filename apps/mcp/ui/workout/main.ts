@@ -1,14 +1,20 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
 import type { ExerciseGuide } from '../../src/exercises/guide';
 import { EFFORT_LABELS, type PlannedCardio, type PlannedExercise, type PlannedSet, type WorkoutPlan } from '../../src/workout/plan';
-import { muscleLabel, muscleProgress, targetValues, recordCue, backTarget, loggedTotals, buildOverview, nextSet, cardPosition, cardioClosed, cardioText, muscleSetsText, drainQueue, draftFor, finishState, firstOpenStep, supersetRound, formatLastTime, formatSets, isFresh, lastTimeForSet, nextPlatesText, kg, nextTarget, openingCard, stepName, stepOpen, stepsOf, supersetHandoff, WEIGHT_STEP, plateText as plateTextFor, setName, setValues, type Draft, type OverviewRow, type PagerIntent, type Rest, type Step } from './cards';
+import { muscleLabel, muscleProgress, targetValues, recordCue, backTarget, loggedTotals, buildOverview, nextSet, cardPosition, cardioClosed, cardioText, muscleSetsText, drainQueue, draftFor, finishState, firstOpenStep, supersetRound, formatLastTime, formatSets, isFresh, lastTimeForSet, nextPlatesText, kg, nextTarget, openingCard, stepName, stepOpen, stepsOf, supersetHandoff, WEIGHT_STEP, plateText as plateTextFor, setName, setValues, type Draft, type OverviewRow, type PagerIntent, type Rest, type Step, bestToday, topSet } from './cards';
 import { h, type Child } from '../shared/dom';
 import { createCardPager, type CardPager, type StripState } from '../shared/cardPager';
 import { APP_CAPABILITIES, fullscreenControl, type DisplayMode } from '../shared/fullscreen';
 import { renderGuide } from '../shared/guide';
 import { icon, type IconName } from '../shared/icons';
+import { liftedAs, liftedText, type Lifted } from '../shared/liftedAs';
+import { moment, tripped } from '../shared/moment';
+import { picture } from '../shared/picture';
+import { bits } from '../shared/paper';
+import { hold, spill, star } from '../shared/pictures';
+import { LOADS } from './loads';
 import { createMotionPlayer, isDarkTheme, type MotionPlayer } from '../shared/motionView';
-import { cssHex, defaultSide, FIGURE_MIN_MUSCLES, LIST_SHOWN, sessionColour, sessionColours, sessionLevel } from '../shared/sessionHeat';
+import { cssHex, FIGURE_MIN_MUSCLES, LIST_SHOWN, sessionColour, sessionColours, sessionLevel } from '../shared/sessionHeat';
 
 interface FinishSummary {
   minutes: number;
@@ -31,6 +37,8 @@ interface FinishSummary {
   muscles?: { muscle: string; sets: number }[];
   /** What to rest and what is due: muscle names, and strength sessions in the last 7 days. */
   next?: { recover: string[]; due: string[]; weekSessions: number };
+  /** The person's very first finished workout. */
+  first?: boolean;
 }
 
 /** One step of the workout: a warm-up, an exercise or a finisher, in the order they are done. */
@@ -1682,7 +1690,7 @@ function setDots(step: Item): { text: string; aria: string; node: Node } {
           className: step.c.done || step.c.skipped ? 'dots done' : 'dots',
           'aria-hidden': 'true',
         },
-        glyph,
+        ...bits(glyph),
       ),
     };
   }
@@ -1701,8 +1709,8 @@ function setDots(step: Item): { text: string; aria: string; node: Node } {
         className: itemOpen(step) ? 'dots' : 'dots done',
         'aria-hidden': 'true',
       },
-      warm.length > 0 && h('span', { className: 'wdots' }, warm.map(glyph).join('')),
-      working.map(glyph).join(''),
+      warm.length > 0 && h('span', { className: 'wdots' }, ...bits(warm.map(glyph).join(''))),
+      ...bits(working.map(glyph).join('')),
     ),
   };
 }
@@ -1900,7 +1908,7 @@ function resultRow(row: OverviewRow, record: string | undefined): Node {
           finished && step.kind === 'cardio' && !step.c.done && line(step.c.skipped ? 'Skipped' : 'Not done'),
         ),
       ),
-      h('span', { className: row.open ? 'dots' : 'dots done', 'aria-hidden': 'true' }, row.dots),
+      h('span', { className: row.open ? 'dots' : 'dots done', 'aria-hidden': 'true' }, ...bits(row.dots)),
     ),
     state.editList && !finished && step.kind === 'ex' && state.plan!.exercises.length > 1 && editRow(step.ex),
   );
@@ -1925,6 +1933,52 @@ function statsLine(): Child[] {
   if (f) return [`${state.summaryNote === LOADING ? '' : `${f.minutes} min · `}${t.sets} working ${t.sets === 1 ? 'set' : 'sets'}${lifted}`];
   const ov = buildOverview(plan);
   return [`${ov.workingDone} of ${ov.workingTotal} sets · ${lifted ? lifted.slice(3) : `${ov.exerciseCount} ${ov.exerciseCount === 1 ? 'exercise' : 'exercises'}`}`];
+}
+
+/** " · about one panda" after the live cue, when something weighs about as much; the cue itself says the facts. */
+const likeText = (weightKg: number | undefined): string => {
+  const like = liftedAs(weightKg ?? 0);
+  return like ? ` · about ${liftedText(like)}` : '';
+};
+
+/** The heaviest set of this workout that was a new best and weighs about as much as something from real life. Never a bodyweight or timed exercise. */
+function bestLift(records: (string | undefined)[]): { ex: PlannedExercise; set: PlannedSet; like: Lifted } | null {
+  const lifts = stepsOf(state.plan!).flatMap((step, k) => {
+    if (step.kind !== 'ex' || step.ex.bodyweight || step.ex.timed || !(records[k] || bestToday(step.ex))) return [];
+    const set = topSet(step.ex);
+    const like = liftedAs(set?.weightKg ?? 0);
+    return set && like ? [{ ex: step.ex, set, like }] : [];
+  });
+  return lifts.sort((a, b) => b.set.weightKg! - a.set.weightKg!)[0] ?? null;
+}
+
+/**
+ * The one picture of the finish card: a gold star for the very first workout, else the new best on a board over the paper person's head ("What did I just lift?"), or, without one, the person on the
+ * floor. Never more than one: the results are what the card is for. What all the workouts weigh together is on the dashboard.
+ */
+function finishPicture(records: (string | undefined)[]): Node {
+  const best = bestLift(records);
+  if (state.finished?.first) return moment(star, 'Day one. Nothing broke.');
+  if (!best) return moment(spill, 'Done. You may lie on the floor now.');
+  const { ex, set, like } = best;
+  return h(
+    'figure',
+    { className: 'record' },
+    h(
+      'div',
+      { className: 'board', 'aria-hidden': 'true' },
+      h('div', { className: 'load' }, ...Array.from({ length: like.count <= 3 ? like.count : 1 }, () => picture(LOADS[like.thing.key])), like.count > 3 && h('span', { className: 'times' }, `× ${like.count}`)),
+      picture(hold),
+    ),
+    h(
+      'figcaption',
+      {},
+      h('p', { className: 'label' }, 'New best'),
+      h('p', { className: 'heavy' }, `${kg(set.weightKg!)} kg`),
+      h('p', { className: 'says' }, `That’s about ${liftedText(like)}.`),
+      h('p', { className: 'muted small' }, `${ex.name}, ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}`),
+    ),
+  );
 }
 
 /** The first card: the workout before, during and after. The muscles are on top and fill in with each set, then a line per exercise. */
@@ -1966,6 +2020,7 @@ function overviewBody(): Child[] {
             'Go',
           ),
         ),
+      f && finishPicture(records),
       effortRow(null),
       !state.editList && musclesBlock(),
       h('ol', { className: 'list', 'aria-label': f ? 'Results' : 'Workout steps' }, ...ov.rows.map((row, k) => resultRow(row, records[k]))),
@@ -2048,9 +2103,8 @@ const joinNames = (names: string[]) => {
 };
 
 /**
- * The upright figure of this workout, shared with the guide (one WebGL context per view): null when there are fewer than three muscles
- * (the list says it all) or the browser has no WebGL; an empty box of the same size while another card is in view. It is coloured again only when the muscles or the theme change,
- * so turning it by hand (drag, or the arrow keys) is not undone by a redraw. It opens on the side that shows more of the work.
+ * The figure of this workout from the front and the back, shared with the guide (one WebGL context per view): null when there are fewer than three muscles
+ * (the list says it all) or the browser has no WebGL; an empty box of the same size while another card is in view. It is coloured again only when the muscles or the theme change.
  */
 function reportFigure(rows: MuscleRow[], top: number, dark: boolean): HTMLElement | null {
   if (rows.length < FIGURE_MIN_MUSCLES || motion === null) return null;
@@ -2059,8 +2113,7 @@ function reportFigure(rows: MuscleRow[], top: number, dark: boolean): HTMLElemen
   if (!motion) return null;
   const key = `report:${dark ? 'd' : 'l'}:${rows.map((m) => `${m.muscle}=${m.sets}`).join(',')}`;
   if (motionFor !== key) {
-    // The side is chosen from what is planned, so the figure does not turn around in the middle of the workout.
-    motion.showSession(sessionColours(rows, dark, top), state.finished ? 'Muscles worked in this workout' : 'Muscles worked so far', defaultSide(rows.map((m) => ({ muscle: m.muscle, sets: m.planned ?? m.sets }))));
+    motion.showSession(sessionColours(rows, dark, top), state.finished ? 'Muscles worked in this workout' : 'Muscles worked so far');
     motionFor = key;
   }
   return motion.element;
@@ -2112,7 +2165,7 @@ function musclesBlock(): Node | null {
           h('button', { type: 'button', className: 'link', 'data-key': 'muscles-more', 'aria-expanded': String(state.reportAll), onclick: () => ((state.reportAll = !state.reportAll), render()) }, state.reportAll ? 'Show less' : `+${rows.length - LIST_SHOWN} more`),
       ),
     ),
-    !!state.finished && h('p', { className: 'muted small' }, 'Working sets. A main muscle counts 1 a set, a helping one 0.5.'),
+    !!state.finished && h('p', { className: 'muted small' }, 'Working sets. Helping muscles count half.'),
   );
 }
 
@@ -2188,7 +2241,7 @@ function effortRow(ex: PlannedExercise | null): Node | null {
     'div',
     { className: `afterset${moved ? ' moved' : ''}` },
     moved && h('p', { className: 'small' }, `${own.name} · ${setName(own, set)}`),
-    offer.cue && h('p', { className: 'cue', 'data-cue': '' }, `New best: ${offer.cue}`),
+    offer.cue && h('p', { className: 'cue', 'data-cue': '' }, `New best: ${offer.cue}`, h('span', { className: 'muted' }, likeText(set.weightKg))),
     !editing && effortGroup(own, set),
   );
 }
@@ -2288,7 +2341,7 @@ function setRow(i: number, ex: PlannedExercise, set: PlannedSet, readOnly: boole
     const editing = state.edit?.setId === set.id && state.edit.uid === ex.uid;
     const unsaved = setUnsaved(ex, set);
     // A set that did not reach the server says so in words, next to its ✓: it must not look like a saved row.
-    const body = [h('span', { className: 'mark', 'aria-hidden': 'true' }, '✓'), h('span', { className: 'sname' }, name, unsaved && h('span', { className: 'unsaved' }, ' · not saved')), h('span', { className: 'svalues' }, values)];
+    const body = [h('span', { className: 'mark tick', 'aria-hidden': 'true' }, '✓'), h('span', { className: 'sname' }, name, unsaved && h('span', { className: 'unsaved' }, ' · not saved')), h('span', { className: 'svalues' }, values)];
     if (readOnly) return [h('li', { className: 'srow logged', 'data-set-id': set.id }, ...body)];
     return [
       h(
@@ -2311,7 +2364,7 @@ function setRow(i: number, ex: PlannedExercise, set: PlannedSet, readOnly: boole
     ];
   }
   const target = targetValues(ex, set);
-  return [h('li', { className: 'srow open muted', 'data-set-id': set.id }, h('span', { className: 'mark', 'aria-hidden': 'true' }, '○'), h('span', { className: 'sname' }, name), h('span', { className: 'svalues' }, target))];
+  return [h('li', { className: 'srow open muted', 'data-set-id': set.id }, h('span', { className: 'mark', 'aria-hidden': 'true' }, ...bits('○')), h('span', { className: 'sname' }, name), h('span', { className: 'svalues' }, target))];
 }
 
 /**
@@ -2639,7 +2692,7 @@ function warmupsRow(ex: PlannedExercise, warmups: PlannedSet[]): Node {
           render();
         },
       },
-      h('span', { className: 'sname wsum' }, 'Warm-ups ', h('span', { className: 'wdots', 'aria-hidden': 'true' }, warmups.map((x) => (x.done ? '✓' : '–')).join('')), ` ${text}`),
+      h('span', { className: 'sname wsum' }, 'Warm-ups ', h('span', { className: 'wdots', 'aria-hidden': 'true' }, ...bits(warmups.map((x) => (x.done ? '✓' : '–')).join(''))), ` ${text}`),
       h('span', { className: 'mark', 'aria-hidden': 'true' }, open ? '▴' : '▾'),
     ),
   );
@@ -2920,7 +2973,7 @@ function applyHost(ctx: McpUiHostContext | undefined) {
 }
 
 function showError(text: string) {
-  const message = h('p', { className: 'error center' }, text);
+  const message = tripped(text);
   if (ui) ui.track.replaceWith(message);
   else root.replaceChildren(message);
   ui = null;

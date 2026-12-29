@@ -8,6 +8,9 @@ import { createCardPager, type CardPager } from '../shared/cardPager';
 import { caption, empty, heading, hrow, subhead, tint } from '../shared/blocks';
 import { notesCard } from '../shared/notes';
 import { icon, type IconName } from '../shared/icons';
+import { tripped, waiting } from '../shared/moment';
+import { bars, calendar, dumbbell, heartPulse, lightbulb, utensils } from '../shared/paperIcons';
+import type { Picture } from '../shared/pictures';
 import { addDays, CONFIDENCE_WORD, gain, mondayOf, monthTitle, shortName, weekTitle } from './copy';
 
 type CardKey = 'week' | 'food' | 'training' | 'muscles' | 'body' | 'consider';
@@ -209,6 +212,7 @@ function periodButtons(r: WeekReview) {
 
 /** The glyph of each card's tab: the card's name is the tab's name, and the label row under the strip names the chosen one. */
 const TAB_ICON: Record<CardKey, IconName> = { week: 'calendar', food: 'utensils', training: 'dumbbell', muscles: 'bars', body: 'heart-pulse', consider: 'lightbulb' };
+const TAB_PAPER: Record<CardKey, Picture> = { week: calendar, food: utensils, training: dumbbell, muscles: bars, body: heartPulse, consider: lightbulb };
 
 /** Previous, this week and next, at the bottom of every card. An ended button is aria-disabled: it keeps its place and does nothing. */
 function dock(r: WeekReview) {
@@ -228,7 +232,7 @@ function render() {
     const message = e instanceof Error ? e.message : String(e);
     pager?.destroy();
     pager = null;
-    root.replaceChildren(h('p', { className: 'error center' }, 'The review could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('The review could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `review draw failed: ${message}` }).catch(() => undefined);
   }
 }
@@ -236,12 +240,12 @@ function render() {
 function draw() {
   const r = state.review;
   if (!r) {
-    root.replaceChildren(h('p', { className: state.error ? 'error center' : 'muted center' }, state.error || 'Loading your week…'));
+    root.replaceChildren(waiting(state.error, 'Loading your week…'));
     return;
   }
   const focusKey = document.activeElement?.getAttribute('data-key');
   const built = cardsOf(r);
-  const infos = built.map((c) => ({ key: c.key, name: c.name, icon: TAB_ICON[c.key] }));
+  const infos = built.map((c) => ({ key: c.key, name: c.name, icon: TAB_ICON[c.key], paper: TAB_PAPER[c.key] }));
   spoken.clear();
   for (const c of built) if (c.say) spoken.set(c.key, c.say);
   const first = !pager;

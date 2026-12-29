@@ -1,7 +1,7 @@
 /* Card content for the dashboard and the review: no box, one tinted block, hairline rows, text toggles. */
 .pcard { gap: var(--s2); padding-bottom: var(--s3); }
 .pcard > * { flex: none; }
-.tint { display: grid; gap: var(--s1); padding: var(--s3); border-radius: var(--radius); background: var(--surface); }
+.tint { display: grid; gap: var(--s1); padding: var(--s3); background: var(--surface); }
 .big { font-size: var(--fs-big); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .lead { font-size: var(--fs-body); font-weight: 600; }
 .cap { font-size: var(--fs-label); color: var(--muted); line-height: 1.3; }

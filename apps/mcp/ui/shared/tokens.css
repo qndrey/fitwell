@@ -1,4 +1,6 @@
-/* Tokens and base shared by the card views (workout player, dashboard, review). Host variables (MCP Apps) first, Fitwell's own calm defaults as fallbacks. */
+/* Tokens and base shared by every view. The chat's own background, text colours and font come first (MCP Apps host variables; Fitwell's defaults are the
+   fallback): both ChatGPT's and Claude's design rules ask for that. What Fitwell adds is the accent, used for charts, the main button and the title, and
+   the paper shapes of paper.css. tests/ui-paper.test.ts checks the contrast of these colours on the backgrounds of both apps. */
 :root {
   color-scheme: light dark;
   /* The height of every card in a fixed-height pager (see cards.css). */
@@ -8,14 +10,24 @@
   --text: var(--color-text-primary, #1f1d1a);
   --muted: var(--color-text-secondary, #6b655d);
   --border: var(--color-border-secondary, #ddd6cc);
-  --accent: var(--color-background-inverse, #1f1d1a);
-  --on-accent: var(--color-text-inverse, #faf8f5);
-  --series-2: #a39d94;
+  --accent: #b9532f; /* terracotta: the first series, meters, focus */
+  --kraft: #e3cfae; /* the paper body */
+  --on-accent: #ffffff;
+  --series-2: #76865c; /* sage */
+  --series-3: #8f7236; /* ochre */
   --ok: var(--color-text-success, var(--text));
   --danger: var(--color-text-danger, #b3261e);
-  --btn: #5a5650;
-  --on-btn: #faf8f5;
+  --btn: #b04f2f;
+  --on-btn: #ffffff;
+  --strip: #b04f2f; /* the title's strip of paper */
+  --on-strip: #ffffff;
+  --stamp: #4f6136; /* "Logged" */
+  --tape: rgba(214, 190, 128, 0.62);
+  --shade: rgba(60, 45, 20, 0.14); /* the shadow of a sheet */
+  --lift: rgba(176, 79, 47, 0.32); /* the second sheet behind the main button */
   --radius: 10px;
+  --cut: 3px 10px 4px 9px / 9px 3px 10px 4px; /* the corners of a sheet cut by hand */
+  --cut-btn: 5px 8px 6px 9px;
   --radius-sm: 8px;
   --font: var(--font-sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
   /* One compact scale: type, spacing and control heights. */
@@ -48,11 +60,20 @@
     --text: var(--color-text-primary, #f2efe9);
     --muted: var(--color-text-secondary, #b2aba1);
     --border: var(--color-border-secondary, #3a3733);
-    --accent: var(--color-background-inverse, #f2efe9);
-    --series-2: #8f897f;
-    --btn: #cfc9bf;
-    --on-btn: #1b1a18;
-    --on-accent: var(--color-text-inverse, #1b1a18);
+    --danger: var(--color-text-danger, #ff9d90);
+    --accent: #ec9a76;
+    --kraft: #cdb692;
+    --on-accent: #1f1d1a;
+    --series-2: #a9ba8a;
+    --series-3: #dcc07e;
+    --btn: #ec9a76;
+    --on-btn: #1f1d1a;
+    --strip: #ec9a76;
+    --on-strip: #1f1d1a;
+    --stamp: #c3d3a4;
+    --tape: rgba(236, 222, 184, 0.34);
+    --shade: rgba(0, 0, 0, 0.3);
+    --lift: rgba(236, 154, 118, 0.34);
   }
 }
 @media (min-width: 600px) { :root { --track-h: 480px; } }

@@ -85,6 +85,15 @@ npm run dev:host -w @fitwell/mcp
 
 Data sources: Frida 5.5, DTU National Food Institute (CC BY 4.0); Open Food Facts (ODbL); free-exercise-db (The Unlicense). Tool results carry the attribution.
 
+## The paper look
+
+The views look like cut paper, as the website and the Reels do: a crooked title, tape, a stamp for "Logged", and a clumsy paper person where nothing is waiting for a tap. The background, the text colours and the font stay the chat's own, because the design rules of ChatGPT and Claude ask for that. The plan and the rules (what is never crooked, where jokes stop) are in [UI-REDESIGN.md](UI-REDESIGN.md).
+
+- Colours: `ui/shared/tokens.css`. Shapes and small details: `ui/shared/paper.css`. `tests/ui-paper.test.ts` checks the contrast on the backgrounds of both apps.
+- Pictures: `ui/shared/moment.ts` puts one beside its words. `npx tsx scripts/paper-pictures.ts` makes the small files in `ui/assets/paper/` from large originals in `brand-assets/`, a local folder in the main checkout that is not in git; the small files are committed. It prints the sizes to put in `pictures.ts`, `paperIcons.ts`, `ui/workout/loads.ts` and `ui/dashboard/scenes.ts`. A view carries only the pictures it uses.
+- The body: `ui/shared/humanBody.ts` draws the 3D model flat, as one piece of kraft paper with the worked muscles in plain colours (at most four at a time). `showSession` in `ui/shared/motionView.ts` shows it from the front and the back, still, on the workout card; the guides and the muscle map keep one that moves and turns.
+- "What did I just lift?": `ui/shared/liftedAs.ts` finds what weighs about as much as a new best (finish card) or as everything in a period (dashboard). Fixed rules, no AI, and no comparison when nothing fits.
+
 ## Open sign-up and its limits
 
 Anyone can start a sign-in. An address with no account gets the same page and the same kind of email as one that has, and **no account exists until the code (or the link, in the same browser) is proven**, so an address nobody confirms never becomes one. Limits in `src/auth/login.ts`: 5 codes per address and 20 per IP an hour (as before), 3 *new* addresses per IP an hour, 300 new-address codes an hour for everyone, and `MAX_NEW_ACCOUNTS_PER_DAY` (500) accounts a day. Set the secret `SIGNUPS_CLOSED=1` (`npx wrangler secret put SIGNUPS_CLOSED -c apps/mcp/wrangler.jsonc`) to close sign-up to new addresses at once; existing accounts keep signing in. Past a new-address limit the page looks the same and only the email is skipped, so the limits cannot be used to find out which addresses have accounts. Migration 0036 drops the old `invite_requests` table, and 0042 the `member_invites` log.

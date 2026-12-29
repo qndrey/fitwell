@@ -52,42 +52,61 @@ describe('the muscles of the report', () => {
     await pwExpect(card.locator('.heat, .heatmap, .region')).toHaveCount(0);
     await pwExpect(card).not.toContainText('Muscles trained');
     await pwExpect(card).not.toContainText('Quads');
-    await pwExpect(card).toContainText('A main muscle counts 1 a set, a helping one 0.5.');
+    await pwExpect(card).toContainText('Helping muscles count half.');
   });
 
-  it('shows an upright figure beside the list for three or more muscles, with a hint and no buttons', async () => {
+  it('shows the figure from the front and the back beside the list for three or more muscles, with nothing to drag or press', async () => {
     const { v, card } = await report({ muscles: PUSH, next: NEXT });
     const canvas = card.locator('.figure canvas');
     await pwExpect(canvas).toBeVisible();
     await expect.poll(() => v.inView(() => (globalThis as unknown as { fitwellMotion: { bodyReady(): boolean } }).fitwellMotion.bodyReady())).toBe(true);
     const box = (await canvas.boundingBox())!;
-    expect(box.width / box.height).toBeGreaterThan(0.65);
-    expect(box.width / box.height).toBeLessThan(0.8);
-    expect(box.width).toBeLessThan(200);
-    await pwExpect(card.locator('.figure')).toContainText('Drag to turn.');
+    expect(box.width / box.height).toBeGreaterThan(0.78);
+    expect(box.width / box.height).toBeLessThan(0.9);
+    expect(box.width).toBeLessThan(220);
+    await pwExpect(canvas).toHaveAttribute('aria-label', 'Muscles worked in this workout, from the front and the back');
+    await pwExpect(canvas).toHaveAttribute('tabindex', '-1');
+    await pwExpect(card.locator('.figure').getByText('Drag to turn')).toBeHidden();
     // Nothing to press on the figure: not the guide's controls, no Front / Back.
     await pwExpect(card.locator('.motion-controls')).toBeHidden();
     await pwExpect(card.locator('.figure button:visible')).toHaveCount(0);
     await pwExpect(card.getByRole('button', { name: /^(Front|Back)$/ })).toHaveCount(0);
   });
 
-  it('opens on the side that shows more of the work, and turns when it is dragged', async () => {
-    const side = (v: Awaited<ReturnType<typeof report>>['v']) => v.inView(() => (globalThis as unknown as { fitwellMotion: { side(): string } }).fitwellMotion.side());
-    const push = await report({ muscles: PUSH });
-    await pwExpect(push.card.locator('.figure canvas')).toBeVisible();
-    expect(await side(push.v)).toBe('front');
-    const box = (await push.card.locator('.figure canvas').boundingBox())!;
-    const y = box.y + box.height / 2;
-    await push.v.page.mouse.move(box.x + 8, y);
-    await push.v.page.mouse.down();
-    await push.v.page.mouse.move(box.x + 8 + 300, y, { steps: 10 }); // the canvas keeps the pointer while it is held
-    await push.v.page.mouse.up();
-    // About 3.5 radians of turn for 300 px: the back is in view.
-    await expect.poll(() => side(push.v)).toBe('back');
-    await closeOpened();
-    const pull = await report({ muscles: [{ muscle: 'lats', sets: 6 }, { muscle: 'middle back', sets: 4 }, { muscle: 'biceps', sets: 3 }, { muscle: 'traps', sets: 1 }] });
-    await pwExpect(pull.card.locator('.figure canvas')).toBeVisible();
-    expect(await side(pull.v)).toBe('back');
+  it('draws a body in each half of the picture, and dragging changes nothing', async () => {
+    const { v, card } = await report({ muscles: PUSH });
+    const canvas = card.locator('.figure canvas');
+    await pwExpect(canvas).toBeVisible();
+    await expect.poll(() => v.inView(() => (globalThis as unknown as { fitwellMotion: { bodyReady(): boolean } }).fitwellMotion.bodyReady())).toBe(true);
+    // How much of each half is the worked colour: the front shows the chest, the back only the triceps and shoulders.
+    const halves = async () => {
+      const png = (await canvas.screenshot()).toString('base64');
+      // A string, because the page's own names (Image, document) are not known to the tests' types.
+      return v.page.evaluate<number[]>(`(async () => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,${png}';
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0);
+        const px = g.getImageData(0, 0, c.width, c.height).data;
+        const found = [0, 0];
+        for (let i = 0; i < px.length; i += 4) if (px[i] - px[i + 2] > 90) found[(i / 4) % c.width < c.width / 2 ? 0 : 1]++;
+        return found.map((n) => n / (c.width * c.height));
+      })()`);
+    };
+    const before = await halves();
+    expect(before[0]).toBeGreaterThan(0.005);
+    expect(before[1]).toBeGreaterThan(0.001);
+    expect(before[0]).toBeGreaterThan(before[1]!);
+    const box = (await canvas.boundingBox())!;
+    await v.page.mouse.move(box.x + 8, box.y + box.height / 2);
+    await v.page.mouse.down();
+    await v.page.mouse.move(box.x + 100, box.y + box.height / 2, { steps: 5 });
+    await v.page.mouse.up();
+    expect(await halves()).toEqual(before);
   });
 
   it('leaves the figure out for fewer than three muscles, and shows the list alone', async () => {

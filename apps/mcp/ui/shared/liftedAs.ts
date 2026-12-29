@@ -1,0 +1,67 @@
+// "What did I just lift?": a weight as something from real life. Pure (no DOM), so the tests can reach it. The words come from fixed rules, not from an AI.
+// Only for weights that were lifted: never for calories, a person's own weight or a bodyweight exercise.
+
+export interface Thing {
+  key: 'cat' | 'watermelon' | 'potatoes' | 'dog' | 'washer' | 'panda' | 'motorbike' | 'piano' | 'car' | 'cow' | 'hippo' | 'elephant';
+  one: string;
+  many: string;
+  kg: number;
+  /** A dry remark after the comparison, true for one and for many. */
+  aside: string;
+}
+
+/** Typical weights, checked on 2026-12-29. The sources are in UI-REDESIGN.md. */
+export const THINGS: readonly Thing[] = [
+  { key: 'cat', one: 'well-fed cat', many: 'well-fed cats', kg: 5, aside: 'No approval given.' },
+  { key: 'watermelon', one: 'watermelon', many: 'watermelons', kg: 9, aside: 'Seeds included.' },
+  { key: 'potatoes', one: 'sack of potatoes', many: 'sacks of potatoes', kg: 25, aside: 'Unpeeled.' },
+  { key: 'dog', one: 'big dog', many: 'big dogs', kg: 35, aside: 'Very good.' },
+  { key: 'washer', one: 'washing machine', many: 'washing machines', kg: 75, aside: 'Empty, luckily.' },
+  { key: 'panda', one: 'panda', many: 'pandas', kg: 100, aside: 'Still eating.' },
+  { key: 'motorbike', one: 'motorbike', many: 'motorbikes', kg: 190, aside: 'Engine off.' },
+  { key: 'piano', one: 'piano', many: 'pianos', kg: 240, aside: 'No tuner included.' },
+  { key: 'car', one: 'small car', many: 'small cars', kg: 500, aside: 'Dent included.' },
+  { key: 'cow', one: 'cow', many: 'cows', kg: 700, aside: 'Mostly bored.' },
+  { key: 'hippo', one: 'hippo', many: 'hippos', kg: 1500, aside: 'Scarf included.' },
+  { key: 'elephant', one: 'elephant', many: 'elephants', kg: 4000, aside: 'No complaints.' },
+];
+
+export interface Lifted {
+  thing: Thing;
+  count: number;
+}
+
+const MOST = 12;
+const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+
+/** The closest single thing within `share` of the weight. */
+const single = (kg: number, share: number, things = THINGS): Lifted | null => {
+  const near = things.filter((t) => Math.abs(kg - t.kg) / t.kg <= share).sort((a, b) => Math.abs(kg - a.kg) / a.kg - Math.abs(kg - b.kg) / b.kg)[0];
+  return near ? { thing: near, count: 1 } : null;
+};
+
+/**
+ * What weighs about as much: one thing within 10 %, else two to twelve of the same within 5 % (the fewest), else one within 15 %, else nothing at all:
+ * a comparison that does not fit is worse than none. The same weight always gives the same answer.
+ */
+export function liftedAs(kg: number, things = THINGS): Lifted | null {
+  if (!Number.isFinite(kg) || kg <= 0) return null;
+  const several = things.map((thing) => ({ thing, count: Math.round(kg / thing.kg) }))
+    .filter(({ thing, count }) => count >= 2 && count <= MOST && Math.abs(kg - count * thing.kg) / kg <= 0.05)
+    .sort((a, b) => a.count - b.count)[0];
+  return single(kg, 0.1, things) ?? several ?? single(kg, 0.15, things);
+}
+
+const BIG = THINGS.filter((t) => t.kg >= 500);
+
+/** The same for what many workouts weigh together: only the big things, and from twelve elephants on simply as many elephants as it takes. */
+export function liftedInTotal(kg: number): Lifted | null {
+  const few = liftedAs(kg, BIG);
+  if (few) return few;
+  const thing = BIG[BIG.length - 1]!;
+  const count = Math.round(kg / thing.kg);
+  return Number.isFinite(count) && count > MOST ? { thing, count } : null;
+}
+
+/** "one panda", "seven pianos", "46 elephants". */
+export const liftedText = ({ thing, count }: Lifted) => `${WORDS[count] ?? count.toLocaleString('en-US')} ${count === 1 ? thing.one : thing.many}`;

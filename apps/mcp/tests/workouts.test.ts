@@ -43,6 +43,7 @@ describe('strength workouts', () => {
     const summary = await doWorkout(first, () => 5);
     expect(summary).toMatchObject({ name: 'Legs', volumeKg: 1200, exercises: [{ name: 'Barbell Squat', done: '3×5 @ 80 kg', estimated1rmKg: 93.3 }] });
     expect((summary.exercises as { personalRecord?: string }[])[0]!.personalRecord).toBeUndefined(); // nothing to beat yet
+    expect(summary.first).toBe(true);
 
     // Next time, no weight given: the rule adds 2.5 kg because every set hit 5 reps.
     const second = await start({ exercises: [{ id: SQUAT, sets: 3, reps: 5 }] });
@@ -52,6 +53,7 @@ describe('strength workouts', () => {
     expect(squat.note).toContain('add 2.5 kg');
     const after = await doWorkout(second, () => 5);
     expect((after.exercises as { personalRecord?: string }[])[0]!.personalRecord).toContain('New best estimated 1RM: 96.3 kg');
+    expect(after.first).toBeUndefined(); // only the very first workout is
   });
 
   it('reports the muscles of a finished workout and what is due next', async () => {

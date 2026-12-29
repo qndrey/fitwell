@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["dom.ts", "icons.ts", "iconShapes.ts"]
+  "include": ["dom.ts", "icons.ts", "iconShapes.ts", "../assets/*.d.ts"]
 }

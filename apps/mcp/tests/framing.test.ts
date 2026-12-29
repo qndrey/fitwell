@@ -5,7 +5,7 @@ import { MOTIONS, skeletonAt } from '../src/exercises/motion';
 import { distanceToFit, FOV, framePoints, framingFor } from '../ui/shared/framing';
 import { buildProps, makeMaterials } from '../ui/shared/props';
 
-const mats = makeMaterials({ tint: 0xe4572e, body: 0xc9bfb2, load: 0x2f5d50, steel: 0xb0b0b0, furniture: 0x8a8378, floor: 0xddd6cc });
+const mats = makeMaterials({ tint: 0xe4572e, body: 0xc9bfb2, load: 0x2f5d50, steel: 0xb0b0b0, furniture: 0x8a8378 });
 const ASPECT = 4 / 3;
 const TURNS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 

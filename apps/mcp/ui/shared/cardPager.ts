@@ -3,6 +3,8 @@
 // fill means, belongs to the view. Text goes through textContent only (names come from data).
 import { h } from './dom';
 import { icon, iconButton, type IconName } from './icons';
+import { picture } from './picture';
+import type { Picture } from './pictures';
 
 export type StripState = 'full' | 'half' | 'empty' | 'plain';
 
@@ -11,6 +13,8 @@ export interface PagerCardInfo {
   name: string;
   /** When every card has one, the strip is a row of icon tabs (the card's name is each tab's name) instead of thin segments. */
   icon?: IconName;
+  /** The same icon cut from paper, shown in its place. */
+  paper?: Picture;
 }
 
 export interface CardPagerOptions {
@@ -85,6 +89,8 @@ export function createCardPager(opts: CardPagerOptions): CardPager {
   /** The card a button, key or tap is scrolling to; set until the scroll comes to rest. */
   let scrollTarget = -1;
   let fxFrame = 0;
+  /** From the first scroll event until the track comes to rest. */
+  let scrolling = false;
   let settleTimer: number | undefined;
   let announceTimer: number | undefined;
   let announced = -1;
@@ -114,6 +120,7 @@ export function createCardPager(opts: CardPagerOptions): CardPager {
     'aria-label': opts.trackLabel ?? 'Cards',
     'aria-keyshortcuts': 'ArrowLeft ArrowRight Home End',
     onscroll: () => {
+      scrolling = true;
       swipeEffect();
       if (hasScrollEnd) return;
       window.clearTimeout(settleTimer);
@@ -176,6 +183,7 @@ export function createCardPager(opts: CardPagerOptions): CardPager {
       return infos.map((info, i) => {
         const tab = iconButton(info.icon!, `${info.name}, ${i + 1} of ${n}`, () => goTo(i, { focus: true }), { className: 'tab' });
         tab.setAttribute('data-key', `tab-${info.key}`);
+        if (info.paper) tab.replaceChildren(picture(info.paper, 'papericon'));
         if (i === stripAt()) tab.setAttribute('aria-current', 'true');
         return tab;
       });
@@ -273,8 +281,19 @@ export function createCardPager(opts: CardPagerOptions): CardPager {
     });
   }
 
+  /**
+   * The view was resized while nobody scrolls: the open card stays the open one. A browser does this itself for one change of width, but when the size jumps
+   * twice within a frame it leaves the scroll position of the size in between, which shows another card. A swipe under way is left alone.
+   */
+  function keepCard() {
+    if (scrolling || pointerDown) return;
+    const left = pos() * track.clientWidth;
+    if (Math.abs(track.scrollLeft - left) > 1) track.scrollTo({ left, behavior: 'instant' });
+  }
+
   /** The scroll came to rest: the card in view is the current one. */
   function settle() {
+    scrolling = false;
     const p = trackPos();
     const previewed = shown;
     shown = -1;
@@ -349,6 +368,7 @@ export function createCardPager(opts: CardPagerOptions): CardPager {
   window.addEventListener('pointerup', up, { capture: true });
   window.addEventListener('pointercancel', up, { capture: true });
   window.addEventListener('blur', up);
+  window.addEventListener('resize', keepCard);
 
   function snap(p: number) {
     track.scrollLeft = clamp(p, 0, count() - 1) * track.clientWidth;
@@ -392,6 +412,7 @@ export function createCardPager(opts: CardPagerOptions): CardPager {
       window.removeEventListener('pointerup', up, { capture: true });
       window.removeEventListener('pointercancel', up, { capture: true });
       window.removeEventListener('blur', up);
+      window.removeEventListener('resize', keepCard);
       window.clearTimeout(settleTimer);
       window.clearTimeout(announceTimer);
       ro?.disconnect();

@@ -650,11 +650,16 @@ export function recordCue(ex: PlannedExercise, set: PlannedSet): string | null {
   return `Estimated 1RM ${Math.round(e1rm * 10) / 10} kg`;
 }
 
-/** The record cue of the best set logged for an exercise, measured against earlier sessions only: what its line in the results says. */
-export function bestToday(ex: PlannedExercise): string | null {
+/** The best working set logged for an exercise, by its estimated one-rep max. */
+export function topSet(ex: PlannedExercise): PlannedSet | null {
   const e1rm = (s: PlannedSet) => estimatedOneRepMax(s.weightKg ?? 0, s.reps ?? 0) ?? 0;
-  const top = workingSets(ex)
+  return workingSets(ex)
     .filter((s) => s.done)
     .reduce<PlannedSet | null>((a, b) => (a && e1rm(a) >= e1rm(b) ? a : b), null);
+}
+
+/** The record cue of the best set logged for an exercise, measured against earlier sessions only: what its line in the results says. */
+export function bestToday(ex: PlannedExercise): string | null {
+  const top = topSet(ex);
   return top && recordCue({ ...ex, sets: [top] }, top);
 }

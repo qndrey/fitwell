@@ -4,6 +4,8 @@
 .celebrate + .celebrate { margin-top: var(--s3); }
 .celebrate h1 { font-size: var(--fs-big); line-height: 1.2; margin: 0; }
 .center-text { text-align: center; margin: 0; }
+/* The ring, and the paper person beside it holding a thumb up. */
+.medal { display: flex; align-items: center; justify-content: center; gap: var(--s2); }
 .badge { position: relative; width: 140px; height: 140px; }
 .badge svg { display: block; }
 .ring-track, .ring { fill: none; stroke-width: 6; }

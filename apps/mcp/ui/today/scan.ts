@@ -3,6 +3,8 @@
 import type { App } from '@modelcontextprotocol/ext-apps';
 import type { ScannedProduct } from '../../src/analytics/todayTypes';
 import { readBarcode } from '../shared/barcode';
+import { barcode } from '../shared/paperIcons';
+import { picture } from '../shared/picture';
 import { h } from '../shared/dom';
 import { textButton } from '../shared/icons';
 
@@ -12,7 +14,7 @@ import { textButton } from '../shared/icons';
  */
 export function scanCard(app: App, onLogged: (result: Record<string, unknown>) => void): { element: HTMLElement; stop(): void } {
   const body = h('div', { className: 'scanbody' });
-  const element = h('section', { className: 'card', 'aria-label': 'Scan a barcode' }, h('h2', {}, 'Scan a barcode'), body);
+  const element = h('section', { className: 'card', 'aria-label': 'Scan a barcode' }, h('h2', { className: 'withicon' }, picture(barcode, 'papericon'), 'Scan a barcode'), body);
   const video = h('video', { muted: true, playsInline: true, autoplay: true, 'aria-label': 'Camera: hold the barcode level inside the picture' });
   const number = h('input', { type: 'text', inputMode: 'numeric', autocomplete: 'off', 'aria-label': 'Barcode number', placeholder: 'or type the number' });
   const grams = h('input', { type: 'number', inputMode: 'decimal', min: '1', max: '5000', 'aria-label': 'Grams eaten' });

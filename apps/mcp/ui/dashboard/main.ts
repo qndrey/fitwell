@@ -9,6 +9,12 @@ import { h, type Child } from '../shared/dom';
 import { energyView } from './energy';
 import { createCardPager, type CardPager } from '../shared/cardPager';
 import { icon, type IconName } from '../shared/icons';
+import { liftedInTotal, liftedText } from '../shared/liftedAs';
+import { tripped, waiting } from '../shared/moment';
+import { dumbbell, listCheck, ruler, trendingUp, utensils, weight } from '../shared/paperIcons';
+import { picture } from '../shared/picture';
+import type { Picture } from '../shared/pictures';
+import { SCENES } from './scenes';
 import { caption, empty, heading, hrow, subhead, tint, toggle } from '../shared/blocks';
 
 const RANGES = [{ days: 30, short: '30d', long: '30 days' }, { days: 90, short: '90d', long: '90 days' }, { days: 365, short: '1y', long: '1 year' }] as const;
@@ -194,6 +200,22 @@ function energyCard(p: Progress) {
   };
 }
 
+/** Everything lifted in the period, as something from real life: "Lifted in total 182,400 kg. About 46 elephants." Just the number when nothing fits. */
+function liftedTotal(p: Progress): Child {
+  const total = Math.round(p.training.weeks.reduce((sum, w) => sum + w.tonnageKg, 0));
+  if (total <= 0) return null;
+  const amount = `${total.toLocaleString('en-US')} kg`;
+  const like = liftedInTotal(total);
+  const scene = like && SCENES[like.thing.key];
+  if (!like || !scene) return hrow('Lifted in total', amount);
+  return h(
+    'figure',
+    { className: 'heap' },
+    h('div', { className: 'pic', 'aria-hidden': 'true' }, picture(scene), like.count > 1 && h('span', { className: 'times' }, `× ${like.count.toLocaleString('en-US')}`)),
+    h('figcaption', {}, h('p', { className: 'muted small' }, 'Lifted in total'), h('p', { className: 'big' }, amount), h('p', {}, h('strong', {}, `About ${liftedText(like)}.`), h('span', { className: 'muted' }, ` ${like.thing.aside}`))),
+  );
+}
+
 function trainingCard(p: Progress): Built {
   const t = p.training;
   const name = 'Training';
@@ -209,6 +231,7 @@ function trainingCard(p: Progress): Built {
       heading(name),
       tint(number, `workouts a week${t.goalWorkoutsPerWeek ? `, goal ${t.goalWorkoutsPerWeek}` : ''}`, chart, chart && caption([`strength ${t.sessions.strength}`, `cardio and classes ${t.sessions.cardio + t.sessions.session}`, t.weeks.some((w) => w.partial) && 'outline: week not complete', t.goalWorkoutsPerWeek !== null && 'dashed: goal'].filter(Boolean).join(' · '))),
       t.averageStrengthMin ? hrow('Strength sessions', `about ${t.averageStrengthMin} min`) : null,
+      liftedTotal(p),
       subhead('Days trained, by week'),
       consistencyCalendar({ weeks: t.weeks.map((w) => w.week), days: t.days, to: p.to, goal: t.goalWorkoutsPerWeek }),
       caption('S strength · C cardio · P class · outline: no workout'),
@@ -331,6 +354,7 @@ function habitsCard(p: Progress): Built | null {
 // ---------- the pager ----------
 /** The glyph of each card's tab: the card's name is the tab's name, and the label row under the strip names the chosen one. */
 const TAB_ICON: Partial<Record<string, IconName>> = { weight: 'weight', nutrition: 'utensils', training: 'dumbbell', strength: 'trending-up', habits: 'list-check', measures: 'ruler' };
+const TAB_PAPER: Partial<Record<string, Picture>> = { weight, nutrition: utensils, training: dumbbell, strength: trendingUp, habits: listCheck, measures: ruler };
 
 /** A card with more on it: what belongs to the same subject shares its tab, so the tabs stay wide enough to tap. */
 const plus = (card: Built, more: { name: string; body: Child[] } | null): Built => (more ? { ...card, body: [...card.body, subhead(more.name), ...more.body.slice(1)] } : card);
@@ -354,7 +378,7 @@ function render() {
     const message = e instanceof Error ? e.message : String(e);
     pager?.destroy();
     pager = null;
-    root.replaceChildren(h('p', { className: 'error center' }, 'The dashboard could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('The dashboard could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `dashboard draw failed: ${message}` }).catch(() => undefined);
   }
 }
@@ -362,12 +386,12 @@ function render() {
 function draw() {
   const p = state.progress;
   if (!p) {
-    root.replaceChildren(h('p', { className: state.error ? 'error center' : 'muted center' }, state.error || 'Loading your progress…'));
+    root.replaceChildren(waiting(state.error, 'Loading your progress…'));
     return;
   }
   const focusKey = document.activeElement?.getAttribute('data-key');
   const built = cardsOf(p);
-  const infos = built.map((c) => ({ key: c.key, name: c.name, icon: TAB_ICON[c.key] }));
+  const infos = built.map((c) => ({ key: c.key, name: c.name, icon: TAB_ICON[c.key], paper: TAB_PAPER[c.key] }));
   spoken.clear();
   for (const c of built) if (c.say) spoken.set(c.key, c.say);
   const first = !pager;

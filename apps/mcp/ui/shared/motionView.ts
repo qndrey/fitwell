@@ -1,8 +1,8 @@
-// The animated 3D figure for the exercise guide and the workout player. One player per view (phones limit how many
+// The animated paper figure for the exercise guide and the workout player: a 3D body drawn flat, like cut paper, so it can still be turned. One player per view (phones limit how many
 // WebGL contexts a page may hold); `show` swaps the exercise. Drag to turn the figure around. Returns null when WebGL is not
 // available, so callers simply leave the figure out.
-import { CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Scene, ShaderMaterial, WebGLRenderer, type Vector3 } from 'three';
-import { defaultSide } from './sessionHeat';
+import { CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGLRenderer, type Vector3 } from 'three';
+import { defaultSide, SKIN, TINT } from './sessionHeat';
 import { BREATH_SECONDS, handsFor, progressAt, relaxed, skeletonAt, type MotionSpec, type Skeleton } from '../../src/exercises/motion';
 import bodyGz from '../assets/body.glb.gz';
 import { h } from './dom';
@@ -26,10 +26,10 @@ export interface MotionPlayer {
   /** The standing figure with each muscle group in its own colour (hex by group name); groups not listed keep the skin colour. */
   showHeat(colours: Map<string, number>, label: string): void;
   /**
-   * The standing figure for one workout, small and upright, with each muscle group in its own colour: it opens on `side` and turns
-   * by dragging (a short hint says so; no buttons). Another `show` / `showHeat` brings the controls and the wide frame back.
+   * The standing figure for one workout, from the front and from the back beside each other, with each muscle group in its own colour: a still picture
+   * with nothing to drag or press. Another `show` / `showHeat` brings the one turning figure and its controls back.
    */
-  showSession(colours: Map<string, number>, label: string, side: 'front' | 'back'): void;
+  showSession(colours: Map<string, number>, label: string): void;
   /** Extra buttons for the muscle map, shown beside "Colours" while the heat map is on and dropped when an exercise is shown. */
   setMapControls(buttons: HTMLElement[]): void;
   /** Stop animating (the panel is closed or the exercise changed). */
@@ -41,8 +41,8 @@ export interface MotionPlayer {
 const EL_MIN = -0.35;
 const EL_MAX = 1.1;
 
-const LIGHT: Palette = { tint: 0xe4572e, body: 0xd9b8a0, load: 0x55514b, steel: 0xaeb2b6, furniture: 0x9a9184, floor: 0xe2dbd0 };
-const DARK: Palette = { tint: 0xff7a4d, body: 0xbf9a83, load: 0xb8b2a8, steel: 0x9a9ea3, furniture: 0x6e675e, floor: 0x34312d };
+const LIGHT: Palette = { tint: TINT.light, body: SKIN.light, load: 0x55514b, steel: 0x8b9094, furniture: 0xa59a88 };
+const DARK: Palette = { tint: TINT.dark, body: SKIN.dark, load: 0xb8b2a8, steel: 0x8b9094, furniture: 0x776e62 };
 
 function cssColor(name: string): Color | null {
   try {
@@ -59,7 +59,7 @@ export function isDarkTheme(): boolean {
   return bg ? bg.getHSL({ h: 0, s: 0, l: 0 }).l < 0.45 : window.matchMedia?.('(prefers-color-scheme: dark)').matches === true;
 }
 
-/** Colours follow the theme: warm neutrals for the figure, the text colour for the load (never a brand colour). */
+/** Colours follow the theme: kraft paper for the figure, the text colour for the load (never a brand colour). */
 function readPalette(): Palette {
   const base = isDarkTheme() ? DARK : LIGHT;
   const ink = cssColor('--text');
@@ -78,23 +78,8 @@ export function createMotionPlayer(): MotionPlayer | null {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 
   const scene = new Scene();
-  // The lights turn with the camera, so the figure is lit the same from every side: a key light from above and beside the
-  // camera, and a weaker one from behind that picks out the edge.
-  scene.add(new HemisphereLight(0xffffff, 0xc9bcb0, 0.8));
-  const keyLight = new DirectionalLight(0xffffff, 1.7);
-  const rimLight = new DirectionalLight(0xffffff, 0.7);
-  scene.add(keyLight, keyLight.target, rimLight, rimLight.target);
-  // A soft shadow on the floor under the figure, so it stands on the floor rather than in front of it.
-  const shadow = new Mesh(
-    new CircleGeometry(1, 40),
-    new ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { uAlpha: { value: isDarkTheme() ? 0.38 : 0.2 } },
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform float uAlpha; varying vec2 vP; void main() { float d = 1.0 - smoothstep(0.0, 1.0, length(vP)); gl_FragColor = vec4(0.0, 0.0, 0.0, uAlpha * d * d); }',
-    }),
-  );
+  // A flat shadow on the floor under the figure, so it stands on something.
+  const shadow = new Mesh(new CircleGeometry(1, 40), new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: isDarkTheme() ? 0.35 : 0.1, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.004;
   shadow.renderOrder = 1;
@@ -154,8 +139,12 @@ export function createMotionPlayer(): MotionPlayer | null {
   /** A camera target chosen from a script (`look`), for close-ups. */
   let closeup: { x: number; y: number; d: number } | null = null;
   let musclesOn = true;
-  /** Width over height of the picture: 4:3 for the guide, upright for the workout report (`showSession`). */
+  /** Width over height of the picture: 4:3 for the guide, nearly square for the two figures of the workout report (`showSession`). */
   let aspect = 4 / 3;
+  /** Front and back beside each other, still, in place of the one figure that turns. */
+  let bothSides = false;
+  /** The canvas in CSS pixels. */
+  let size = { w: 320, h: 240 };
   let paused = false;
   let visible = true;
   let started = 0;
@@ -202,6 +191,22 @@ export function createMotionPlayer(): MotionPlayer | null {
     return sideView(heat ? 'front' : defaultSide(shown));
   };
 
+  /** Draws the scene: once, or the front in the left half and the back in the right half. */
+  function render(): void {
+    if (!bothSides) return renderer.render(scene, camera);
+    const w = size.w / 2;
+    const hgt = size.h;
+    renderer.setScissorTest(true);
+    for (const [i, side] of (['front', 'back'] as const).entries()) {
+      view = sideView(side);
+      frame();
+      renderer.setViewport(i * w, 0, w, hgt);
+      renderer.setScissor(i * w, 0, w, hgt);
+      renderer.render(scene, camera);
+    }
+    renderer.setScissorTest(false);
+  }
+
   function frame(): void {
     const where = framingFor(current);
     const target = closeup ?? where;
@@ -211,34 +216,27 @@ export function createMotionPlayer(): MotionPlayer | null {
     const flat = Math.cos(view.el);
     camera.position.set(target.x + d * Math.sin(view.az) * flat, target.y + d * Math.sin(view.el), d * Math.cos(view.az) * flat);
     camera.lookAt(target.x, target.y, 0);
-    const light = (l: DirectionalLight, az: number, el: number) => {
-      l.position.set(target.x + 6 * Math.sin(az) * Math.cos(el), target.y + 6 * Math.sin(el), 6 * Math.cos(az) * Math.cos(el));
-      l.target.position.set(target.x, target.y, 0);
-      l.target.updateMatrixWorld();
-    };
-    light(keyLight, view.az + 0.55, Math.max(0, view.el) + 0.6);
-    light(rimLight, view.az + Math.PI - 0.6, 0.5);
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', `${current ? `Animation of ${label}` : heat ? label : `The muscles worked by ${label}`}. Drag or use the arrow keys to turn it.`);
+    canvas.setAttribute('aria-label', bothSides ? `${label}, from the front and the back` : `${current ? `Animation of ${label}` : heat ? label : `The muscles worked by ${label}`}. Drag or use the arrow keys to turn it.`);
   }
 
   function draw(p: number): void {
     if (!human) return; // nothing to draw until the body has loaded
     if (!current) {
       // At ease: the arms hang, and the figure breathes.
-      const seconds = reduced ? 0 : now();
+      const seconds = reduced || bothSides ? 0 : now();
       const at = relaxed(human.body, seconds);
       human.update(at, handsFor(null, at));
       castShadow(at);
-      human.setBreath(reduced ? 0 : Math.sin((2 * Math.PI * seconds) / BREATH_SECONDS));
-      renderer.render(scene, camera);
+      human.setBreath(reduced || bothSides ? 0 : Math.sin((2 * Math.PI * seconds) / BREATH_SECONDS));
+      render();
       return;
     }
     const k = skeletonAt(current, p, human.body);
     human.update(k, handsFor(current, k));
     castShadow(k);
     props?.update(k);
-    renderer.render(scene, camera);
+    render();
   }
 
   const now = () => performance.now() / 1000;
@@ -254,7 +252,7 @@ export function createMotionPlayer(): MotionPlayer | null {
   }
   /** The figure moves while it is on screen: the movement when there is one (unless paused), the breathing at ease. */
   let stopped = false;
-  const running = () => !stopped && visible && !document.hidden && (current ? !paused : !reduced);
+  const running = () => !stopped && visible && !document.hidden && (current ? !paused : !reduced && !bothSides);
   function kick(): void {
     if (!raf && running() && !element.hidden) raf = requestAnimationFrame(tick);
   }
@@ -294,6 +292,7 @@ export function createMotionPlayer(): MotionPlayer | null {
   canvas.tabIndex = 0;
   let drag: { x: number; y: number } | null = null;
   canvas.addEventListener('pointerdown', (e) => {
+    if (bothSides) return;
     drag = { x: e.clientX, y: e.clientY };
     canvas.setPointerCapture?.(e.pointerId);
     canvas.style.cursor = 'grabbing';
@@ -312,6 +311,7 @@ export function createMotionPlayer(): MotionPlayer | null {
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('keydown', (e) => {
+    if (bothSides) return;
     const step = 0.15;
     const next = e.key === 'ArrowLeft' ? { az: view.az + step, el: view.el } : e.key === 'ArrowRight' ? { az: view.az - step, el: view.el } : e.key === 'ArrowUp' ? { az: view.az, el: view.el - step } : e.key === 'ArrowDown' ? { az: view.az, el: view.el + step } : null;
     if (!next) return;
@@ -319,11 +319,20 @@ export function createMotionPlayer(): MotionPlayer | null {
     turnTo(next);
   });
 
+  function setBothSides(on: boolean): void {
+    bothSides = on;
+    aspect = on ? 0.84 : 4 / 3;
+    canvas.style.cursor = on ? '' : 'grab';
+    canvas.style.touchAction = on ? '' : 'pan-y';
+    canvas.tabIndex = on ? -1 : 0;
+  }
+
   function resize(): void {
     const w = Math.max(160, Math.round(element.clientWidth || canvas.clientWidth || 320));
     const hgt = Math.round(w / aspect);
-    renderer.setSize(w, hgt, false);
-    camera.aspect = w / hgt;
+    size = { w, h: hgt };
+    renderer.setSize(w, hgt, false); // the whole canvas again, after the two halves
+    camera.aspect = (bothSides ? w / 2 : w) / hgt;
     camera.updateProjectionMatrix();
     draw(currentP());
   }
@@ -362,21 +371,18 @@ export function createMotionPlayer(): MotionPlayer | null {
       frame();
       draw(currentP());
     },
-    showSession(colours, name, side) {
+    showSession(colours, name) {
       player.show(null, name);
       heat = colours;
       human?.setHeat(heat);
-      aspect = 0.72;
+      setBothSides(true);
       controls.hidden = true;
-      hint.hidden = false;
-      hint.textContent = 'Drag to turn.';
-      view = sideView(side);
+      hint.hidden = true;
       syncMuscles();
-      frame();
       resize();
     },
     show(spec, name, muscles) {
-      aspect = 4 / 3;
+      setBothSides(false);
       controls.hidden = false;
       hint.hidden = false;
       if (humanState === 'failed') {
@@ -396,7 +402,7 @@ export function createMotionPlayer(): MotionPlayer | null {
       loadHuman();
       label = name;
       propsHolder.clear();
-      props = spec ? buildProps(spec, materials) : buildStandingProps(materials);
+      props = spec ? buildProps(spec, materials) : buildStandingProps();
       propsHolder.add(props.group);
       reach = spec ? framePoints(spec, props, human?.body) : [];
       view = defaultView();
@@ -427,7 +433,7 @@ export function createMotionPlayer(): MotionPlayer | null {
       if (!paused) setPaused(true);
     },
     setTheme() {
-      shadow.material.uniforms.uAlpha!.value = isDarkTheme() ? 0.38 : 0.2;
+      shadow.material.opacity = isDarkTheme() ? 0.35 : 0.1;
       setPalette(materials, readPalette());
       human?.setPalette(readPalette());
       draw(currentP());

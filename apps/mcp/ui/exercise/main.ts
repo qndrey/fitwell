@@ -4,6 +4,7 @@ import type { MuscleMap } from '../../src/analytics/muscleTypes';
 import type { ExerciseGuide } from '../../src/exercises/guide';
 import { h } from '../shared/dom';
 import { iconButton } from '../shared/icons';
+import { tripped, waiting } from '../shared/moment';
 import { renderGuide } from '../shared/guide';
 import { createMotionPlayer, isDarkTheme } from '../shared/motionView';
 import { heatColours, renderMuscleMap, type MapMode } from '../shared/muscleMap';
@@ -72,10 +73,10 @@ function render() {
       motion?.show(guide.motion, guide.name, { primary: guide.primary, secondary: guide.secondary });
       shown = guide;
     }
-    root.replaceChildren(guide ? h('section', { className: 'card single' }, renderGuide(guide, openLink, motion?.element)) : h('p', { className: 'muted center' }, 'Loading the guide…'));
+    root.replaceChildren(guide ? h('section', { className: 'card single' }, renderGuide(guide, openLink, motion?.element)) : waiting('', 'Loading the guide…'));
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    root.replaceChildren(h('p', { className: 'error center' }, 'The guide could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('The guide could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `exercise guide draw failed: ${message}` }).catch(() => undefined);
   }
 }
@@ -97,7 +98,7 @@ app.ontoolresult = (result) => {
     guide = g;
     render();
   } else if (result.isError) {
-    root.replaceChildren(h('p', { className: 'error center' }, 'The guide could not be opened. Your agent will explain why.'));
+    root.replaceChildren(tripped('The guide could not be opened. Your agent will explain why.'));
   }
 };
 app.onhostcontextchanged = (ctx) => {

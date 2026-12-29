@@ -81,9 +81,10 @@ Still open: the character blinking and waving in the first screen, new app scree
 
 Decided by Andrey on 2026-12-29: the upright Reel left the home page, and a wide (16:9) version of one of our videos takes its place later. Not started.
 
-- **Which video:** open. Suggestion: "It's a chat" (Reel 12), because it explains what Fitwell is. It needs Andrey's voice first.
-- **Room:** the wide paper gym exists (`brand-assets/toolkit/gym-club.jpg`, 3800x1920), so no new room is needed. It gets more details: the black poodle, and a few more things to find (for example a plant, a towel over a bench, a tipped-over water bottle, a crooked poster).
-- **Pictures to make:** the poodle in a few poses (sitting, lying, looking up, walking), so it can move in the background. The details as separate cut-outs. One joke at a time: the poodle never covers the app screen or the character.
+- **Which video:** "It's a chat" (Reel 12, about 32 seconds), decided by Andrey on 2026-12-29, because it explains what Fitwell is. Same words and the same voice recording as the upright one, so his voice comes first.
+- **Rooms:** the wide paper gym and the kitchen exist (`brand-assets/toolkit/gym-club.jpg`, `kitchen.jpg`), so no new room is needed. The gym gets more things to find: a leaning plant, a crooked poster, a clock, a gym bag, a tipped-over bottle, a towel, a lonely sneaker, a wet floor sign.
+- **The poodle** has its own small story in the background: bored by the treadmills, confused when nobody gets the idea, begging in the kitchen, asleep during the squats, and at the end it sits there with an empty bowl. It never covers the app screen, the headline or his face.
+- **Pictures to make:** 6 poodle poses, 4 walking steps and 8 gym things. Prompts in `brand-assets/PROMPTS-WIDE-VIDEO.md` (local, not in git).
 - **Film rig:** `toolkit/studio` films 1080x1920 only. It needs a 1920x1080 frame, and every scene needs its positions set again; cropping the upright film would cut off heads and screens.
 - **On the page:** the same rules as before: a picture until someone presses play, about 4 MB, and the spoken text to read instead.
 

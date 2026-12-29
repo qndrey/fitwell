@@ -36,7 +36,7 @@ export interface Post {
 
 export const SITE = "https://fitwell.fyi";
 
-/** The post's picture (1200x630, made by scripts/make-post-images.mjs from the real screenshots): sharing card and header image. */
+/** The post's picture (1200x630, made by scripts/make-post-images.mjs from the real screenshots, or by scripts/make-paper-images.mjs in the paper style): sharing card and header image. */
 export const postImage = (slug: string, dark = false) => `/blog/${slug}${dark ? "-dark" : ""}.jpg`;
 
 const ALL: Post[] = [
@@ -538,6 +538,39 @@ const ALL: Post[] = [
         "Skills: Fitwell now gives assistants that support it short guides for logging food, training, planning a week, reviews, friends and coaching. There is nothing to set up.",
         "Sets you log on a bad connection are kept and saved when it comes back.",
       ] },
+    ],
+  },
+  {
+    slug: "fitwell-is-made-of-paper-now",
+    tag: "News",
+    title: "Fitwell is made of paper now",
+    description:
+      "The website has a new look: a paper gym, crooked headlines and a slightly clumsy paper person. Here is what moved, what got fixed and what stayed the same.",
+    date: "2026-12-29",
+    minutes: 2,
+    answer:
+      "On 29 December 2026 fitwell.fyi got a new look made of cut paper, a shorter home page, and new Help and Roadmap pages. The app inside ChatGPT and Claude, your account and your data did not change.",
+    body: [
+      { t: "p", text: "The old website was tidy, polite and looked like every other website. The new one has a paper gym, headlines that hang a little crooked, and me, in paper, carrying a cow. No real scissors were involved, and no real cow." },
+      { t: "h2", text: "Why paper" },
+      { t: "p", text: "Fitwell is made by one person, not by a company. It may as well look like it. So the tape is visible, the strips are not quite straight and the paper person trips over a kettlebell. The numbers, the buttons and the privacy text are still perfectly straight." },
+      { t: "h2", text: "What moved" },
+      { t: "ul", items: [
+        "Adding Fitwell is now the first thing on the home page. It used to be most of the way down.",
+        "Questions and troubleshooting have their own Help page, and so does the roadmap. Old links still work.",
+        "The walkthrough video and the small extras are on the Tools page.",
+        "There is a 37-second film about one workout and two knees. It loads only if you press play, and you can read it instead.",
+        "Switch to the dark theme and somebody turns off the lights in the gym.",
+      ] },
+      { t: "h2", text: "What got fixed on the way" },
+      { t: "ul", items: [
+        "The privacy text said that Anthropic handles what you say in the chat. That is only true if you use Claude. It now says that the company behind your assistant does, such as OpenAI or Anthropic.",
+        "A wrong address used to show an empty page. Now it shows me falling over.",
+        "In one draft I stood right in front of the calories. I have moved.",
+      ] },
+      { t: "h2", text: "What did not change" },
+      { t: "p", text: "The app itself. Your workouts, your food log and your account are exactly where you left them, and there is nothing to update. The app will get some paper too, in small doses, because nobody needs a joke in the middle of a heavy set." },
+      { t: "p", text: "If something on the new site looks more broken than intended, write to hello@fitwell.fyi. From here it can be hard to tell." },
     ],
   },
 ];

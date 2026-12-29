@@ -72,7 +72,9 @@ Built on 2026-12-29 on the branch `claude/landing-paper-redesign`, to go live to
 4. **Tools and Blog** in the same style. The walkthrough video and the small extras moved to Tools.
 5. **Sharing picture** of the home page, things drop in like stop motion, three squats when the training block appears.
 
-Still open: sharing pictures of the blog posts in the paper style, the character blinking and waving in the first screen, new app screens after the app views change, the new Help picture.
+6. **A blog post about it** ("Fitwell is made of paper now") with a picture in the paper style. The older posts keep their pictures (decided by Andrey on 2026-12-29).
+
+Still open: the character blinking and waving in the first screen, new app screens after the app views change, the new Help picture.
 
 **The site goes first** (decided by Andrey on 2026-12-29), before the app views in [apps/mcp/UI-REDESIGN.md](../mcp/UI-REDESIGN.md). The site shows the app as it is today; its screens are taken again once the app views have their new look. "What did I just lift?" (panda, hippo) is not in the app yet, so the site must not promise it: the pictures may be used as jokes only.
 

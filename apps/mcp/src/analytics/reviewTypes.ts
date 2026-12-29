@@ -25,6 +25,13 @@ export interface SavedNotes {
 
 import type { MuscleVerdicts } from './muscleVerdicts';
 
+/** One small, true and useless fact about a finished period (awards.ts). */
+export interface SillyAward {
+  title: string;
+  detail: string;
+  remark: string;
+}
+
 export interface WeekReview {
   /** A verdict per muscle group trained in the period (A6); absent when the review was built without the workouts' muscles. */
   muscles?: MuscleVerdicts;
@@ -83,6 +90,8 @@ export interface WeekReview {
   /** Training notes and Nutrition notes: Claude's saved text where there is one, else an automatic summary of the numbers above. */
   notes: { training: ReviewNote; nutrition: ReviewNote };
   highlights: string[];
+  /** Only for a period that is over, and only when something qualifies. */
+  award?: SillyAward;
   /** Things to consider next week, in neutral language. Claude explains and the person decides. */
   suggestions: string[];
 }

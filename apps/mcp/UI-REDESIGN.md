@@ -31,6 +31,8 @@ A person who came from a Reel should recognise Fitwell inside the chat. Logging 
 |---|---|---|
 | Workout finished, no new best | On the floor, water spilled | Done. You may lie on the floor now. |
 | Very first workout | Gold star on the chest | Day one. Nothing broke. |
+| First workout after two weeks or more without one, no new best | Peeking around a door | Look who's back. The bench saved your spot. |
+| Weekly or monthly review, period over | Trophy with a broken handle | Silly award (rules in `src/analytics/awards.ts`) |
 | No workout plan for the week | Asleep on the bench | I kept the bench warm. |
 | No meal plan for the week | Chef hat, empty pot | Nothing in the pot. |
 | Nobody to coach yet | Blowing a whistle | All whistle, no team. |
@@ -88,7 +90,8 @@ Steps 1 to 3 are built together (branch `claude/app-paper-accents`), except the 
 4. **Full paper where Fitwell owns the page:** done: share card, sign-in and code pages, emails (colours only, email apps drop the rest), the page around the views in the Telegram Mini App. No character on sign-in pages: people type codes and agree to things there.
 5. **New screenshots** for the website and the directory images: done.
 
-6. **Later, one at a time:** sticker album, kudos stickers, silly awards.
+6. **Silly awards and "you're back"**: done.
+7. **Later, one at a time:** sticker album, kudos stickers.
 
 ## Order with the website
 

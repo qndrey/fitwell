@@ -1,8 +1,10 @@
 import { loadExercises } from '@fitwell/core/data/exercises';
 import type { BodyData } from '../data/bodyData';
-import { todayIn } from '../data/time';
+import { minuteOfDay, todayIn } from '../data/time';
 import type { UserData } from '../data/userData';
-import type { WorkoutData } from '../data/workoutData';
+import type { Workout, WorkoutData } from '../data/workoutData';
+import { friendlyFoodName } from '@fitwell/core/domain/foodNames';
+import { sillyAward } from './awards';
 import { addDays, dayDiff, dayNumber, weekStart as mondayOf } from '@fitwell/core/domain/dates';
 import { bmr } from '@fitwell/core/domain/energy';
 import { buildMuscleMap } from './muscles';
@@ -38,6 +40,12 @@ export async function loadProgress(deps: ProgressDeps, days: number, to?: string
   return buildProgress({ from, to: end, weights, measurements, metrics, nutrition, workouts, goals, musclesOf: (ref) => muscles.get(ref) ?? { primary: [], secondary: [] }, bmrKcal, today });
 }
 
+/** When it started and how long it took, only for a workout done live in the player: its row was made at the moment it started. One logged later has a time that was worked out. */
+function liveTime(w: Workout, timeZone: string): { at?: number; minutes?: number } {
+  if (w.type !== 'strength' || !w.startedAt || !w.finishedAt || Math.abs(w.createdAt - w.startedAt) > 60_000 || todayIn(timeZone, new Date(w.startedAt)) !== w.day) return {};
+  return { at: minuteOfDay(timeZone, new Date(w.startedAt)), minutes: Math.round((w.finishedAt - w.startedAt) / 60_000) };
+}
+
 export interface ReviewDeps extends ProgressDeps {
   plans: import('../data/planData').PlanData;
   notes: import('../data/reviewNotes').ReviewNotesData;
@@ -48,7 +56,8 @@ export interface ReviewDeps extends ProgressDeps {
  * For `period: 'month'` it is the four weeks that end with that week, compared with the same days four weeks earlier.
  */
 export async function loadWeeklyReview(deps: ReviewDeps, weekStart?: string, period: ReviewPeriod = 'week', write?: Partial<SavedNotes>): Promise<WeekReview> {
-  const today = todayIn((await deps.data.profile()).timeZone);
+  const { timeZone } = await deps.data.profile();
+  const today = todayIn(timeZone);
   // Early in the week (Monday, Tuesday) there is hardly anything to review yet, so look at the week that just ended.
   const monday = mondayOf(today);
   const last = weekStart ?? (dayDiff(monday, today) < 2 ? addDays(monday, -7) : monday);
@@ -82,5 +91,14 @@ export async function loadWeeklyReview(deps: ReviewDeps, weekStart?: string, per
     plan: plan ? { meals: plan.items.filter((i) => i.day <= end).length, logged: plan.items.filter((i) => i.day <= end && i.loggedAt).length } : null,
   });
   review.muscles = muscleVerdicts(map, counted < 7 * weeks);
+  if (!review.inProgress) {
+    const award = sillyAward({
+      weekStart: start,
+      period,
+      foods: (await deps.data.frequentFoods(start, end, 10)).map((f) => ({ name: friendlyFoodName(f.name), times: f.times })),
+      workouts: loads.filter((w) => w.day >= start && w.finishedAt !== null).map((w) => ({ day: w.day, ...liveTime(w, timeZone), sets: w.exercises.map((e) => ({ exercise: e.exerciseName, count: e.sets.filter((s) => s.done && s.type === 'working').length })) })),
+    });
+    if (award) review.award = award;
+  }
   return review;
 }

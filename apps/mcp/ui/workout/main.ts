@@ -11,7 +11,7 @@ import { liftedAs, liftedText, type Lifted } from '../shared/liftedAs';
 import { moment, tripped } from '../shared/moment';
 import { picture } from '../shared/picture';
 import { bits } from '../shared/paper';
-import { hold, spill, star } from '../shared/pictures';
+import { door, hold, spill, star } from '../shared/pictures';
 import { LOADS } from './loads';
 import { recordCardPanel } from './recordCard';
 import { createMotionPlayer, isDarkTheme, type MotionPlayer } from '../shared/motionView';
@@ -40,6 +40,8 @@ interface FinishSummary {
   next?: { recover: string[]; due: string[]; weekSessions: number };
   /** The person's very first finished workout. */
   first?: boolean;
+  /** The first workout after two weeks or more without one. */
+  back?: boolean;
 }
 
 /** One step of the workout: a warm-up, an exercise or a finisher, in the order they are done. */
@@ -1956,14 +1958,15 @@ function bestLift(records: (string | undefined)[]): { ex: PlannedExercise; set: 
 }
 
 /**
- * The one picture of the finish card: a gold star for the very first workout, else the new best on a board over the paper person's head ("What did I just lift?"), or, without one, the person on the
- * floor. Never more than one: the results are what the card is for. What all the workouts weigh together is on the dashboard.
+ * The one picture of the finish card: a gold star for the very first workout, else the new best on a board over the paper person's head ("What did I just lift?"), or, without one, the person
+ * at the door after a break of two weeks or more, else on the floor. Never more than one: the results are what the card is for. What all the workouts weigh together is on the dashboard.
  */
 let recordShare: HTMLElement | undefined;
 
 function finishPicture(records: (string | undefined)[]): Node {
   const best = bestLift(records);
   if (state.finished?.first) return moment(star, 'Day one. Nothing broke.');
+  if (!best && state.finished?.back) return moment(door, 'Look who’s back. The bench saved your spot.');
   if (!best) return moment(spill, 'Done. You may lie on the floor now.');
   const { ex, set, like } = best;
   const figure = h(

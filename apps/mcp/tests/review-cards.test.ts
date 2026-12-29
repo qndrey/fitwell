@@ -236,3 +236,18 @@ describe('review cards: light and dark, no sideways scroll (AC5)', () => {
     }, 180_000);
   }
 });
+
+describe('the silly award', () => {
+  const award = { title: 'Most loyal food', detail: 'Skyr, 6 times', remark: 'Always there for you.' };
+  it('stands at the end of the first card, with one picture and nothing to press; without one there is no empty space for it', async () => {
+    await seed();
+    const r = await review({ week_start: LAST_WEEK });
+    const v = await open({ ...r, award });
+    const card = v.frame.locator('section.pcard').first();
+    await pwExpect(card.locator('.award')).toContainText('Silly awardMost loyal foodSkyr, 6 timesAlways there for you.');
+    await pwExpect(card.locator('.award img')).toHaveAttribute('alt', '');
+    await pwExpect(card.locator('.award').getByRole('button')).toHaveCount(0);
+    await pwExpect(v.frame.locator('.award')).toHaveCount(1);
+    await pwExpect((await open({ ...r, award: undefined })).frame.locator('.award')).toHaveCount(0);
+  }, 60_000);
+});

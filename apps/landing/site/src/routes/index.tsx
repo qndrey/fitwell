@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Play } from "lucide-react";
+import { ArrowUpRight, Play } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { FAQS } from "@/lib/help";
@@ -14,12 +14,12 @@ const DESC =
 
 /**
  * Where people can chip in towards the running costs. Add each account's link as its `url`: a provider with no URL is not shown,
- * so there is never a dead link on the page.
+ * and with none set the whole section stays hidden, so there is never a dead link on the page.
  */
 const SUPPORT: { name: string; kind: string; url: string }[] = [
-  { name: "Liberapay", kind: "monthly", url: "https://liberapay.com/fitwell.fyi" },
-  { name: "Ko-fi", kind: "one-off", url: "https://ko-fi.com/fitwellfyi" },
-  { name: "GitHub Sponsors", kind: "monthly or one-off", url: "" },
+  { name: "Liberapay", kind: "A little every month", url: "https://liberapay.com/fitwell.fyi" },
+  { name: "Ko-fi", kind: "Once, or every month", url: "https://ko-fi.com/fitwellfyi" },
+  { name: "GitHub Sponsors", kind: "Monthly or just once", url: "" },
 ];
 const supportLinks = SUPPORT.filter((s) => s.url !== "");
 
@@ -315,8 +315,8 @@ function Index() {
         </div>
       </section>
 
-      {/* The maker, privacy and support */}
-      <section id="support" className="torn scroll-mt-16 bg-sage text-on-sage">
+      {/* The maker and privacy */}
+      <section id="maker" className="torn scroll-mt-16 bg-sage text-on-sage">
         <div className={cn(WRAP, "grid items-end gap-x-14 pt-20 md:grid-cols-[0.8fr_1fr]")}>
           <div className="order-last flex justify-center md:order-none">
             <Cutout name="portrait" className="h-[300px] w-auto md:h-[430px]" />
@@ -340,25 +340,41 @@ function Index() {
                 </a>
                 .
               </p>
-              {supportLinks.length > 0 && (
-                <p>
-                  Hosting, sign-in emails and the domain cost money. If you'd like to chip in:{" "}
-                  {supportLinks.map((l, i) => (
-                    <span key={l.name}>
-                      {i > 0 && " or "}
-                      <a href={l.url} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-4">
-                        {l.name}
-                      </a>{" "}
-                      ({l.kind})
-                    </span>
-                  ))}
-                  . It's optional and changes nothing about what you can use.
-                </p>
-              )}
             </div>
           </div>
         </div>
       </section>
+
+      {/* Support */}
+      {supportLinks.length > 0 && (
+        <section id="support" className="torn scroll-mt-16 bg-floor">
+          <div className={cn(WRAP, "grid items-end gap-x-14 pt-20 md:grid-cols-[1fr_0.6fr] md:pt-24")}>
+            <div className="pb-10 md:self-center md:pb-24">
+              <div data-reveal>
+                <Strips lines={[{ text: "Paper is cheap." }, { text: "Servers aren't.", tone: "hot" }]} />
+              </div>
+              <p className="mt-7 max-w-xl text-lg font-medium leading-relaxed">
+                Hosting, sign-in emails and the domain cost me money. If Fitwell is useful to you and you'd like to help keep it running, you can chip in. It's optional and changes nothing about what you can use.
+              </p>
+              <ul className="mt-7 grid max-w-xl gap-4 sm:grid-cols-2">
+                {supportLinks.map((l) => (
+                  <li key={l.name}>
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" className="sheet flex h-full items-center justify-between gap-4 rounded-2xl p-5 transition-transform hover:-translate-y-0.5 active:translate-y-0">
+                      <span>
+                        <span className="block text-xl font-extrabold">{l.name}</span>
+                        <span className="mt-0.5 block text-muted-foreground">{l.kind}</span>
+                      </span>
+                      <ArrowUpRight className="size-6 shrink-0 text-amber" aria-hidden />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-5 max-w-xl leading-relaxed text-muted-foreground">Each link opens the provider's own page, and they handle the payment. Fitwell never sees your payment details.</p>
+            </div>
+            <Cutout name="shrug" className="mx-auto mb-5 h-[300px] w-auto md:h-[430px]" />
+          </div>
+        </section>
+      )}
 
       {/* Questions */}
       <section id="questions" className="torn scroll-mt-20 bg-background">

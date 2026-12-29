@@ -43,6 +43,6 @@ The short video on the Tools page (`site/public/demo/fitwell-friends.webm` and i
 
 ## Changing the page
 
-**Support section.** `SUPPORT` at the top of `site/src/routes/index.tsx` lists Liberapay, Ko-fi and GitHub Sponsors. A provider is shown once its `url` is set, so there is never a dead link.
+**Support section.** `SUPPORT` at the top of `site/src/routes/index.tsx` lists Liberapay, Ko-fi and GitHub Sponsors. A provider is shown once its `url` is set, and with none set the section is hidden, so there is never a dead link. The footer links to it as `/#support`.
 
 Edit `site/src/routes/index.tsx` (copy and layout), `site/src/styles.css` (colours and tokens) and the screenshots (see above). Run `dev:cf` to check it on the real Cloudflare runtime, then `deploy` to publish.

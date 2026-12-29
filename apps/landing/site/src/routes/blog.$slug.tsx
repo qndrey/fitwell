@@ -1,8 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
-import { BackToTop, SiteHeader, useReveal } from "@/components/landing-extras";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Footer } from "@/components/site-footer";
+import { SitePage } from "@/components/landing-extras";
+import { ButtonLink } from "@/components/paper";
 import { POSTS, SITE, fmtDate, postBySlug, postImage, type Block, type Post } from "@/lib/blog";
 
 /** Structured data: what search engines and AI crawlers read to know this is an article, who wrote it and when. */
@@ -97,7 +96,7 @@ function Render({ b }: { b: Block }) {
       );
     case "say":
       return (
-        <blockquote className="mt-5 rounded-2xl border-l-4 border-amber bg-card px-5 py-4 text-lg font-semibold">
+        <blockquote className="mt-5 sheet rounded-2xl px-5 py-4 text-lg font-semibold">
           <span className="sr-only">Say: </span>“{b.text}”
         </blockquote>
       );
@@ -107,18 +106,11 @@ function Render({ b }: { b: Block }) {
 }
 
 function PostPage() {
-  useReveal();
   const p = Route.useLoaderData();
   const more = POSTS.filter((x) => x.slug !== p.slug).slice(0, 3);
   return (
-    <div id="top" className="min-h-screen">
-      <SiteHeader page="/blog">
-        <a href="/#join" className="whitespace-nowrap rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          How to join
-        </a>
-        <ThemeToggle />
-      </SiteHeader>
-      <main id="main" className="mx-auto max-w-3xl px-5 pb-20 pt-12 sm:px-8 md:pt-20">
+    <SitePage page="/blog">
+      <div className="mx-auto max-w-3xl px-5 pb-28 pt-12 sm:px-8 md:pt-16">
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
           <a href="/blog" className="underline underline-offset-4 hover:text-foreground">Blog</a>
         </nav>
@@ -132,7 +124,7 @@ function PostPage() {
             <img src={postImage(p.slug)} alt={`${p.title}: screens from Fitwell with made-up demo data`} width={1200} height={630} decoding="async" className="shot-light h-auto w-full rounded-2xl border" />
             <img src={postImage(p.slug, true)} alt="" aria-hidden width={1200} height={630} decoding="async" className="shot-dark h-auto w-full rounded-2xl border" />
           </figure>
-          <div className="mt-8 rounded-2xl border bg-card/60 p-5">
+          <div className="sheet mt-8 p-5 sm:p-6">
             <p className="text-sm font-semibold uppercase tracking-wide text-amber">The short answer</p>
             <p className="mt-2 text-lg leading-relaxed">{p.answer}</p>
           </div>
@@ -153,15 +145,13 @@ function PostPage() {
             </section>
           )}
         </article>
-        <section className="mt-14 rounded-3xl border bg-card/60 p-8">
+        <section className="sheet mt-14 p-7 sm:p-8">
           <h2 className="text-2xl">Try Fitwell</h2>
           <p className="mt-3 leading-relaxed text-muted-foreground">
             A fitness and nutrition coach inside Claude, ChatGPT and Cursor. Add the connector, sign in with an emailed code and say hello. Your records are stored in the EU.
           </p>
           <p className="mt-5">
-            <a href="/#join" className="inline-block rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90">
-              How to join
-            </a>
+            <ButtonLink href="/#join">Add Fitwell</ButtonLink>
           </p>
         </section>
         {more.length > 0 && (
@@ -176,9 +166,7 @@ function PostPage() {
             </ul>
           </section>
         )}
-      </main>
-      <Footer />
-      <BackToTop />
-    </div>
+      </div>
+    </SitePage>
   );
 }

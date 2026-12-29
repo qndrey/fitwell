@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
-  Link,
   createRootRouteWithContext,
   useRouter,
   HeadContent,
@@ -11,21 +10,24 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { SitePage } from "../components/landing-extras";
+import { ButtonLink, Cutout, Strips } from "../components/paper";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
-function NotFoundComponent() {
+export function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <div className="mt-6">
-          <Link to="/" className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-            Go home
-          </Link>
+    <SitePage>
+      <div className="mx-auto flex max-w-4xl flex-col items-center gap-8 px-5 pb-28 pt-14 sm:px-8 md:flex-row md:justify-center md:gap-16 md:pt-20">
+        <Cutout name="trip" priority className="h-[300px] w-auto md:h-[400px]" />
+        <div className="w-full md:max-w-[480px]">
+          <Strips as="h1" lines={[{ text: "I tripped.", tone: "hot" }, { text: "The page is gone." }]} />
+          <p className="mt-6 max-w-sm text-lg leading-relaxed">There is nothing at this address. The rest of the site is still standing.</p>
+          <ButtonLink href="/" className="mt-7">
+            Back to the start
+          </ButtonLink>
         </div>
       </div>
-    </div>
+    </SitePage>
   );
 }
 
@@ -36,15 +38,17 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold text-foreground">This page didn't load</h1>
+    <div className="flex min-h-screen items-center justify-center bg-background px-5">
+      <div className="sheet max-w-md p-8 text-center">
+        <h1 className="text-2xl">This page didn't load</h1>
+        <p className="mt-2 text-muted-foreground">That was me, not you.</p>
         <button
+          type="button"
           onClick={() => {
             router.invalidate();
             reset();
           }}
-          className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground"
         >
           Try again
         </button>
@@ -58,8 +62,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "theme-color", content: "#faf8f5", media: "(prefers-color-scheme: light)" },
-      { name: "theme-color", content: "#1b1a18", media: "(prefers-color-scheme: dark)" },
+      { name: "theme-color", content: "#ebe5d8", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#2c2620", media: "(prefers-color-scheme: dark)" },
       { property: "og:site_name", content: "Fitwell" },
     ],
     // Applies a theme the visitor chose earlier before the first paint (no flash); the page's CSP lists this script by hash.

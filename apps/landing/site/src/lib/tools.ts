@@ -34,7 +34,7 @@ export const CATEGORIES: Category[] = [
       {
         name: "add_injury",
         kind: "saves",
-        what: "Remembers an injury or limitation you told Claude about, so you do not repeat it in every chat: the body area, your words, what to avoid, and when it started or should be over. Claude asks before saving and never diagnoses. Exercises that load that area are then flagged in searches, workouts and templates, and swaps rank the others first. It is private health data: never shared with friends or put on a card, in your export, and gone with your account.",
+        what: "Remembers an injury or limitation you told your assistant about, so you do not repeat it in every chat: the body area, your words, what to avoid, and when it started or should be over. The assistant asks before saving and never diagnoses. Exercises that load that area are then flagged in searches, workouts and templates, and swaps rank the others first. It is private health data: never shared with friends or put on a card, in your export, and gone with your account.",
         ask: "My left shoulder pinches on overhead presses. Remember that.",
       },
       {

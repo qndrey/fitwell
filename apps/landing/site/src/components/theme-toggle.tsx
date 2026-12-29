@@ -37,7 +37,7 @@ export function ThemeToggle() {
       onClick={() => choose(next)}
       aria-label={`Colour theme: ${THEME_LABEL[mode]}. Switch to ${THEME_LABEL[next]}.`}
       title={`Theme: ${THEME_LABEL[mode]}`}
-      className="inline-flex size-9 items-center justify-center rounded-full border hover:bg-card"
+      className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-muted"
     >
       <Icon className="size-4" aria-hidden />
     </button>

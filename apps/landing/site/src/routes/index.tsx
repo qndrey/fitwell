@@ -1,81 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  Link2,
-  Refrigerator,
-  TriangleAlert,
-  Sunrise,
-  Download,
-  Copy,
-  Check,
-  Mail,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Heart,
-  Share2,
-  Users,
-  ShieldCheck,
-  KeyRound,
-  MapPin,
-  CircleHelp,
-  Wrench,
-} from "lucide-react";
+import { Play } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { Roadmap } from "@/components/roadmap";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { BackToTop, ChatDemo, HeroCanvas, SiteHeader, Tilt, useReveal } from "@/components/landing-extras";
+import { FAQS } from "@/lib/help";
+import { CHATGPT_URL, EMAIL, GITHUB_URL, MCP_URL, OG_ALT, OG_IMAGE, PRIVACY_URL } from "@/lib/site";
+import { SitePage } from "@/components/landing-extras";
+import { ButtonLink, CopyBox, Cutout, Questions, Screen, Squat, Strips, reelCover } from "@/components/paper";
 
-// Every screenshot exists in a light and a dark version (<name>-light.png, <name>-dark.png), taken from the
-// real views by apps/mcp/scripts/screenshots.ts. The page theme picks one.
-const shotFiles = import.meta.glob<string>("../assets/*-{light,dark}.png", { eager: true, import: "default" });
-// The demo videos (webm, light and dark): the page theme picks one, like the screenshots. Their first screen is the poster.
-const videoFiles = import.meta.glob<string>("../assets/*.webm", { eager: true, import: "default", query: "?url" });
-// Pixel sizes of the screenshots, so the page reserves their space. Update them when you re-shoot.
-const SIZES: Record<string, [number, number]> = {
-  "demo-workout-poster": [796, 1200],
-  food: [796, 880],
-  energy: [796, 680],
-  warmup: [796, 1520],
-  swap: [796, 1636],
-  "guide-squat": [796, 1000],
-  muscles: [796, 1010],
-  dashboard: [796, 1832],
-  lift: [796, 1836],
-  shopping: [796, 1486],
-  review: [796, 1216],
-  milestone: [796, 842],
-  crew: [796, 1656],
-  today: [796, 2000],
-  mealplan: [796, 1238],
-  household: [796, 1200],
-  coach: [796, 1298],
-  sharecard: [1080, 1350],
-  results: [796, 1840],
-  week: [796, 1432],
-};
-
-const TITLE = "Fitwell";
+const TITLE = "Fitwell: track workouts and food inside ChatGPT and Claude";
 const DESC =
-  "A fitness and nutrition coach inside your AI assistant. Log food, plan meals, run workouts and see your progress by talking to your assistant. Data stored in the EU.";
-const OG_IMAGE = "https://fitwell.fyi/og.png";
-const OG_ALT = "Fitwell: track food, training and weight by talking to your assistant";
-const PRIVACY_URL = "https://mcp.fitwell.fyi/privacy";
+  "You don't need another gym app. You need one text. Fitwell runs your workouts, logs your food and shows your progress right in the chat. Records stored in the EU.";
 
 /**
  * Where people can chip in towards the running costs. Add each account's link as its `url`: a provider with no URL is not shown,
- * and with none set the whole "Support Fitwell" section stays hidden, so there is never a dead link on the page.
+ * so there is never a dead link on the page.
  */
 const SUPPORT: { name: string; kind: string; url: string }[] = [
-  { name: "Liberapay", kind: "Monthly", url: "https://liberapay.com/fitwell.fyi" },
-  { name: "Ko-fi", kind: "One-off", url: "https://ko-fi.com/fitwellfyi" },
-  { name: "GitHub Sponsors", kind: "Monthly or one-off", url: "" },
+  { name: "Liberapay", kind: "monthly", url: "https://liberapay.com/fitwell.fyi" },
+  { name: "Ko-fi", kind: "one-off", url: "https://ko-fi.com/fitwellfyi" },
+  { name: "GitHub Sponsors", kind: "monthly or one-off", url: "" },
 ];
 const supportLinks = SUPPORT.filter((s) => s.url !== "");
-const EMAIL = "hello@fitwell.fyi";
-const MCP_URL = "https://mcp.fitwell.fyi/mcp";
-const CHATGPT_URL = "https://chatgpt.com/plugins/plugin_asdk_app_6ae08dda0428819197d312b4f55c23e9";
+
+// The questions most people have before they join; the Help page has all of them.
+const HOME_QUESTIONS = ["Is this medical advice?", "Can I rely on the allergy checks?", "Where does the food data come from?", "What can my friends see?", "Will Fitwell email me?", "Which devices does it work on?"];
+const homeFaqs = FAQS.filter((f) => HOME_QUESTIONS.includes(f.q));
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -97,7 +47,7 @@ export const Route = createFileRoute("/")({
       { name: "twitter:image:alt", content: OG_ALT },
     ],
     links: [{ rel: "canonical", href: "https://fitwell.fyi/" }],
-    // Structured data for search engines and AI crawlers: what Fitwell is, who makes it, and the FAQ below as questions and answers.
+    // Structured data for search engines and AI crawlers: what Fitwell is and who makes it. The questions are on /help.
     scripts: [{ type: "application/ld+json", children: homeJsonLd() }],
   }),
   component: Index,
@@ -116,1010 +66,342 @@ function homeJsonLd(): string {
       author: { "@type": "Person", name: "Andrii Balokha" },
     },
     { "@type": "Organization", name: "Fitwell", url: "https://fitwell.fyi/", logo: "https://fitwell.fyi/icon-512.png", email: EMAIL },
-    {
-      "@type": "FAQPage",
-      mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: String(f.a) } })),
-    },
   ];
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
 
-/** Whether the page shows its dark theme: the person's choice (data-theme) or else the system's. Starts light, as the prerendered page does. */
-function useDark() {
-  const [dark, setDark] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const read = () => {
-      const t = document.documentElement.getAttribute("data-theme");
-      setDark(t === "dark" || (t !== "light" && mq.matches));
-    };
-    read();
-    mq.addEventListener("change", read);
-    const mo = new MutationObserver(read);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => {
-      mq.removeEventListener("change", read);
-      mo.disconnect();
-    };
-  }, []);
-  return dark;
-}
+// Sections that moved to a page of their own: old links to them still arrive here.
+const MOVED: Record<string, string> = { "#roadmap": "/roadmap", "#troubleshooting": "/help#troubleshooting", "#walkthrough": "/tools#walkthrough" };
 
-type DemoVideoProps = { name: string; active: boolean; playing: boolean; onEnded: () => void };
+const WRAP = "relative mx-auto max-w-6xl px-5 sm:px-8";
 
-/**
- * A demo video laid over its poster (the poster is the first screen, so nothing jumps). It exists only in the browser, after the page
- * has loaded: the prerendered page has the poster alone. It plays muted from its start when its slide is shown and `playing`, holds
- * where it is when only `playing` ends (paused), and goes back to the start when its slide is left.
- */
-function DemoVideo({ name, active, playing, onEnded }: DemoVideoProps) {
-  const dark = useDark();
-  const ref = useRef<HTMLVideoElement>(null);
-  const [mounted, setMounted] = useState(false);
-  const [shown, setShown] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const src = videoFiles[`../assets/${name}-${dark ? "dark" : "light"}.webm`];
-  useEffect(() => {
-    const v = ref.current;
-    if (!v) return;
-    if (!active) {
-      v.pause();
-      v.currentTime = 0;
-      setShown(false);
-    } else if (playing) void v.play().catch(() => undefined);
-    else v.pause();
-  }, [mounted, active, playing, src]);
-  if (!mounted || !src) return null;
+type StoryProps = { id?: string; lines: Parameters<typeof Strips>[0]["lines"]; points: string[]; more: { href: string; label: string }; className?: string; flip?: boolean; children: ReactNode };
+/** One thing Fitwell does: the words on one side, a real screen with the character in front of it on the other. */
+function Story({ id, lines, points, more, className, flip = false, children }: StoryProps) {
   return (
-    <video
-      ref={ref}
-      src={src}
-      muted
-      playsInline
-      preload={active ? "auto" : "none"}
-      aria-hidden
-      tabIndex={-1}
-      onPlaying={() => setShown(true)}
-      onEnded={onEnded}
-      className={cn("absolute inset-0 block h-full w-full object-cover transition-opacity duration-300", shown ? "opacity-100" : "opacity-0")}
-    />
-  );
-}
-
-function Phone({ name, alt, priority = false, maxH, video }: { name: string; alt: string; priority?: boolean; maxH?: string | undefined; video?: DemoVideoProps }) {
-  const light = shotFiles[`../assets/${name}-light.png`];
-  const dark = shotFiles[`../assets/${name}-dark.png`];
-  const [width, height] = SIZES[name] ?? [796, 1400];
-  return (
-    <div className="w-full max-w-[380px] overflow-hidden rounded-[2rem] border bg-card p-2 shadow-phone">
-      <div className={cn("relative overflow-hidden rounded-[1.5rem]", maxH)}>
-        <img
-          src={light}
-          alt={alt}
-          width={width}
-          height={height}
-          loading={priority ? "eager" : "lazy"}
-          decoding="async"
-          {...(priority ? { fetchPriority: "high" as const } : {})}
-          className="shot-light block h-auto w-full"
-        />
-        <img src={dark} alt="" aria-hidden width={width} height={height} loading="lazy" decoding="async" className="shot-dark block h-auto w-full" />
-        {video && <DemoVideo {...video} />}
-        {maxH && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background to-transparent" />}
-      </div>
-    </div>
-  );
-}
-
-const HERO_SLIDES: { name: string; label: string; alt: string; video?: string }[] = [
-  {
-    name: "demo-workout-poster",
-    label: "Workout demo",
-    video: "demo-workout",
-    alt: "A short demo of a full-body workout in the player: start with the squat, log a set, rest, move on through the pull-ups and bench press, then see the results with the muscles worked and a new best",
-  },
-];
-
-function HeroRotator() {
-  const slides: { name: string; label: string; alt: string; video?: string }[] = [...HERO_SLIDES, ...features.map((f) => ({ name: f.shot, label: f.tab, alt: f.alt }))];
-  const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [hover, setHover] = useState(false);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPaused(true);
-  }, []);
-  const next = () => setI((n) => (n + 1) % slides.length);
-  // A still is shown for a few seconds; the demo video is shown for as long as it plays and then hands over to the next slide.
-  const onVideo = !!slides[i]?.video;
-  useEffect(() => {
-    if (paused || hover || onVideo) return;
-    const t = window.setInterval(next, 3800);
-    return () => window.clearInterval(t);
-  }, [paused, hover, onVideo, slides.length]);
-  return (
-    <div
-      role="region"
-      aria-roledescription="carousel"
-      aria-label="Fitwell screens"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onFocus={() => setHover(true)}
-      onBlur={() => setHover(false)}
-    >
-      <div className="grid">
-        {slides.map((s, n) => (
-          <div
-            key={s.name}
-            aria-hidden={n !== i}
-            className={cn("col-start-1 row-start-1 transition-all duration-700 ease-out", n === i ? "opacity-100" : "pointer-events-none scale-[0.97] opacity-0")}
-          >
-            <Phone name={s.name} alt={s.alt} priority={n === 0} maxH={s.video ? undefined : "max-h-[560px]"} {...(s.video ? { video: { name: s.video, active: n === i, playing: n === i && !paused, onEnded: () => !paused && next() } } : {})} />
+    <section id={id} className={cn("scroll-mt-20", className)}>
+      <div className={cn(WRAP, "grid items-end gap-x-12 pt-20 md:grid-cols-2 md:pt-24")}>
+        <div className={cn("self-center pb-10 md:pb-24", flip && "md:order-2")}>
+          <div data-reveal>
+            <Strips lines={lines} />
           </div>
-        ))}
-      </div>
-      <div className="mt-4 flex items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={() => setPaused((p) => !p)}
-          aria-label={paused ? "Play screen rotation" : "Pause screen rotation"}
-          className="inline-flex size-8 items-center justify-center rounded-full border bg-background/80 text-xs hover:bg-card"
-        >
-          <span aria-hidden>{paused ? "▶" : "❚❚"}</span>
-        </button>
-        <div className="flex gap-1.5">
-          {slides.map((s, n) => (
-            <button
-              key={s.name}
-              type="button"
-              onClick={() => setI(n)}
-              aria-label={`Show ${s.label}`}
-              aria-current={n === i ? "true" : undefined}
-              className={cn("h-2 rounded-full transition-all", n === i ? "w-6 bg-amber" : "w-2 bg-border hover:bg-muted-foreground")}
-            />
-          ))}
+          <ul className="bits mt-7 max-w-md space-y-3 text-lg font-semibold leading-snug sm:text-xl">
+            {points.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          <a href={more.href} className="mt-6 inline-flex min-h-11 items-center text-lg font-bold underline decoration-2 underline-offset-4">
+            {more.label}
+          </a>
         </div>
+        <div className="relative mx-auto h-[430px] w-full max-w-[370px] overflow-hidden sm:h-[600px] sm:max-w-[500px] md:h-[490px] lg:h-[600px]">{children}</div>
       </div>
-      <p className="sr-only" aria-live="polite">{paused ? `Showing ${slides[i]?.label}` : ""}</p>
-    </div>
-  );
-}
-
-function CopyBox({ value, label }: { value: string; label: string }) {
-  const [status, setStatus] = useState<"idle" | "copied" | "selected">("idle");
-  const codeRef = useRef<HTMLSpanElement>(null);
-
-  const selectCode = () => {
-    const el = codeRef.current;
-    if (!el || !window.getSelection()) return;
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-  };
-
-  return (
-    <div>
-      <div className="flex items-center gap-2 rounded-lg border bg-background p-1.5 pl-3">
-        <code ref={codeRef} title={value} className="min-w-0 flex-1 truncate font-mono text-sm">
-          {value}
-        </code>
-        <button
-          type="button"
-          aria-label={`Copy ${label}`}
-          onClick={async () => {
-            try {
-              if (!navigator.clipboard) throw new Error("Clipboard unavailable");
-              await navigator.clipboard.writeText(value);
-              setStatus("copied");
-              setTimeout(() => setStatus((s) => (s === "copied" ? "idle" : s)), 1800);
-            } catch {
-              selectCode();
-              setStatus("selected");
-            }
-          }}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-card px-3 py-1.5 text-sm font-semibold hover:bg-border"
-        >
-          {status === "copied" ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-          <span>{status === "copied" ? "Copied" : "Copy"}</span>
-        </button>
-      </div>
-      <p aria-live="polite" className={status === "selected" ? "mt-1 text-sm text-muted-foreground" : "sr-only"}>
-        {status === "copied" ? "Copied" : status === "selected" ? "Selected: press copy on your keyboard" : ""}
-      </p>
-    </div>
-  );
-}
-
-/** Every section starts at the same left edge; `narrow` keeps a reading column of text at that edge instead of centring it. */
-function Section({ id, children, className = "", narrow = false }: { id?: string; children: ReactNode; className?: string; narrow?: boolean }) {
-  return (
-    <section id={id} className={cn("mx-auto max-w-6xl scroll-mt-8 px-5 py-20 sm:px-8 md:py-28", className)}>
-      {narrow ? <div className="max-w-3xl">{children}</div> : children}
     </section>
   );
 }
 
-const chats = [
-  {
-    you: "Same breakfast as yesterday.",
-    assistant:
-      "Logged: 80 g oats, 280 g milk and a banana, 495 kcal and 22 g protein. You have 1,805 kcal and 128 g protein left today.",
-  },
-  {
-    you: "Is my calorie goal still right?",
-    assistant:
-      "Your logs and weigh-ins over 4 weeks show you burn about 2,810 kcal a day. To lose 0.5 kg a week that means about 2,260 kcal. Shall I update the goal?",
-  },
-  {
-    you: "Start my full-body workout.",
-    assistant:
-      "Barbell squat first: 2 sets of 5. Last time you did 5, 5 and 4 at 82.5 kg and hit both planned sets, so today is 85 kg.",
-  },
-];
+// What is said in the Reel, for people who cannot or do not want to listen.
+const REEL_TEXT =
+  "You don't need another gym app. You need one text. “Start my workout.” Boom. It opens right in the chat. It remembers my last squat. Sadly, so do my knees. So today, two and a half kilos more. Rude. One tap. Logged. These are the muscles I just hit. They'll complain tomorrow. New best! Nobody saw it. But it's in the app. I built this. It's called Fitwell. It won't lift the weight for you. I asked.";
 
-type Feature = { tab: string; title: string; bullets: string[]; shot: string; alt: string; maxH?: string };
-const features: Feature[] = [
-  {
-    tab: "Food",
-    title: "Food and macros without the typing",
-    bullets: [
-      "Describe a meal and it is logged with calories, protein, carbs, fat, fibre, sugars and salt, from 1,381 foods in the Danish national database plus packaged products via Open Food Facts.",
-      "Snap a nutrition label to add a product, or log a meal from a photo, clearly marked as an estimate.",
-      "Eating out? A meal is logged as a range, such as 600 to 900 kcal, never a made-up exact number. The middle counts toward your day and the weekly review says how much of your calories were estimates.",
-      "A summary card shows the day so far against your goals. Scan a barcode with your camera from the Today screen.",
-    ],
-    shot: "food",
-    alt: "The summary the assistant shows after logging a lunch of oats and rye bread: calories today 549 of 2,300, protein, carbs and fat against their goals, then saturated fat, trans fat, sugar, added sugar, fiber and salt, and the two foods",
-  },
-  {
-    tab: "Today",
-    title: "What's left today, on one screen",
-    bullets: [
-      "Calories and protein left, today's planned meals to tick off with one tap, and the foods you eat often to log again with the amount you had last time.",
-      "Scan a barcode with your camera, set the grams and the food is logged.",
-      "Water and steps, what you trained, and the workout that has waited longest as a suggestion. Nothing changes until you tap.",
-    ],
-    shot: "today",
-    alt: "Today on one screen: 820 kcal left of 2,300 with a bar, a planned breakfast logged and dinner with an Ate it button, a barcode scanner, foods to log again such as skyr and banana, water and steps",
-    maxH: "max-h-[560px]",
-  },
-  {
-    tab: "Meal plan",
-    title: "Your week of meals, on one screen",
-    bullets: [
-      "Every day with its meals and its calories and protein against your goals, and an allergy match said in plain words.",
-      "Swap a meal for a saved recipe, repeat a day and tick what you ate. A change that would bring in an allergy is refused.",
-    ],
-    shot: "mealplan",
-    alt: "The meal plan for 2 to 8 November: Monday folded with three of three meals logged, Tuesday with breakfast logged and a panel open under the dinner to swap it for a saved recipe or copy Monday's dinner",
-    maxH: "max-h-[560px]",
-  },
-  {
-    tab: "Your burn",
-    title: "A calorie goal that learns your real burn",
-    bullets: [
-      "After a few weeks of logging and weigh-ins, Fitwell measures how much you actually burn.",
-      "It suggests a goal from that number. The assistant asks before changing anything.",
-    ],
-    shot: "energy",
-    alt: "The measured burn in the weekly review: 2,800 kcal a day from 27 days and 21 weigh-ins, weight trend minus 0.43 kg a week, 2,250 kcal a day to lose 0.5 kg a week against a goal of 2,300, and the goal weight reached around 23 January",
-  },
-  {
-    tab: "Workouts",
-    title: "Workouts you start from the chat",
-    bullets: [
-      "A workout player inside the chat with big buttons and a rest timer. In full screen the main button stays in one place.",
-      "Your results fill in while you train: the muscles worked, every set and new bests. Add a set or an exercise, or change the order, as you go.",
-      "Weights suggested from your history: add 2.5 kg when every planned set hit its reps. Warm-up sets show plates per side; supersets work too.",
-      "Finishing saves the workout. Sending the summary to the assistant is up to you.",
-    ],
-    shot: "results",
-    alt: "A workout in progress: 3 of 7 sets done, a 3D body with the quads and biceps coloured by the sets done so far, the squat with its sets and a new best, the exercises still to do, and the buttons Finish early and Continue",
-    maxH: "max-h-[640px]",
-  },
-  {
-    tab: "Swaps",
-    title: "Swap when the machine is busy",
-    bullets: ["Similar exercises for the same muscles, within the equipment you have."],
-    shot: "swap",
-    alt: "Swap exercise opened under the barbell squat, listing dumbbell lunges, leg press, front barbell squat and bodyweight squat with their equipment, and a link to show more",
-    maxH: "max-h-[520px]",
-  },
-  {
-    tab: "3D guides",
-    title: "How to do it, in 3D",
-    bullets: [
-      "An animated 3D body for the main lifts and many machine and cable exercises.",
-      "The working muscles are tinted, with setup tips underneath.",
-    ],
-    shot: "guide-squat",
-    alt: "The barbell squat guide: a 3D body low in a back squat, turned so the whole loaded barbell shows, with the quadriceps tinted, buttons to pause and highlight, and a legend naming the main and supporting muscles",
-  },
-  {
-    tab: "Muscles",
-    title: "Which muscles you actually train",
-    bullets: ["A 3D muscle map coloured by hard sets per week, compared with the usual 10 to 20."],
-    shot: "muscles",
-    alt: "The muscle map for 4 weeks: a 3D body coloured by weekly hard sets, buttons for 1, 4 and 12 weeks, and a legend: not trained, under 10, 10 to 20, over 20",
-  },
-  {
-    tab: "Progress",
-    title: "Your progress on one screen",
-    bullets: [
-      "Weight with your burn, nutrition, training, strength, habits and measurements: one card each, with an icon to jump to it or a swipe.",
-      "Trends use the 7-day average, so a single weigh-in does not move the line. Pick 30 days, 90 days or a year.",
-    ],
-    shot: "dashboard",
-    alt: "The progress dashboard for 90 days: weight trend 79.7 kg, down 4.2 kg since 8 October, with the weigh-ins, the 7-day average and the goal of 78 kg on a chart, the calories eaten and burned below it, and a row of icon tabs for the other cards",
-    maxH: "max-h-[560px]",
-  },
-  {
-    tab: "Strength",
-    title: "Strength you can see",
-    bullets: [
-      "An estimated one-rep max for each lift, with a mark on every new best.",
-      "Your rep records and your last sessions, lift by lift.",
-    ],
-    shot: "lift",
-    alt: "Barbell bench press progress: an estimated one-rep max of 88.7 kg as a rising line with a diamond on every new best, then the rep records and the last sessions",
-    maxH: "max-h-[520px]",
-  },
-  {
-    tab: "Meals",
-    title: "A week of meals and the shopping list",
-    bullets: [
-      "A week planned around your goals, allergies and recipes, checked before you see it.",
-      "A shopping checklist you tick off inside the chat.",
-    ],
-    shot: "shopping",
-    alt: "The week's shopping checklist: 11 of 14 items left, grouped into sections such as Produce and Meat, with some items ticked off",
-    maxH: "max-h-[520px]",
-  },
-  {
-    tab: "Review",
-    title: "A weekly review",
-    bullets: ["This week next to last week, what went well and a few neutral suggestions."],
-    shot: "review",
-    alt: "The weekly review for last week: the week's calories, workouts and weigh-ins, then a row of icon tabs and the what-went-well card",
-    maxH: "max-h-[520px]",
-  },
-  {
-    tab: "Streaks",
-    title: "Streaks that forgive a rest week",
-    bullets: [
-      "Weeks of training and days of logging, counted from what you actually did. One rest or sick week in twelve, or a freeze you set for a holiday, keeps a streak going.",
-      "A calm moment when you reach a milestone, once, and a card you can save in feed, story or square size. Your name and weight are off unless you turn them on for that card.",
-    ],
-    shot: "milestone",
-    alt: "A milestone page: a ring around the number 7 and the words 7 weeks of training, 3 workouts or more each week, 23 workouts and 341 sets, next milestone 14 weeks with 7 to go",
-    maxH: "max-h-[520px]",
-  },
-  {
-    tab: "Friends",
-    title: "Train with people you trust",
-    bullets: [
-      "Pick a nickname and share it instead of your email. Connecting shares nothing: you choose, per friend and one kind at a time, whether they see your workouts, your consistency, your templates or your body data.",
-      "A feed of friends' recent workouts, as counts and names only, with kudos. Send a friend a template or recipe: they get a copy only if they accept.",
-    ],
-    shot: "crew",
-    alt: "The crew feed: three friends with the streaks they share, their recent workouts such as Push day with 6 exercises and 18 sets and a kudos button, and kudos on your own leg day",
-    maxH: "max-h-[560px]",
-  },
-  {
-    tab: "Coaching",
-    title: "Let a friend coach you, or coach one",
-    bullets: [
-      "A coach assigns a saved workout or a whole program. It waits on your Today with their note, and you run it in the player with weights from your own history. They can also propose calorie and macro targets, which change nothing until you accept, and send a week of meals that is checked against your allergies.",
-      "You decide what a coach sees: always whether a workout was done or skipped, and only if you say so, how the sets went and your daily calorie and macro totals, never what you ate. A coach opens one roster with every trainee's progress. Reminders by email are optional.",
-    ],
-    shot: "coach",
-    alt: "The coaching roster: bo.lifts with 75 % of what came due done, one workout overdue and a program 7 of 16 sessions in; cy with 100 % done, shared food averages and targets waiting; and di, whose offer has not been answered yet",
-    maxH: "max-h-[560px]",
-  },
-  {
-    tab: "Household",
-    title: "One plan and one shopping list for people who cook together",
-    bullets: [
-      "Invite friends to a household of up to six. The meal plan and the shopping list are shared: the list adds up everyone's portions, and ticks show for the whole household.",
-      "Each person has their own portion and keeps their own goals. Allergies, goals and what you eat stay yours: you are warned about your own allergies only, and nobody can read anyone else's.",
-    ],
-    shot: "household",
-    alt: "The household's shopping list for the week of 2 November, for 2.5 portions: 5 of 7 items left, grouped into Produce, Meat and fish, and Dairy and eggs, with broccoli and salmon ticked off",
-    maxH: "max-h-[560px]",
-  },
-];
-
-function FeatureCarousel() {
-  const track = useRef<HTMLDivElement>(null);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [active, setActive] = useState(0);
-  const last = features.length - 1;
-  const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  const goTo = (index: number) => {
-    const el = track.current;
-    if (!el) return;
-    const next = Math.max(0, Math.min(last, index));
-    el.scrollTo({ left: next * el.clientWidth, behavior: reduced() ? "instant" : "smooth" });
-    setActive(next);
-  };
-
-  // A resize changes the slide width but not scrollLeft: keep the active slide aligned.
+/** The Reel: only a picture until someone presses play, so nobody downloads a video they did not ask for. */
+function Reel() {
+  const [playing, setPlaying] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    const realign = () => {
-      const el = track.current;
-      if (el) el.scrollTo({ left: active * el.clientWidth, behavior: "instant" });
-    };
-    window.addEventListener("resize", realign);
-    return () => window.removeEventListener("resize", realign);
-  }, [active]);
-
-  useEffect(() => {
-    // Centre the tab inside its own strip. scrollIntoView would also scroll the page, which jumped it down on load.
-    const tab = tabs.current[active];
-    const strip = tab?.parentElement;
-    if (!tab || !strip) return;
-    const left = strip.scrollLeft + tab.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - tab.clientWidth) / 2;
-    strip.scrollTo({ left, behavior: reduced() ? "instant" : "smooth" });
-  }, [active]);
-
+    if (!playing) return;
+    video.current?.focus();
+    void video.current?.play().catch(() => undefined);
+  }, [playing]);
   return (
-    <div role="group" aria-roledescription="carousel" aria-label="What Fitwell does">
-      <div className="mt-10 flex items-center gap-3">
-        <div role="tablist" aria-label="Features" className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {features.map((f, i) => (
-            <button
-              key={f.tab}
-              ref={(el) => {
-                tabs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              aria-selected={i === active}
-              onClick={() => goTo(i)}
-              className={cn(
-                "shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors",
-                i === active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-card",
-              )}
-            >
-              {f.tab}
-            </button>
-          ))}
-        </div>
-        <div className="hidden shrink-0 gap-2 sm:flex">
-          <button type="button" aria-label="Previous feature" disabled={active === 0} onClick={() => goTo(active - 1)} className="inline-flex size-10 items-center justify-center rounded-full border hover:bg-card disabled:opacity-40 disabled:hover:bg-transparent">
-            <ChevronLeft className="size-5" aria-hidden />
-          </button>
-          <button type="button" aria-label="Next feature" disabled={active === last} onClick={() => goTo(active + 1)} className="inline-flex size-10 items-center justify-center rounded-full border hover:bg-card disabled:opacity-40 disabled:hover:bg-transparent">
-            <ChevronRight className="size-5" aria-hidden />
-          </button>
-        </div>
-      </div>
-
-      <div
-        ref={track}
-        tabIndex={0}
-        aria-label="Feature slides. Use the left and right arrow keys."
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          if (el.clientWidth > 0) setActive(Math.round(el.scrollLeft / el.clientWidth));
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight") {
-            e.preventDefault();
-            goTo(active + 1);
-          } else if (e.key === "ArrowLeft") {
-            e.preventDefault();
-            goTo(active - 1);
-          }
-        }}
-        className="mt-8 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {features.map((f, i) => (
-          <article key={f.tab} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${features.length}: ${f.title}`} className="grid w-full shrink-0 snap-center items-center gap-8 md:grid-cols-2 md:gap-14">
-            <div>
-              <h3 className="text-2xl sm:text-3xl">{f.title}</h3>
-              <ul className="mt-6 space-y-3 text-muted-foreground">
-                {f.bullets.map((b) => (
-                  <li key={b} className="flex gap-3 leading-relaxed">
-                    <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
-                    {b}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="flex justify-center">
-              <Phone name={f.shot} alt={f.alt} maxH={f.maxH} />
-            </div>
-          </article>
-        ))}
-      </div>
-      <p className="sr-only" aria-live="polite">
-        {`Slide ${active + 1} of ${features.length}: ${features[active]?.title ?? ""}`}
-      </p>
-    </div>
-  );
-}
-
-const little = [
-  { icon: Link2, title: "Recipes from a link", text: "Paste a link to a recipe and it is saved to your recipes." },
-  { icon: Refrigerator, title: "What can I cook?", text: "Ranks your recipes by what is in the fridge." },
-  { icon: TriangleAlert, title: "Allergen warnings", text: "Warnings for packaged foods that contain your allergens." },
-  { icon: Sunrise, title: "A morning brief", text: "Set up a scheduled task in your assistant for a daily summary." },
-  { icon: Users, title: "Friends by nickname", text: "Connect without sharing an email, and share only what you choose." },
-  { icon: Share2, title: "Share cards", text: "Save a picture of a milestone in feed, story or square size." },
-  { icon: Download, title: "Export or delete", text: "Take everything with you, or delete your account any time." },
-];
-
-const faqs = [
-  {
-    q: "Is this medical advice?",
-    a: "No. Calories, burn and macros are estimates to help you plan. Talk to a doctor or dietitian for medical questions.",
-  },
-  {
-    q: "Can I rely on the allergy checks?",
-    a: "They are a help, not a guarantee. Product data can be incomplete, so always read the label.",
-  },
-  {
-    q: "Where does the food data come from?",
-    a: "Generic foods come from the Danish national food database (Frida), with English names. Packaged products come from Open Food Facts.",
-  },
-  {
-    q: "Can I bring a friend?",
-    a: "Yes. Tell them to add Fitwell from this page and sign up with their own email address. Once they are in, ask your assistant to send them a friend request, and you choose what each of you shares.",
-  },
-  {
-    q: "Can I do a challenge with friends?",
-    a: "Yes, and it is built to be friendly. A challenge counts days: with a finished workout, with your protein at your own goal, or with enough steps. Only a few days a week count, so a rest day never costs a point, and it is never about weight. Only friends can be invited, nothing is read until you join, everyone sees one number per person, and you get one results email when it closes.",
-  },
-  {
-    q: "What can my friends see?",
-    a: "Nothing, until you decide. Connecting with a friend shares nothing. For each friend you choose, one kind at a time, whether they see your workouts, your consistency (streaks, no numbers), your templates and recipes, or your body data, and you can take any of it back. Friends see counts and names, never weights or notes, and your weight only if you share body data with that friend. You can connect by nickname, so you never have to hand out your email address.",
-  },
-  {
-    q: "Can a friend coach me?",
-    a: "Yes, if you want. A friend offers, you accept, and you choose two things separately: whether they see how the workouts they assign went (sets, effort and notes of those workouts only), and whether they see your daily calorie and macro totals, never what you ate. They always see whether an assigned workout was done, skipped or is overdue. They never see your weight, your other workouts or anything else you log, a plan or target they send changes nothing until you accept it, and either of you can end it at any time. Fitwell does not check that a coach is qualified, and none of it is medical advice.",
-  },
-  {
-    q: "Can I plan meals with someone I live with?",
-    a: "Yes. Invite a friend to a household (up to six people) and you share one meal plan and one shopping list, each with your own portion. Only the plan, the portions and the shopping ticks are shared. Your goals, allergies, dislikes and what you ate stay yours: nobody in the household can see them, and a warning about an allergy is shown only to the person it is about.",
-  },
-  {
-    q: "Can it remember an injury?",
-    a: "If you tell your assistant and agree to it being saved. It keeps the body area, your own words, what to avoid and the dates. Searches, workouts and templates then flag exercises that load that area, and swaps put the others first. Fitwell does not diagnose, never calls an exercise safe, and never shows an injury to friends or on a card. It is in your export and deleted with your account.",
-  },
-  {
-    q: "What are Fitwell's skills?",
-    a: "Short guides that Fitwell gives your assistant for common tasks: logging food, training, planning a week, reviews, friends and coaching. Assistants that support skills from a connector, such as Claude Code, pick them up on their own; in other apps Fitwell works without them.",
-  },
-  {
-    q: "Will Fitwell email me?",
-    a: "Only if you ask. A Sunday summary, a nudge after a few quiet days, a morning reminder when a workout your coach assigned is due, and a Monday summary of your trainees if you coach are each a separate switch, off until you ask your assistant to turn them on, and every email has an unsubscribe link.",
-  },
-  {
-    q: "Which devices does it work on?",
-    a: "It is early days. Fitwell is a standard connector and has been tested in Claude, ChatGPT and Cursor. Android has not been tested yet.",
-  },
-];
-
-const troubles: { q: string; a: string | string[] }[] = [
-  {
-    q: "I didn't get a sign-in email",
-    a: [
-      "Check that you typed the address you want to use. Emails are limited to a few per hour per address, so wait a little before asking again.",
-      "The code comes from login@fitwell.fyi, so check your spam folder too. It lasts 10 minutes; after that, start signing in again from your assistant.",
-    ],
-  },
-  {
-    q: "The code doesn't work",
-    a: "Use the code from the newest email. A code lasts 10 minutes and allows 5 tries. After that, close the sign-in window and start again from your assistant for a new code.",
-  },
-  {
-    q: "The link in the email says to type the code instead",
-    a: "The link only works in the browser where you started signing in, so that nobody else can use a sign-in you didn't start. Type the 6-digit code into the Fitwell sign-in window instead.",
-  },
-  {
-    q: "It says there were too many sign-in attempts",
-    a: "Each address can ask for 5 codes an hour. Wait an hour, then sign in again from your assistant.",
-  },
-  {
-    q: "Fitwell doesn't show up in the app on my phone",
-    a: "Add the connector on the web or desktop first (Settings, then Connectors). It then appears in the app on your phone when you're signed in to the same account.",
-  },
-  {
-    q: "My assistant asks me to sign in to Fitwell again",
-    a: "A sign-in stays valid while you use Fitwell and ends after 60 days without use. Sign in again from Settings, then Connectors; your data is kept.",
-  },
-  {
-    q: "A food isn't found",
-    a: "Generic foods use the English names from the Danish database, so try a plain name (\"rye bread\", \"skyr\"). For packaged food, give the assistant the barcode or ask it to search Open Food Facts, which is sometimes slow. If nothing fits, it logs an estimate and says so.",
-  },
-];
-
-// Staggered reveal for the "And a few more" cards. Classes, not a style attribute: the CSP blocks inline styles.
-const REVEAL_DELAYS = ["[--d:0ms]", "[--d:70ms]", "[--d:140ms]", "[--d:210ms]", "[--d:280ms]"];
-
-function Questions({ items }: { items: { q: string; a: string | string[] }[] }) {
-  return (
-    <div className="mt-8 space-y-3">
-      {items.map((f) => (
-        <details key={f.q} className="group rounded-2xl border bg-card/40 px-5 transition-colors open:bg-card">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold [&::-webkit-details-marker]:hidden">
-            {f.q}
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-background" aria-hidden>
-              <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+    <div className="relative mx-auto w-full max-w-[300px] rounded-[22px] bg-card p-2.5 shadow-phone">
+      <div className="relative aspect-[9/16] overflow-hidden rounded-[14px] bg-night">
+        {playing ? (
+          <video ref={video} controls playsInline preload="auto" poster={reelCover()} src="/demo/fitwell-reel.mp4" width={720} height={1280} aria-label="A 37-second film: a workout in Fitwell, told by a paper person" className="h-full w-full" />
+        ) : (
+          <button type="button" onClick={() => setPlaying(true)} aria-label="Play the 37-second film, with sound" className="group block h-full w-full">
+            <img src={reelCover()} alt="" width={640} height={1138} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+            <span aria-hidden className="absolute left-1/2 top-1/2 flex size-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#fffdf8] text-[#b9532f] shadow-xl transition-transform group-hover:scale-105">
+              <Play className="ml-1 size-9 fill-current" />
             </span>
-          </summary>
-          <div className="space-y-2 pb-5 leading-relaxed text-muted-foreground">
-            {(Array.isArray(f.a) ? f.a : [f.a]).map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </div>
-        </details>
-      ))}
-    </div>
-  );
-}
-
-function Index() {
-  useReveal();
-  return (
-    <div id="top" className="min-h-screen">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">
-        Skip to content
-      </a>
-      <SiteHeader>
-        <a href="#join" className="whitespace-nowrap rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground hover:opacity-90">
-          How to join
-        </a>
-        <ThemeToggle />
-      </SiteHeader>
-
-      <main id="main">
-        {/* Hero */}
-        <div className="relative overflow-hidden">
-          <div aria-hidden className="hero-backdrop pointer-events-none absolute inset-0" />
-          <HeroCanvas />
-          <section className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-12 sm:px-8 md:grid-cols-[1.2fr_1fr] md:pb-28 md:pt-20">
-            <div data-reveal>
-              <h1 className="text-[2.6rem] leading-[1.02] sm:text-6xl lg:text-7xl">
-                Train smarter and get stronger by <span className="text-amber">talking to your assistant</span>
-              </h1>
-              <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
-                Tell your assistant what you ate or start a workout from the chat. Open a dashboard when you want to see how you are
-                doing.
-              </p>
-              <div className="mt-9 flex flex-wrap items-center gap-5">
-                <a href="#join" className="group inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 font-semibold text-primary-foreground shadow-phone transition-transform hover:-translate-y-0.5">
-                  Get started
-                  <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
-                </a>
-                <a href="#features" className="font-semibold text-foreground underline-offset-4 hover:underline">
-                  See what it does <span aria-hidden>↓</span>
-                </a>
-              </div>
-              <p className="mt-4 text-sm text-muted-foreground">
-                Ready now?{" "}
-                <a href="#connect" className="font-semibold text-foreground underline underline-offset-4">
-                  Connect it to your assistant
-                </a>
-              </p>
-              <ul className="mt-10 flex flex-wrap gap-2 text-sm">
-                {["Your Fitwell records stored in the EU", "Open source (MIT)", "Works in Claude, ChatGPT and Cursor"].map((f) => (
-                  <li key={f} className="flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-muted-foreground backdrop-blur">
-                    <span className="size-1.5 rounded-full bg-amber" aria-hidden />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="relative flex justify-center md:justify-end" data-reveal>
-              <Tilt className="w-full max-w-[380px]">
-                <HeroRotator />
-              </Tilt>
-            </div>
-          </section>
-        </div>
-
-        {/* Chats */}
-        <section className="border-y bg-card/50">
-          <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 md:grid-cols-[1fr_1.4fr] md:py-28">
-            <div data-reveal className="md:sticky md:top-28 md:self-start">
-              <h2 className="text-3xl sm:text-5xl">You talk, it keeps the records.</h2>
-              <p className="mt-6 max-w-sm text-sm text-muted-foreground">
-                The numbers come from a made-up demo person; your assistant's wording will differ.
-              </p>
-            </div>
-            <ChatDemo chats={chats} />
-          </div>
-        </section>
-
-        {/* Features */}
-        <Section id="features" className="pb-16 md:pb-20">
-          <div data-reveal>
-            <h2 className="max-w-2xl text-3xl sm:text-5xl">What it does</h2>
-            <FeatureCarousel />
-          </div>
-        </Section>
-
-        {/* Every tool */}
-        <section className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 md:pb-20">
-          <div data-reveal className="flex flex-col items-start gap-5 rounded-3xl border bg-card/60 p-8 sm:flex-row sm:items-center sm:justify-between sm:p-10">
-            <div className="max-w-2xl">
-              <h2 className="text-2xl sm:text-3xl">Every tool, explained</h2>
-              <p className="mt-3 leading-relaxed text-muted-foreground">
-                What each thing your assistant can do in Fitwell is called, what it does, what to say to use it, and how it looks.
-              </p>
-            </div>
-            <a href="/tools" className="whitespace-nowrap rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90">
-              Browse the tools
-            </a>
-          </div>
-        </section>
-
-        {/* Walkthrough: recorded by apps/mcp/scripts/demo-walkthrough.ts into public/demo */}
-        <Section id="walkthrough" className="pb-16 md:pb-20">
-          <div data-reveal className="grid items-center gap-10 md:grid-cols-[1fr_auto] md:gap-16">
-            <div>
-              <h2 className="max-w-xl text-3xl sm:text-5xl">See it work</h2>
-              <p className="mt-6 max-w-xl leading-relaxed text-muted-foreground">
-                A minute in the real views, each opened by one plain request shown above it: the progress dashboard, a logged meal, a workout in the player, next week's shopping list and an exercise guide.
-              </p>
-              <p className="mt-4 max-w-xl text-sm text-muted-foreground">
-                Recorded with a made-up demo person; your assistant's wording will differ.{" "}
-                <a className="underline underline-offset-4" href="/demo/fitwell-walkthrough.webm">Open the video file</a>.
-              </p>
-            </div>
-            <video
-              controls
-              playsInline
-              preload="none"
-              poster="/demo/fitwell-walkthrough-poster.png"
-              width={398}
-              height={664}
-              aria-label="Walkthrough of Fitwell: progress dashboard, logging a meal, a workout, the shopping list and an exercise guide"
-              className="mx-auto h-auto w-full max-w-[320px] rounded-2xl border shadow-phone"
-            >
-              <source src="/demo/fitwell-walkthrough.webm" type="video/webm" />
-            </video>
-          </div>
-        </Section>
-
-        {/* Little things */}
-        <section className="border-y bg-card/50">
-          <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-28">
-            <h2 className="text-3xl sm:text-5xl" data-reveal>And a few more</h2>
-            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {little.map(({ icon: Icon, title, text }, i) => (
-                <li
-                  key={title}
-                  data-reveal
-                  className={cn(REVEAL_DELAYS[i], "group flex gap-4 rounded-2xl border bg-background p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-phone sm:block sm:p-5")}
-                >
-                  <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber/10 transition-colors group-hover:bg-amber/20">
-                    <Icon className="size-5 text-amber" aria-hidden />
-                  </span>
-                  <div>
-                    <h3 className="font-bold sm:mt-4">{title}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{text}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* Roadmap */}
-        <Section id="roadmap">
-          <h2 className="max-w-2xl text-3xl sm:text-4xl">Where Fitwell is going</h2>
-          <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground">
-            Pick a stage to see what is planned. Anything about friends is opt-in: nothing is shared with anyone unless you turn it on.
-          </p>
-          <Roadmap />
-        </Section>
-
-        {/* Data */}
-        <section className="border-y bg-card/50">
-          <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-28">
-            <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-              <div>
-                <span className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-sm font-semibold">
-                  <ShieldCheck className="size-4 text-amber" aria-hidden /> Privacy
-                </span>
-                <h2 className="mt-4 text-3xl sm:text-5xl">Your data stays yours</h2>
-              </div>
-            </div>
-            <div className="mt-12 grid gap-4 sm:grid-cols-3">
-              <DataCard icon={<KeyRound className="size-5" />} title="No password">
-                Sign in with a 6-digit code sent to your email.
-              </DataCard>
-              <DataCard icon={<MapPin className="size-5" />} title="Stored in the EU">
-                Food, workouts and weigh-ins live in a database restricted to the EU. Never sold or shared, not used for ads or
-                analytics.
-              </DataCard>
-              <DataCard icon={<Download className="size-5" />} title="Leave any time">
-                Export or delete everything by asking your assistant.
-              </DataCard>
-            </div>
-            <p className="mt-8 max-w-3xl rounded-2xl border-l-4 border-amber bg-background px-5 py-4 leading-relaxed text-muted-foreground">
-              What you say in the chat is handled by Anthropic under your assistant account; Fitwell stores your records in the EU.{" "}
-              <a href={PRIVACY_URL} className="font-semibold text-foreground underline underline-offset-4">
-                Read the privacy notice
-              </a>
-              .
-            </p>
-          </div>
-        </section>
-
-        {/* Support */}
-        {supportLinks.length > 0 && (
-          <section id="support" className="scroll-mt-4">
-            <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 md:py-28">
-            <div className="flex items-center gap-4">
-              <Heart className="size-10 shrink-0 text-amber" aria-hidden />
-              <h2 className="text-3xl sm:text-4xl">Support Fitwell</h2>
-            </div>
-            <p className="mt-6 max-w-2xl leading-relaxed text-muted-foreground">
-              If Fitwell is useful to you and you would like to help keep it running, you
-              can chip in towards the running costs: hosting and the database, sign-in emails and the domain. It is entirely
-              optional and changes nothing about what you can use.
-            </p>
-            <ul className="mt-10 grid gap-4 sm:grid-cols-3">
-              {supportLinks.map((l) => (
-                <li key={l.name}>
-                  <a
-                    href={l.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex h-full flex-col rounded-xl border bg-background p-5 hover:bg-card"
-                  >
-                    <span className="font-bold">{l.name}</span>
-                    <span className="mt-1 text-sm text-muted-foreground">{l.kind}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-              Each link opens the provider's own page. Payments are handled by them: Fitwell never sees your payment details,
-              and supporting does not change what Fitwell stores about you.
-            </p>
-            </div>
-          </section>
+          </button>
         )}
-
-        {/* Join */}
-        <section id="join" className="scroll-mt-4 border-y bg-card/50">
-          <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 sm:px-8 md:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-            <div className="lg:sticky lg:top-28 lg:self-start">
-              <p className="text-sm font-semibold uppercase tracking-wide text-amber">Three steps, a few minutes</p>
-              <h2 className="mt-3 text-3xl sm:text-5xl">How to join</h2>
-              <p className="mt-5 max-w-sm leading-relaxed text-muted-foreground">
-                Add the connector, sign in with a code and say hello. No waiting list: your account is made when you sign in.
-              </p>
-            </div>
-            <ol className="space-y-8">
-              <Step n={1} id="connect" title="Add the connector">
-                <p>
-                  Go to <strong className="text-foreground">Settings</strong>, then <strong className="text-foreground">Connectors</strong>,
-                  then <strong className="text-foreground">Add custom connector</strong>, and paste:
-                </p>
-                <CopyBox value={MCP_URL} label="connector URL" />
-                <p className="mt-3">It then shows up in the app on your phone too.</p>
-                <p className="mt-3">
-                  Using ChatGPT? Fitwell is listed there, so you can{" "}
-                  <a href={CHATGPT_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline underline-offset-4">
-                    add it from ChatGPT
-                  </a>{" "}
-                  instead of pasting the URL.
-                </p>
-              </Step>
-              <Step n={2} title="Sign in">
-                <p>Your assistant opens the sign-in page. Enter your email, tick the consent box and type the 6-digit code we email you. New here? Your account is created when you type it.</p>
-              </Step>
-              <Step n={3} title="Start talking" last>
-                <p>
-                  A good first message is <span className="font-semibold text-foreground">"Set up my Fitwell profile"</span>.
-                </p>
-              </Step>
-            </ol>
-          </div>
-        </section>
-
-        {/* FAQ + Troubleshooting */}
-        <section className="mx-auto grid max-w-6xl gap-14 px-5 py-20 sm:px-8 md:py-28 lg:grid-cols-2 lg:gap-10">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-card text-amber" aria-hidden>
-                <CircleHelp className="size-5" />
-              </span>
-              <h2 className="text-3xl sm:text-4xl">Good to know</h2>
-            </div>
-            <Questions items={faqs} />
-          </div>
-          <div id="troubleshooting" className="scroll-mt-24">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-card text-amber" aria-hidden>
-                <Wrench className="size-5" />
-              </span>
-              <h2 className="text-3xl sm:text-4xl">Troubleshooting</h2>
-            </div>
-            <Questions items={troubles} />
-            <div className="mt-6 flex items-start gap-3 rounded-2xl border border-dashed p-5 text-muted-foreground">
-              <Mail className="mt-0.5 size-5 shrink-0 text-amber" aria-hidden />
-              <p>
-                Still stuck? Email{" "}
-                <a href={`mailto:${EMAIL}`} className="font-semibold text-foreground underline underline-offset-4">
-                  {EMAIL}
-                </a>{" "}
-                with what you see, and we'll help.
-              </p>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t">
-        <div className="mx-auto max-w-6xl space-y-4 px-5 py-12 text-sm text-muted-foreground sm:px-8">
-          <p className="font-semibold text-foreground">Screenshots show made-up demo data.</p>
-          <p>
-            Food data: Frida 5.5, DTU National Food Institute (CC BY 4.0), and Open Food Facts contributors (ODbL).
-            Exercises: free-exercise-db (public domain). Typeface: Figtree (SIL OFL).
-          </p>
-          <p>Fitwell is an independent project by Andrii Balokha and is not affiliated with Anthropic or OpenAI.</p>
-          <p className="flex flex-wrap gap-x-6 gap-y-2">
-            <a href="/tools" className="underline underline-offset-4 hover:text-foreground">
-              Tools
-            </a>
-            <a href="/blog" className="underline underline-offset-4 hover:text-foreground">
-              Blog
-            </a>
-            <a href="https://github.com/qndrey/fitwell" className="underline underline-offset-4 hover:text-foreground">
-              Open source on GitHub
-            </a>
-            <a href="https://mcp.fitwell.fyi/privacy" className="underline underline-offset-4 hover:text-foreground">
-              Privacy notice
-            </a>
-            <a href={`mailto:${EMAIL}`} className="underline underline-offset-4 hover:text-foreground">
-              {EMAIL}
-            </a>
-          </p>
-        </div>
-      </footer>
-      <BackToTop />
+      </div>
     </div>
   );
 }
 
-function Step({ n, id, title, children, last = false }: { n: number; id?: string; title: string; children: ReactNode; last?: boolean }) {
+function Step({ n, id, title, className, children }: { n: number; id?: string; title: string; className?: string; children: ReactNode }) {
   return (
-    <li id={id} className="relative grid scroll-mt-24 grid-cols-[3rem_minmax(0,1fr)] gap-5">
-      {!last && <span aria-hidden className="absolute left-6 top-14 bottom-[-2rem] w-px -translate-x-1/2 bg-border" />}
-      <span
-        className="relative z-10 flex size-12 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground shadow-phone"
-        aria-hidden
-      >
-        {n}
-      </span>
-      <div className="min-w-0 rounded-2xl border bg-background p-5 sm:p-6">
-        <h3 className="text-xl">
-          <span className="sr-only">Step {n}: </span>
+    <li id={id} data-reveal className="scroll-mt-28">
+      <div className={cn("sheet taped relative h-full p-6 pt-7", className)}>
+        <h3 className="flex items-baseline gap-3 text-2xl leading-tight">
+          <span className="sr-only">Step </span>
+          <span className="text-4xl font-extrabold leading-none text-amber">{n}</span>
           {title}
         </h3>
-        <div className="mt-2 leading-relaxed text-muted-foreground">{children}</div>
+        <div className="mt-2 space-y-3 leading-relaxed text-muted-foreground">{children}</div>
       </div>
     </li>
   );
 }
 
-function DataCard({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+const WONT = ["Lift it for you", "Judge the pizza", "Make up your calories", "Play doctor", "Make you install another app"];
+
+const PEOPLE: { screen: "crew" | "coach" | "household"; title: string; text: string; alt: string }[] = [
+  { screen: "crew", title: "Friends", text: "Streaks and kudos. You choose what each friend sees, and it starts with nothing.", alt: "The crew feed: three friends with the streaks they share" },
+  { screen: "coach", title: "A coach", text: "Someone you trust plans your workouts. You decide how much they see.", alt: "The coaching page: a trainee with 75 % of what came due done and one workout overdue" },
+  { screen: "household", title: "Your household", text: "One meal plan, one shopping list, your own portions.", alt: "A household's shopping list with 5 of 7 items left" },
+];
+
+function Index() {
+  useEffect(() => {
+    const go = () => {
+      const to = MOVED[window.location.hash];
+      if (to) window.location.replace(to);
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
   return (
-    <div className="rounded-2xl border bg-background p-6 transition-transform duration-300 hover:-translate-y-1">
-      <span className="flex size-11 items-center justify-center rounded-xl bg-card text-amber" aria-hidden>
-        {icon}
+    <SitePage demo>
+      {/* Hero: starts under the header */}
+      <section className="gym -mt-[72px] overflow-hidden pt-[72px]">
+        <div className={cn(WRAP, "grid gap-x-8 md:min-h-[610px] lg:min-h-[700px] md:grid-cols-[1.12fr_1fr]")}>
+          <div className="pt-9 md:self-center md:pb-24 md:pt-12">
+            <Strips as="h1" lines={[{ text: "You don't need" }, { text: "another gym app", tone: "hot" }]} />
+            <p className="sheet mt-5 max-w-[30rem] rounded-xl px-4 py-3 text-lg font-semibold leading-snug sm:text-xl sm:leading-snug">You need one text. Fitwell tracks your workouts and food right inside ChatGPT and Claude.</p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <ButtonLink href={CHATGPT_URL} external className="px-4 text-base lg:px-6 lg:text-lg">
+                Add to ChatGPT
+              </ButtonLink>
+              <ButtonLink href="#connect" tone="paper" className="px-4 text-base lg:px-6 lg:text-lg">
+                Add to Claude
+              </ButtonLink>
+            </div>
+            <p className="sheet mt-6 hidden w-fit rounded-lg px-3 py-1.5 text-sm font-semibold lg:block">Open source · your records stay in the EU · nothing to install</p>
+          </div>
+          <div className="relative mx-auto mt-4 h-[400px] w-full max-w-[370px] md:mt-0 overflow-hidden md:overflow-visible md:h-auto md:max-w-none">
+            <Screen name="results" priority className="absolute left-1.5 top-10 w-[210px] -rotate-[1.4deg] md:left-0 md:top-20 md:w-[245px] lg:left-10 lg:w-[300px]" alt="A workout in progress in Fitwell: 3 of 7 sets done, a 3D body with the muscles worked, and a new best on the squat" />
+            <Cutout name="phone" priority className="absolute bottom-3 right-3 h-[338px] w-auto md:bottom-7 md:right-0 md:h-[420px] lg:h-[540px]" />
+            <p className="absolute right-1 top-0 z-10 rounded-[20px_20px_5px_20px] bg-hot-bubble px-4 pb-2.5 pt-2 text-lg font-bold shadow-lg md:right-10 md:top-9 md:px-5 md:text-xl">Start my workout</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Join */}
+      <section id="join" className="torn scroll-mt-16 bg-brick text-on-brick">
+        <div className={cn(WRAP, "pb-24 pt-14 md:pt-16")}>
+          <div data-reveal>
+            <Strips lines={[{ text: "Three steps.", tone: "contrast" }, { text: "No waiting list." }]} />
+          </div>
+          <ol className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-3 lg:gap-6">
+            <Step n={1} id="connect" title="Add Fitwell" className="tilt-a">
+              <p>
+                <strong className="text-foreground">ChatGPT:</strong>{" "}
+                <a href={CHATGPT_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline underline-offset-4">
+                  open Fitwell in ChatGPT
+                </a>{" "}
+                and add it.
+              </p>
+              <p>
+                <strong className="text-foreground">Claude:</strong> go to Settings, Connectors, Add custom connector, and paste this:
+              </p>
+              <CopyBox value={MCP_URL} label="connector address" />
+              <p className="text-sm">Do it once on the web or a computer. It then shows up on your phone too.</p>
+            </Step>
+            <Step n={2} title="Sign in with a code" className="tilt-b">
+              <p>Type your email, tick the consent box and enter the 6 digits we send you. No password.</p>
+              <p>New here? Your account is made at that moment.</p>
+            </Step>
+            <Step n={3} title="Say hello" className="tilt-a">
+              <p>A good first message:</p>
+              <CopyBox value="Set up my Fitwell profile" label="first message" />
+              <p>It asks a few questions, and nothing is saved until you agree.</p>
+            </Step>
+          </ol>
+        </div>
+      </section>
+
+      <Story
+        id="features"
+        className="torn bg-background"
+        lines={[{ text: "It remembers" }, { text: "your last squat", tone: "hot" }]}
+        points={["Weights filled in from last time", "One tap logs the set and starts the rest", "Rack taken? Swap to a similar exercise", "See the muscles you just trained, in 3D"]}
+        more={{ href: "/tools#workouts", label: "All workout tools →" }}
+      >
+        <Screen name="swap" className="absolute left-1.5 top-3 w-[230px] -rotate-[1.2deg] sm:left-2 sm:w-[312px] md:w-[250px] lg:w-[312px]" alt="The workout player with the barbell squat and a list of similar exercises to swap to, such as dumbbell lunges and leg press" />
+        <Squat className="absolute bottom-2 right-0 h-[290px] sm:h-[400px] md:h-[310px] lg:h-[400px]" />
+      </Story>
+
+      <Story
+        flip
+        className="torn bg-sage text-on-sage [--bit:var(--contrast)]"
+        lines={[{ text: "You say lunch." }, { text: "It does the math.", tone: "contrast" }]}
+        points={["Say it, snap it or scan the barcode", "Calories, protein, and what's left today", "If it's an estimate, it says so", "Meal plan in, shopping list out"]}
+        more={{ href: "/tools#food", label: "All food tools →" }}
+      >
+        <Screen name="food" className="absolute right-1.5 top-3 w-[270px] rotate-[1.2deg] sm:right-2 sm:top-6 sm:w-[370px] md:w-[290px] lg:w-[370px]" alt="A logged lunch: calories today against the goal, protein, carbs and fat, and the two foods" />
+        <Cutout name="bowl" className="absolute bottom-0 left-0 h-[318px] w-auto sm:h-[455px] md:h-[365px] lg:h-[455px]" />
+      </Story>
+
+      <Story
+        className="torn bg-night text-on-night"
+        lines={[{ text: "How am I doing?" }, { text: "Just ask.", tone: "hot" }]}
+        points={["Weight as a trend, not one bad morning", "A calorie goal from what you really burn", "Every new best, lift by lift", "A weekly review that doesn't shout"]}
+        more={{ href: "/tools#progress", label: "All progress tools →" }}
+      >
+        <Screen name="dashboard" className="absolute left-1.5 top-3 w-[230px] -rotate-1 sm:left-2 sm:w-[312px] md:w-[250px] lg:w-[312px]" alt="The progress page: weight trend 79.7 kg, down 4.2 kg, with the goal on a chart and the calories eaten and burned below it" />
+        <Cutout name="point" className="absolute -right-3 bottom-2 h-[330px] w-auto sm:right-0 sm:h-[470px] md:-right-2 md:h-[370px] lg:right-0 lg:h-[470px]" />
+      </Story>
+
+      {/* The Reel */}
+      <section id="reel" className="torn scroll-mt-20 bg-floor">
+        <div className={cn(WRAP, "grid items-center gap-12 py-20 md:grid-cols-[320px_1fr] md:gap-20 md:py-24")}>
+          <Reel />
+          <div className="order-first md:order-none">
+            <div data-reveal>
+              <Strips lines={[{ text: "37 seconds." }, { text: "Sound on.", tone: "hot" }]} />
+            </div>
+            <p className="mt-7 max-w-md text-xl font-semibold leading-snug">A whole workout, one new best, and a pair of knees with opinions.</p>
+            <details className="mt-5 max-w-md">
+              <summary className="inline-flex min-h-11 cursor-pointer items-center font-bold underline underline-offset-4">Read it instead</summary>
+              <p className="mt-2 leading-relaxed">{REEL_TEXT}</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      {/* What it won't do */}
+      <section className="torn gym">
+        <div className={cn(WRAP, "grid items-end gap-x-6 pt-20 md:grid-cols-2 md:pt-24")}>
+          <div className="pb-8 md:self-center md:pb-24">
+            <div data-reveal>
+              <Strips lines={[{ text: "What it won't do", tone: "hot" }]} />
+            </div>
+            <div className="strips-box mt-6">
+              <ol className="strips fit-32 gap-[0.4em]">
+                {WONT.map((w, i) => (
+                  <WontLine key={w} n={i + 1} text={w} last={i === WONT.length - 1} />
+                ))}
+              </ol>
+            </div>
+          </div>
+          <Cutout name="cow" className="mx-auto mb-5 h-auto w-full max-w-[350px] sm:max-w-[500px]" />
+        </div>
+      </section>
+
+      {/* People */}
+      <section id="people" className="torn scroll-mt-20 bg-background">
+        <div className={cn(WRAP, "py-20 md:py-24")}>
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div data-reveal className="min-w-0 flex-1 basis-72">
+              <Strips lines={[{ text: "Better with people." }, { text: "Only if you want.", tone: "contrast" }]} />
+            </div>
+            <Cutout name="team" className="h-[190px] w-auto sm:h-[230px]" />
+          </div>
+          <ul className="mt-9 grid gap-7 md:grid-cols-3">
+            {PEOPLE.map((p, i) => (
+              <li key={p.title} data-reveal className={cn("sheet overflow-hidden", i === 1 && "md:translate-y-3")}>
+                <div className="p-6 pb-5">
+                  <h3 className="text-2xl">{p.title}</h3>
+                  <p className="mt-1.5 leading-relaxed text-muted-foreground">{p.text}</p>
+                </div>
+                <Screen name={p.screen} alt={p.alt} className="max-h-60 rounded-none border-t shadow-none" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* The maker, privacy and support */}
+      <section id="support" className="torn scroll-mt-16 bg-sage text-on-sage">
+        <div className={cn(WRAP, "grid items-end gap-x-14 pt-20 md:grid-cols-[0.8fr_1fr]")}>
+          <div className="order-last flex justify-center md:order-none">
+            <Cutout name="portrait" className="h-[300px] w-auto md:h-[430px]" />
+          </div>
+          <div className="pb-10 md:pb-20">
+            <div data-reveal>
+              <Strips lines={[{ text: "Built by one person." }, { text: "That's me, in paper.", tone: "contrast" }]} />
+            </div>
+            <div className="mt-7 max-w-xl space-y-4 text-lg font-medium leading-relaxed">
+              <p>
+                Your food, workouts and weigh-ins live in a database restricted to the EU. Never sold or shared, not used for ads or analytics. Ask your assistant to export or delete everything, whenever you like.
+              </p>
+              <p>
+                What you say in the chat is handled by the company behind your assistant, such as OpenAI or Anthropic.{" "}
+                <a href={PRIVACY_URL} className="font-bold underline underline-offset-4">
+                  Read the privacy notice
+                </a>
+                , or{" "}
+                <a href={GITHUB_URL} className="font-bold underline underline-offset-4">
+                  read all the code
+                </a>
+                .
+              </p>
+              {supportLinks.length > 0 && (
+                <p>
+                  Hosting, sign-in emails and the domain cost money. If you'd like to chip in:{" "}
+                  {supportLinks.map((l, i) => (
+                    <span key={l.name}>
+                      {i > 0 && " or "}
+                      <a href={l.url} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-4">
+                        {l.name}
+                      </a>{" "}
+                      ({l.kind})
+                    </span>
+                  ))}
+                  . It's optional and changes nothing about what you can use.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Questions */}
+      <section id="questions" className="torn scroll-mt-20 bg-background">
+        <div className={cn(WRAP, "py-20 md:py-24")}>
+          <div data-reveal>
+            <Strips lines={[{ text: "Good questions" }]} />
+          </div>
+          <div className="mt-9 grid items-start gap-3 md:grid-cols-2 md:gap-x-6">
+            <Questions items={homeFaqs.slice(0, 3)} />
+            <Questions items={homeFaqs.slice(3)} />
+          </div>
+          <p className="mt-7 text-lg font-semibold">
+            Something else, or something broken?{" "}
+            <a href="/help" className="font-bold underline underline-offset-4">
+              The Help page
+            </a>{" "}
+            knows more.
+          </p>
+        </div>
+      </section>
+
+      {/* Once more */}
+      <section className="torn bg-brick text-on-brick">
+        <div className={cn(WRAP, "flex flex-col items-center gap-9 pb-24 pt-20 text-center md:flex-row md:justify-center md:gap-16 md:pb-20")}>
+          <Cutout name="jump" className="h-[250px] w-auto md:h-[300px]" />
+          <div className="flex w-full flex-col items-center md:max-w-[520px] md:items-start">
+            <Strips className="mid-on-phone" lines={[{ text: "One text." }, { text: "That's the gym app.", tone: "contrast" }]} />
+            <ButtonLink href="#join" tone="paper" className="mt-8">
+              Add Fitwell
+            </ButtonLink>
+          </div>
+        </div>
+      </section>
+    </SitePage>
+  );
+}
+
+function WontLine({ n, text, last }: { n: number; text: string; last: boolean }) {
+  return (
+    <li>
+      <span className={cn("strip-line", last && "contrast")}>
+        {n}. {text}
       </span>
-      <h3 className="mt-5 text-lg font-bold">{title}</h3>
-      <p className="mt-2 leading-relaxed text-muted-foreground">{children}</p>
-    </div>
+    </li>
   );
 }

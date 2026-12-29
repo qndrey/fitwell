@@ -29,7 +29,7 @@ function Card({ item, open, onToggle }: { item: RoadmapItem; open: boolean; onTo
   const themeLabel = THEMES.find((t) => t.id === item.theme)?.label ?? "";
   const panelId = `rm-${item.id}`;
   return (
-    <li className={cn("flex flex-col rounded-xl border bg-background transition-shadow", open && "shadow-phone")}>
+    <li className={cn("sheet flex flex-col")}>
       <button
         type="button"
         aria-expanded={open}
@@ -182,8 +182,8 @@ export function Roadmap() {
                     setOpenId(null);
                   }}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-sm font-semibold transition-colors",
-                    active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-card",
+                    "min-h-10 rounded-lg border px-3 text-sm font-semibold transition-colors",
+                    active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-foreground",
                     !active && count === 0 && "opacity-50",
                   )}
                 >
@@ -216,7 +216,7 @@ export function Roadmap() {
             type="button"
             disabled={stageIndex === 0}
             onClick={() => select(STAGES[stageIndex - 1]!.id)}
-            className="font-semibold text-primary underline-offset-4 hover:underline disabled:invisible"
+            className="min-h-11 font-semibold text-primary underline-offset-4 hover:underline disabled:invisible"
           >
             <span aria-hidden>← </span>Earlier
           </button>
@@ -224,7 +224,7 @@ export function Roadmap() {
             type="button"
             disabled={stageIndex === STAGES.length - 1}
             onClick={() => select(STAGES[stageIndex + 1]!.id)}
-            className="font-semibold text-primary underline-offset-4 hover:underline disabled:invisible"
+            className="min-h-11 font-semibold text-primary underline-offset-4 hover:underline disabled:invisible"
           >
             Later<span aria-hidden> →</span>
           </button>

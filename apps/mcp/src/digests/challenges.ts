@@ -1,6 +1,7 @@
 // The cron job that closes challenges (B4): the hourly run closes every challenge whose last day is over everywhere and emails each person who joined their result, once.
 // The email says why it was sent and carries only what the challenge shows its members: a name or nickname and a count of days for each.
 import type { Mail, Mailer } from '../auth/mailer';
+import { mailFooter, mailHtml, mailLines } from '../auth/paperMail';
 import { ChallengeData, closeDue, type ChallengeView } from '../data/challenges';
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -26,11 +27,8 @@ export function resultsMail(to: string, c: ChallengeView): Mail {
   ].filter((l, i, a) => l !== '' || a[i - 1] !== '');
   const footer = ['You got this once because you joined the challenge. It shows each person only as a name or nickname and a number of days; nothing else about anyone is shared.'];
   const text = [...lines, '', '--', ...footer].join('\n');
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;color:#1f1d1a;line-height:1.5;max-width:520px;margin:0 auto;padding:24px">
-${lines.map((l) => (l === '' ? '' : `<p style="margin:8px 0">${escape(l)}</p>`)).join('\n')}
-<hr style="border:none;border-top:1px solid #ddd6cc;margin:24px 0 12px">
-${footer.map((l) => `<p style="margin:4px 0;font-size:13px;color:#6b655d">${escape(l)}</p>`).join('\n')}
-</body></html>`;
+  const html = mailHtml(`${mailLines(lines, escape)}
+${mailFooter(footer, escape)}`);
   return { to, subject: `Challenge results: ${c.name}`, text, html };
 }
 

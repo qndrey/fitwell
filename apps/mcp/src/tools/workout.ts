@@ -408,7 +408,11 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     }
   }
 
-  registerAppResource(server, 'Workout player', WORKOUT_VIEW_URI, { description: 'Runs a workout: sets, reps, weights, rest timer, last time.' }, async () => ({
+  registerAppResource(server, 'Workout player', WORKOUT_VIEW_URI, {
+    description: 'Runs a workout: sets, reps, weights, rest timer, last time.',
+    // The picture of a new best can be copied; where the host does not grant this the view shows it to press and hold.
+    _meta: { ui: { permissions: { clipboardWrite: {} } } },
+  }, async () => ({
     contents: [{ uri: WORKOUT_VIEW_URI, mimeType: RESOURCE_MIME_TYPE, text: workoutHtml }],
   }));
 

@@ -13,6 +13,7 @@ import { picture } from '../shared/picture';
 import { bits } from '../shared/paper';
 import { hold, spill, star } from '../shared/pictures';
 import { LOADS } from './loads';
+import { recordCardPanel } from './recordCard';
 import { createMotionPlayer, isDarkTheme, type MotionPlayer } from '../shared/motionView';
 import { cssHex, FIGURE_MIN_MUSCLES, LIST_SHOWN, sessionColour, sessionColours, sessionLevel } from '../shared/sessionHeat';
 
@@ -117,6 +118,8 @@ const state = {
   /** Primary actions are ignored for a moment after the screen changes (a double tap must not log twice). */
   lockUntil: 0,
   confirmFinish: false,
+  /** The picture of the new best is being made (the finish card). */
+  sharing: false,
   finished: null as FinishSummary | null,
   finishing: false,
   /** The finished workout's summary is told to the chat only when the person asks for it. */
@@ -1956,12 +1959,14 @@ function bestLift(records: (string | undefined)[]): { ex: PlannedExercise; set: 
  * The one picture of the finish card: a gold star for the very first workout, else the new best on a board over the paper person's head ("What did I just lift?"), or, without one, the person on the
  * floor. Never more than one: the results are what the card is for. What all the workouts weigh together is on the dashboard.
  */
+let recordShare: HTMLElement | undefined;
+
 function finishPicture(records: (string | undefined)[]): Node {
   const best = bestLift(records);
   if (state.finished?.first) return moment(star, 'Day one. Nothing broke.');
   if (!best) return moment(spill, 'Done. You may lie on the floor now.');
   const { ex, set, like } = best;
-  return h(
+  const figure = h(
     'figure',
     { className: 'record' },
     h(
@@ -1977,8 +1982,13 @@ function finishPicture(records: (string | undefined)[]): Node {
       h('p', { className: 'heavy' }, `${kg(set.weightKg!)} kg`),
       h('p', { className: 'says' }, `That’s about ${liftedText(like)}.`),
       h('p', { className: 'muted small' }, `${ex.name}, ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}`),
+      h('button', { type: 'button', className: 'link', 'data-key': 'share', 'aria-expanded': String(state.sharing), onclick: () => ((state.sharing = !state.sharing), render()) }, state.sharing ? 'Close' : 'Share it'),
     ),
   );
+  if (!state.sharing) return figure;
+  // Made once and kept: a redraw of the card must not undo the choices.
+  recordShare ??= recordCardPanel(app, { weightKg: set.weightKg!, like, exercise: ex.name, reps: set.reps! });
+  return h('div', { className: 'recordshare' }, figure, recordShare);
 }
 
 /** The first card: the workout before, during and after. The muscles are on top and fill in with each set, then a line per exercise. */

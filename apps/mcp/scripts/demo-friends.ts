@@ -11,6 +11,7 @@ import type { Celebration } from '../src/analytics/celebrationTypes';
 import type { CrewFeed } from '../src/analytics/crewTypes';
 import celebrationHtml from '../src/ui/generated/celebration';
 import crewHtml from '../src/ui/generated/crew';
+import art from '../src/ui/generated/shareArt';
 
 const OUT = process.env.VIDEO_OUT ?? '../landing/site/public/demo';
 const WIDTH = 398; // CSS px of the view, as in the screenshots
@@ -97,6 +98,7 @@ try {
       return null;
     }
     if (msg.method === 'tools/call') return { jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text: 'Kudos given.' }], structuredContent: { given: true } } };
+    if (msg.method === 'resources/read') return { jsonrpc: '2.0', id: msg.id, result: { contents: [{ uri: String(msg.params?.uri), mimeType: 'image/webp', blob: art[String(msg.params?.uri).split('/').pop()!]! }] } };
     return msg.id !== undefined ? { jsonrpc: '2.0', id: msg.id, result: {} } : null;
   });
   await page.setContent(HOST);

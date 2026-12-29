@@ -387,7 +387,7 @@ export const CATEGORIES: Category[] = [
         ask: "Anything to celebrate?",
         shots: [
           { name: "milestone", alt: "A milestone page: a ring around the number 7, a paper person with a thumb up, and the words 7 weeks of training, 23 workouts and 341 sets, next milestone 14 weeks" },
-          { name: "sharecard", alt: "A share card in feed size: a ring around the number 7, 7 weeks of training, 3 workouts or more each week, the workouts and sets, the date and the word Fitwell" },
+          { name: "sharecard", alt: "A share card in feed size: a paper gym with a paper person holding a thumb up, the number 7 in a ring, 7 weeks of training, 3 workouts or more each week, the workouts and sets, the date and the word Fitwell" },
         ],
       },
     ],

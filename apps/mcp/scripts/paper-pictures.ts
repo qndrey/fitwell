@@ -14,7 +14,7 @@ mkdirSync(OUT, { recursive: true });
 
 // name of the file, the cut-out, and its height in pixels: twice what the view shows.
 const me = (name: string, src: string, h: number) => ({ name, src, h, person: true });
-const PICTURES: { name: string; src: string; h: number; person?: boolean }[] = [
+const PICTURES: { name: string; src: string; h: number; person?: boolean; out?: string }[] = [
   me('rope', 'poses/rope.png', 340),
   me('trip', 'poses/trip.png', 340),
   me('spill', 'poses/spill.png', 300),
@@ -31,6 +31,15 @@ const PICTURES: { name: string; src: string; h: number; person?: boolean }[] = [
   ...['weight', 'utensils', 'dumbbell', 'trending-up', 'list-check', 'ruler', 'calendar', 'bars', 'heart-pulse', 'lightbulb', 'bag', 'barcode'].map((n) => ({ name: `i-${n}`, src: `icons/${n}.png`, h: 72 })),
   ...['car', 'cow', 'hippo', 'elephant'].map((n) => ({ name: `with-${n}`, src: `scenes/${n}.png`, h: n === 'elephant' ? 420 : 360 })),
 ];
+
+// The same, large, for the pictures people share (1080 px wide). They are not in the views: the server hands them out one by one (src/tools/shareArt.ts).
+const SHARE = 'ui/assets/share';
+mkdirSync(SHARE, { recursive: true });
+PICTURES.push(
+  { ...me('hold', 'objects/hold.png', 880), out: SHARE },
+  { ...me('tape', 'poses/tape.png', 880), out: SHARE },
+  ...['cat', 'watermelon', 'potatoes', 'dog', 'washer', 'panda', 'motorbike', 'piano', 'car', 'cow', 'hippo', 'elephant'].map((n) => ({ name: `o-${n}`, src: `objects/${n}.png`, h: 330, out: SHARE })),
+);
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -63,9 +72,21 @@ for (const p of PICTURES) {
     })(${JSON.stringify({ src: `data:image/png;base64,${readFileSync(join(KIT, p.src)).toString('base64')}`, h: p.h, name: p.name, person: p.person ?? false })})`,
   )) as { w: number; h: number; url: string };
   const bytes = Buffer.from(r.url.split(',')[1]!, 'base64');
-  writeFileSync(join(OUT, `${p.name}.webp`), bytes);
-  total += bytes.length;
-  console.log(`${p.name.padEnd(14)} [${r.w}, ${r.h}]  ${(bytes.length / 1024).toFixed(1)} KB`);
+  writeFileSync(join(p.out ?? OUT, `${p.name}.webp`), bytes);
+  if (!p.out) total += bytes.length;
+  console.log(`${p.out ? 'share ' : ''}${p.name.padEnd(14)} [${r.w}, ${r.h}]  ${(bytes.length / 1024).toFixed(1)} KB`);
+}
+// The gym behind them: the part with the rack, as tall as a Story.
+for (const [name, file] of [['gym-light', 'gym.jpg'], ['gym-dark', 'gym-night.jpg']] as const) {
+  const url = (await page.evaluate(`(async (src) => {
+    const img = new Image(); img.src = src; await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 });
+    c.getContext('2d').drawImage(img, 1270, 0, 1080, 1920, 0, 0, 1080, 1920);
+    return c.toDataURL('image/webp', 0.72);
+  })(${JSON.stringify(`data:image/jpeg;base64,${readFileSync(join(KIT, file)).toString('base64')}`)})`)) as string;
+  const bytes = Buffer.from(url.split(',')[1]!, 'base64');
+  writeFileSync(join(SHARE, `${name}.webp`), bytes);
+  console.log(`share ${name}  ${(bytes.length / 1024).toFixed(1)} KB`);
 }
 await browser.close();
 console.log(`together ${(total / 1024).toFixed(0)} KB`);

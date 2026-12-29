@@ -1,5 +1,6 @@
 // The digest emails (E1): plain facts about the person's own week, in a neutral tone: no praise, no pressure, no shaming of a quiet week.
 import type { Mail } from '../auth/mailer';
+import { MAIL, mailFooter, mailHtml, mailLines } from '../auth/paperMail';
 import type { Progress } from '../analytics/types';
 import type { CoachRoster, RosterTrainee } from '../analytics/coachTypes';
 import type { DigestKind } from '../data/digests';
@@ -26,13 +27,9 @@ const headers = (url: string): Record<string, string> => ({ 'List-Unsubscribe': 
 
 function wrap(lines: string[], footer: string[], url: string): { text: string; html: string } {
   const text = [...lines, '', '--', ...footer, `Unsubscribe: ${url}`].join('\n');
-  const body = lines.map((l) => (l === '' ? '' : `<p style="margin:8px 0">${escape(l)}</p>`)).join('\n');
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;color:#1f1d1a;line-height:1.5;max-width:520px;margin:0 auto;padding:24px">
-${body}
-<hr style="border:none;border-top:1px solid #ddd6cc;margin:24px 0 12px">
-${footer.map((l) => `<p style="margin:4px 0;font-size:13px;color:#6b655d">${escape(l)}</p>`).join('\n')}
-<p style="margin:4px 0;font-size:13px"><a href="${escape(url)}" style="color:#6b655d">Unsubscribe</a></p>
-</body></html>`;
+  const html = mailHtml(`${mailLines(lines, escape)}
+${mailFooter(footer, escape)}
+<p style="margin:4px 0;font-size:13px"><a href="${escape(url)}" style="color:${MAIL.muted}">Unsubscribe</a></p>`);
   return { text, html };
 }
 

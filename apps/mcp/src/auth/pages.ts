@@ -3,26 +3,28 @@ import { TURNSTILE_SCRIPT } from './turnstile';
 
 export const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// The paper style of the website, in colours and shapes only: no pictures and no jokes, because people type codes and agree to things here.
 const STYLE = `
-:root{color-scheme:light dark;--bg:#faf8f5;--surface:#f1ede7;--text:#1f1d1a;--muted:#6b655d;--border:#ddd6cc;--accent:#4a4743;--on-accent:#fff;--btn:#5a5650;--on-btn:#faf8f5;--danger:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#1b1a18;--surface:#262421;--text:#f2efe9;--muted:#b2aba1;--border:#3a3733;--accent:#d6d0c6;--on-accent:#1b1a18;--btn:#cfc9bf;--on-btn:#1b1a18;--danger:#f2b8b5}}
+:root{color-scheme:light dark;--bg:#ebe5d8;--surface:#fffdf8;--field:#fffdf8;--text:#1f1d1a;--muted:#5d574f;--border:#cfc4b0;--btn:#b04f2f;--on-btn:#fffdf8;--tape:#dccb9cd9;--shade:0 1px 2px #4a37211f,3px 6px 14px #4a372124;--danger:#a32018}
+@media (prefers-color-scheme:dark){:root{--bg:#2b2520;--surface:#3b342b;--field:#2b2520;--text:#f7f0e3;--muted:#cfc6b8;--border:#6a5f50;--btn:#ec9a76;--on-btn:#241f19;--tape:#8c7f63cc;--shade:0 1px 2px #0005,3px 6px 14px #0006;--danger:#ffb4a8}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}
 main{max-width:440px;margin:0 auto;padding:32px 16px calc(32px + env(safe-area-inset-bottom));display:grid;gap:16px}
-h1{font-size:1.5rem;margin:0}p{margin:0}.muted{color:var(--muted)}.small{font-size:.875rem}.error{color:var(--danger)}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;display:grid;gap:12px}
-label{display:grid;gap:6px}input[type=email],input[type=text],input[type=password]{font:inherit;font-size:1.1rem;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);width:100%}
+h1{justify-self:start;font-size:1.5rem;font-weight:800;line-height:1.2;letter-spacing:-.02em;margin:0 0 4px;padding:6px 14px 8px;border-radius:3px 5px 4px 3px;background:var(--btn);color:var(--on-btn);box-shadow:var(--shade);transform:rotate(-1deg)}p{margin:0}.muted{color:var(--muted)}.small{font-size:.875rem}.error{color:var(--danger)}
+.card{position:relative;background:var(--surface);border-radius:14px;padding:18px 16px 16px;display:grid;gap:12px;box-shadow:var(--shade)}
+h1+.card::before{content:'';position:absolute;top:-11px;right:28px;width:84px;height:22px;background:var(--tape);transform:rotate(3deg);pointer-events:none}
+label{display:grid;gap:6px}input[type=email],input[type=text],input[type=password]{font:inherit;font-size:1.1rem;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--field);color:var(--text);width:100%}
 input.code{font-size:1.6rem;letter-spacing:.4em;text-align:center;font-variant-numeric:tabular-nums}
 .check{display:flex;gap:10px;align-items:flex-start}.check input{width:22px;height:22px;margin-top:2px;flex:none}
-button{font:inherit;min-height:48px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;padding:0 16px}
+button{font:inherit;min-height:48px;border-radius:12px;border:1px solid var(--border);background:var(--field);color:var(--text);cursor:pointer;padding:0 16px}
 button:disabled{opacity:.5;cursor:not-allowed}
 button.primary{background:var(--btn);border-color:var(--btn);color:var(--on-btn);font-weight:600}
 .actions{display:grid;gap:8px}a{color:inherit}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 form.stack{display:grid;gap:16px}fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;gap:8px}legend{padding:0;margin-bottom:8px}
-.choice{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);cursor:pointer}
+.choice{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--field);cursor:pointer}
 .choice input{width:22px;height:22px;margin:2px 0 0;flex:none}.choice span{display:grid;gap:2px;min-width:0}
 .choice:has(input:checked){border-color:var(--btn);box-shadow:0 0 0 1px var(--btn)}
-select{font:inherit;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);width:100%}
+select{font:inherit;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--field);color:var(--text);width:100%}
 input[type=checkbox]{accent-color:var(--btn)}input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
 `;
 

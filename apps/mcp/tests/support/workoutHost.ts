@@ -89,6 +89,9 @@ export interface Opened {
   inView<T>(fn: () => T): Promise<T>;
 }
 export interface HostOptions {
+  /** What reading a server resource answers; without it the host refuses, as some chats do. */
+  resources?: (uri: string) => { uri: string; mimeType?: string; blob: string } | undefined;
+  hostCapabilities?: Record<string, unknown>;
   width?: number;
   theme?: 'light' | 'dark';
   reducedMotion?: boolean;
@@ -182,13 +185,17 @@ export async function openView(p: WorkoutPlan | 'error', o: HostOptions = {}): P
       return {
         jsonrpc: '2.0',
         id: msg.id,
-        result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: {}, hostContext: { theme: o.theme ?? 'light', displayMode: 'inline', platform: 'web', ...o.hostContext } },
+        result: { protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '1' }, hostCapabilities: o.hostCapabilities ?? {}, hostContext: { theme: o.theme ?? 'light', displayMode: 'inline', platform: 'web', ...o.hostContext } },
       };
     }
     if (msg.method === 'ui/notifications/initialized') {
       const result = o.initial ?? (p === 'error' ? { content: [{ type: 'text', text: 'No workout.' }], isError: true } : planResult(p));
       setTimeout(() => void page.evaluate((r) => (globalThis as unknown as Dom).window.__send({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: r }), result), 0);
       return null;
+    }
+    if (msg.method === 'resources/read') {
+      const c = o.resources?.(String(msg.params?.uri));
+      return c ? { jsonrpc: '2.0', id: msg.id, result: { contents: [c] } } : { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Not supported' } };
     }
     if (msg.method === 'tools/call') {
       const name = String(msg.params?.name);

@@ -31,7 +31,7 @@ export async function closeAll() {
   browser = null;
 }
 
-export async function openView(html: string, result: unknown, o: { theme?: 'light' | 'dark'; width?: number; tools?: (name: string, args: Record<string, unknown>) => unknown; hostCapabilities?: Record<string, unknown>; /** More for the host context, e.g. availableDisplayModes. */ hostContext?: Record<string, unknown>; /** The mode the host sets when asked (default: the one asked for). */ displayModeAnswer?: (asked: string) => string; /** Who the host says it is. */ hostName?: string; scale?: number } = {}): Promise<OpenedView> {
+export async function openView(html: string, result: unknown, o: { theme?: 'light' | 'dark'; width?: number; tools?: (name: string, args: Record<string, unknown>) => unknown; hostCapabilities?: Record<string, unknown>; /** What reading a server resource answers; without it the host refuses, as some chats do. */ resources?: (uri: string) => { uri: string; mimeType?: string; blob: string } | undefined; /** More for the host context, e.g. availableDisplayModes. */ hostContext?: Record<string, unknown>; /** The mode the host sets when asked (default: the one asked for). */ displayModeAnswer?: (asked: string) => string; /** Who the host says it is. */ hostName?: string; scale?: number } = {}): Promise<OpenedView> {
   const context = await browser!.newContext({ viewport: { width: o.width ?? 398, height: 1000 }, deviceScaleFactor: o.scale ?? 1 });
   contexts.push(context);
   const page = await context.newPage();
@@ -57,6 +57,10 @@ export async function openView(html: string, result: unknown, o: { theme?: 'ligh
       const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
       calls.push({ name, args });
       return { jsonrpc: '2.0', id: msg.id, result: o.tools?.(name, args) ?? { content: [{ type: 'text', text: 'ok' }] } };
+    }
+    if (msg.method === 'resources/read') {
+      const c = o.resources?.(String(msg.params?.uri));
+      return c ? { jsonrpc: '2.0', id: msg.id, result: { contents: [c] } } : { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Not supported' } };
     }
     // A file the view asks the host to save, or a message it sends to the chat, is recorded like a tool call, under the method's own name.
     if (msg.method === 'ui/download-file' || msg.method === 'ui/message') calls.push({ name: msg.method, args: (msg.params ?? {}) as Record<string, unknown> });

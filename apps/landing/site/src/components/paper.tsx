@@ -19,6 +19,7 @@ const CUTOUTS = {
   rope: [267, 760],
   trip: [538, 760],
   spill: [508, 520],
+  shrug: [479, 860],
 } as const;
 const SCREENS = { results: [640, 1476], swap: [640, 1322], food: [640, 708], dashboard: [640, 1473], crew: [720, 520], coach: [720, 520], household: [720, 520] } as const;
 

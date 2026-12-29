@@ -27,7 +27,7 @@ Someone who taps the link in the Instagram bio should recognise the character at
 | 6 | The Reel, on request, with sound | "See it work" walkthrough |
 | 7 | "What it won't do", with the character carrying a cow ("Lift it for you") | New |
 | 8 | Friends, coach, household | Slides Friends, Coaching, Household |
-| 9 | Built by one person, open source, privacy, support | Privacy and Support blocks |
+| 9 | Built by one person, open source, privacy; then "Paper is cheap. Servers aren't." with the support links (a block of its own again since 2026-12-29) | Privacy and Support blocks |
 | 10 | Six questions, link to Help | 12 questions and 7 troubleshooting items |
 | 11 | "One text. That's the gym app." | New |
 

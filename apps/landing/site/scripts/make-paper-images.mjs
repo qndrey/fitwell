@@ -34,6 +34,7 @@ const CUTOUTS = [
   { out: "rope", src: ["poses/rope.png"], h: 760 },
   { out: "trip", src: ["poses/trip.png"], h: 760 },
   { out: "spill", src: ["poses/spill.png"], h: 520 },
+  { out: "shrug", src: ["poses/shrug.png"], h: 860 },
   // Only on a blog post's picture, so it is not written to the site.
   { out: "tape", src: ["poses/tape.png"], h: 900, card: true },
   // Five frames side by side, from standing to the bottom of the squat: the page moves the strip in steps.

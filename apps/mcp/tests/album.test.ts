@@ -66,12 +66,12 @@ describe('the Album card', () => {
   it('has a sticker for every thing lifted, the name of the next one, and only an outline after that', async () => {
     await call(client, 'log_past_workout', { day: today, exercises: [{ id: 'ex:Barbell_Squat', sets: [1, 2, 3].map(() => ({ reps: 5, weight_kg: 105 })) }] });
     const { v, card } = await open();
-    expect(await names(card, 'In one set', ':not(.todo):not(.halfway)')).toEqual(['Well-fed cat', 'Watermelon', 'Sack of potatoes', 'Standard poodle', 'Washing machine', 'Panda']);
+    expect(await names(card, 'In one set', ':not(.todo):not(.halfway)')).toEqual(['Well-fed cat', 'Watermelon', 'Sack of potatoes', 'Standard poodle', 'Toilet', 'Fridge', 'Washing machine', 'Panda']);
     expect(await names(card, 'In one workout', ':not(.todo):not(.halfway)')).toEqual(['Motorbike', 'Piano', 'Small car', 'Cow', 'Hippo']);
     expect((await names(card, 'In one workout', '.todo')).map((t) => t.split(/[,\n]/)[0]!.replace('Not collected yet', '').trim())).toEqual(['Elephant', '?']); // 1,575 kg is less than half an elephant
     await pwExpect(card.locator('.shelf').filter({ hasText: 'All together' })).toContainText('Planet');
     await pwExpect(card).toContainText('0 % done. Keep going.');
-    await pwExpect(card).toContainText('11 of 16');
+    await pwExpect(card).toContainText('13 of 18');
     // It is about everything so far: no period to choose, and it is back on the next card.
     await pwExpect(v.frame.getByRole('button', { name: '90 days' })).toBeHidden();
     await v.frame.getByRole('button', { name: /^Weight, / }).click();

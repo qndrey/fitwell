@@ -269,8 +269,8 @@ describe('Specs: Summary (A11)', () => {
     const plain = await finishOn(lifted(100, 5), summaryWith({}));
     await pwExpect(plain).toContainText('Done. You may lie on the floor now.');
     await pwExpect(pictures(plain)).toHaveCount(1);
-    // Nothing weighs about 132.5 kg: no comparison, so no board either.
-    await pwExpect(await finishOn(lifted(132.5, 5), summaryWith({ exercises: [{ name: 'Squat', done: '2×5 @ 132.5 kg', personalRecord: RECORD }] }))).toContainText('You may lie on the floor');
+    // Nothing weighs about 7.5 kg: no comparison, so no board either.
+    await pwExpect(await finishOn(lifted(7.5, 5), summaryWith({ exercises: [{ name: 'Squat', done: '2×5 @ 7.5 kg', personalRecord: RECORD }] }))).toContainText('You may lie on the floor');
   }, 60_000);
 
   it('an exercise line is in the one notation, with how it compares to last time when that can be read', async () => {

@@ -31,8 +31,8 @@ export async function closeAll() {
   browser = null;
 }
 
-export async function openView(html: string, result: unknown, o: { theme?: 'light' | 'dark'; width?: number; tools?: (name: string, args: Record<string, unknown>) => unknown; hostCapabilities?: Record<string, unknown>; /** What reading a server resource answers; without it the host refuses, as some chats do. */ resources?: (uri: string) => { uri: string; mimeType?: string; blob: string } | undefined; /** More for the host context, e.g. availableDisplayModes. */ hostContext?: Record<string, unknown>; /** The mode the host sets when asked (default: the one asked for). */ displayModeAnswer?: (asked: string) => string; /** Who the host says it is. */ hostName?: string; scale?: number } = {}): Promise<OpenedView> {
-  const context = await browser!.newContext({ viewport: { width: o.width ?? 398, height: 1000 }, deviceScaleFactor: o.scale ?? 1 });
+export async function openView(html: string, result: unknown, o: { theme?: 'light' | 'dark'; /** What the computer is set to, which need not be what the chat is. */ system?: 'light' | 'dark'; width?: number; tools?: (name: string, args: Record<string, unknown>) => unknown; hostCapabilities?: Record<string, unknown>; /** What reading a server resource answers; without it the host refuses, as some chats do. */ resources?: (uri: string) => { uri: string; mimeType?: string; blob: string } | undefined; /** More for the host context, e.g. availableDisplayModes. */ hostContext?: Record<string, unknown>; /** The mode the host sets when asked (default: the one asked for). */ displayModeAnswer?: (asked: string) => string; /** Who the host says it is. */ hostName?: string; scale?: number } = {}): Promise<OpenedView> {
+  const context = await browser!.newContext({ viewport: { width: o.width ?? 398, height: 1000 }, deviceScaleFactor: o.scale ?? 1, colorScheme: o.system ?? 'light' });
   contexts.push(context);
   const page = await context.newPage();
   const calls: OpenedView['calls'] = [];

@@ -2,7 +2,7 @@
 // Only for weights that were lifted: never for calories, a person's own weight or a bodyweight exercise.
 
 export interface Thing {
-  key: 'cat' | 'watermelon' | 'potatoes' | 'dog' | 'washer' | 'panda' | 'motorbike' | 'piano' | 'car' | 'cow' | 'hippo' | 'elephant' | 'truck' | 'plane' | 'rocket' | 'planet';
+  key: 'cat' | 'watermelon' | 'potatoes' | 'dog' | 'toilet' | 'fridge' | 'washer' | 'panda' | 'motorbike' | 'piano' | 'car' | 'cow' | 'hippo' | 'elephant' | 'truck' | 'plane' | 'rocket' | 'planet';
   one: string;
   many: string;
   kg: number;
@@ -16,6 +16,8 @@ export const THINGS: readonly Thing[] = [
   { key: 'watermelon', one: 'watermelon', many: 'watermelons', kg: 9, aside: 'Seeds included.' },
   { key: 'potatoes', one: 'sack of potatoes', many: 'sacks of potatoes', kg: 25, aside: 'Unpeeled.' },
   { key: 'dog', one: 'standard poodle', many: 'standard poodles', kg: 28, aside: 'Haircut included.' },
+  { key: 'toilet', one: 'toilet', many: 'toilets', kg: 40, aside: 'Never used.' },
+  { key: 'fridge', one: 'fridge', many: 'fridges', kg: 65, aside: 'Door still open.' },
   { key: 'washer', one: 'washing machine', many: 'washing machines', kg: 75, aside: 'Empty, luckily.' },
   { key: 'panda', one: 'panda', many: 'pandas', kg: 100, aside: 'Still eating.' },
   { key: 'motorbike', one: 'motorbike', many: 'motorbikes', kg: 190, aside: 'Engine off.' },

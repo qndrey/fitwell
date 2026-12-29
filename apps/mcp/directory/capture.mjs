@@ -39,7 +39,8 @@ const VIEWS = [
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const context = await browser.newContext({ viewport: { width: 520, height: 2600 }, deviceScaleFactor: 3, colorScheme: theme });
-for (const v of VIEWS) {
+// Side by side: only the workout writes to the demo data.
+await Promise.all(VIEWS.map(async (v) => {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -47,6 +48,7 @@ for (const v of VIEWS) {
   await page.waitForFunction(() => [...document.querySelectorAll('#log li')].some((l) => l.textContent.includes('initialized')), null, { timeout: 30000 });
   await page.waitForTimeout(5000); // the figure and the charts
   if (v.act) await v.act(page, page.frameLocator('#view'));
+  await page.addStyleTag({ content: '#view { border-radius: 0 !important }' }); // the page behind the dev host's round corners would show
   await page.waitForTimeout(1500);
   await page.mouse.move(2, 2);
   const box = await page.locator('#view').boundingBox();
@@ -54,5 +56,5 @@ for (const v of VIEWS) {
   await page.screenshot({ path: join(outDir, `${v.name}.png`), clip });
   console.log(v.name, Math.round(clip.width * 3), 'x', Math.round(clip.height * 3), errors.length ? `errors: ${errors.join(' | ')}` : '');
   await page.close();
-}
+}));
 await browser.close();

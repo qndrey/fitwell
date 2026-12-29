@@ -3,6 +3,8 @@ import cat from '../assets/paper/o-cat.webp';
 import watermelon from '../assets/paper/o-watermelon.webp';
 import potatoes from '../assets/paper/o-potatoes.webp';
 import dog from '../assets/paper/o-dog.webp';
+import toilet from '../assets/paper/o-toilet.webp';
+import fridge from '../assets/paper/o-fridge.webp';
 import washer from '../assets/paper/o-washer.webp';
 import panda from '../assets/paper/o-panda.webp';
 import motorbike from '../assets/paper/o-motorbike.webp';
@@ -17,6 +19,8 @@ export const LOADS: Partial<Record<Thing['key'], Picture>> = {
   watermelon: { src: watermelon, w: 143, h: 170 },
   potatoes: { src: potatoes, w: 132, h: 170 },
   dog: { src: dog, w: 117, h: 170 },
+  toilet: { src: toilet, w: 145, h: 170 },
+  fridge: { src: fridge, w: 111, h: 170 },
   washer: { src: washer, w: 131, h: 170 },
   panda: { src: panda, w: 135, h: 170 },
   motorbike: { src: motorbike, w: 249, h: 170 },

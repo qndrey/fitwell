@@ -10,6 +10,8 @@ const says = (kg: number) => { const l = liftedAs(kg); return l && liftedText(l)
 describe('liftedAs', () => {
   it('finds one thing that weighs about as much', () => {
     expect(says(105)).toBe('one panda');
+    expect(says(40)).toBe('one toilet');
+    expect(says(62.5)).toBe('one fridge');
     expect(says(20)).toBe('four well-fed cats');
     expect(says(240)).toBe('one piano');
     expect(says(1630)).toBe('one hippo');
@@ -20,10 +22,12 @@ describe('liftedAs', () => {
     expect(says(140)).toBe('five standard poodles');
     expect(says(50)).toBe('two sacks of potatoes');
     expect(says(1675)).toBe('seven pianos');
+    expect(says(120)).toBe('three toilets');
+    expect(says(132.5)).toBe('two fridges');
   });
 
   it('says nothing rather than something that is wrong', () => {
-    for (const kg of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, 1, 132.5, 1e6]) expect(liftedAs(kg), String(kg)).toBeNull();
+    for (const kg of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, 1, 7.5, 1e6]) expect(liftedAs(kg), String(kg)).toBeNull();
   });
 
   it('never strays more than 15 % from the real weight, or 5 % for several, and never counts past twelve', () => {
@@ -37,13 +41,13 @@ describe('liftedAs', () => {
     }
   });
 
-  it('has something for most weights people lift', () => {
+  it('has something for every weight people lift in a set', () => {
     const plates = Array.from({ length: 117 }, (_, i) => 10 + i * 2.5); // 10 to 300 kg
-    expect(plates.filter((kg) => !liftedAs(kg)).length).toBeLessThanOrEqual(8);
+    expect(plates.filter((kg) => !liftedInSet(kg))).toEqual([]);
   });
 
   it('puts only things on the board that a set can reach and the player has a picture of', () => {
-    expect(IN_A_SET.map((t) => t.key)).toEqual(['cat', 'watermelon', 'potatoes', 'dog', 'washer', 'panda', 'motorbike', 'piano', 'car', 'cow']);
+    expect(IN_A_SET.map((t) => t.key)).toEqual(['cat', 'watermelon', 'potatoes', 'dog', 'toilet', 'fridge', 'washer', 'panda', 'motorbike', 'piano', 'car', 'cow']);
     for (const t of IN_A_SET) expect(loads, t.key).toMatch(new RegExp(`^  ${t.key}: \\{ src:`, 'm'));
   });
 
@@ -54,7 +58,9 @@ describe('liftedAs', () => {
     expect(set(12.5)).toBe('half a sack of potatoes');
     expect(set(105)).toBe('one panda');
     expect(set(50)).toBe('two sacks of potatoes');
-    expect(set(132.5)).toBeNull();
+    expect(set(20)).toBe('four well-fed cats');
+    expect(set(32.5)).toBe('half a fridge');
+    expect(set(7.5)).toBeNull();
     for (let kg = 1; kg < 400; kg += 0.5) {
       const l = liftedInSet(kg);
       if (l?.half) expect(Math.abs(kg * 2 - l.thing.kg) / l.thing.kg, `${kg} kg`).toBeLessThanOrEqual(0.1);

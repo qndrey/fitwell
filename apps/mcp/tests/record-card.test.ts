@@ -110,7 +110,7 @@ describe('Share it, on the finish card', () => {
   }, 40_000);
 
   it('has no button without a comparison to show', async () => {
-    const { first } = await finished(132.5);
+    const { first } = await finished(7.5);
     await pwExpect(first.getByRole('button', { name: 'Share it' })).toHaveCount(0);
   }, 40_000);
 });

@@ -61,6 +61,15 @@ describe('cards shell, through the dashboard', () => {
     await pwExpect(v.frame.locator('section.pcard[data-key="training"] h2.sr-only')).toBeFocused();
   }, 60_000);
 
+  it('a tap on a tab moves sideways only: in a frame shorter than the card, the title and the tabs stay in the picture', async () => {
+    const v = await open();
+    await v.page.locator('#v').evaluate((el) => ((el as unknown as { style: { height: string } }).style.height = '480px')); // a chat that limits the height
+    await v.frame.getByRole('button', { name: /^Nutrition, \d+ of \d+$/ }).click();
+    await pwExpect(v.frame.locator('.counter')).toHaveText('2 of 6');
+    await v.page.waitForTimeout(500); // the scroll has come to rest
+    expect(await v.frame.locator('html').evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop)).toBe(0);
+  }, 60_000);
+
   it('arrow keys, Home and End move the cards, except in a field', async () => {
     const v = await open();
     await v.frame.locator('body').click({ position: { x: 5, y: 5 } });
@@ -95,6 +104,18 @@ describe('cards shell, through the dashboard', () => {
       await v.page.setViewportSize({ width, height: 900 });
       await v.page.waitForTimeout(400);
       expect(await now(), `${width} px wide`).toBe('3 of 6, card 3 in view');
+    }
+  }, 60_000);
+
+  it('opens the card that was asked for when the size changes on the way there', async () => {
+    for (const wait of [0, 60, 150]) {
+      const v = await open();
+      await v.frame.getByRole('button', { name: /^Training, / }).click();
+      await v.page.waitForTimeout(wait);
+      await v.page.setViewportSize({ width: 820, height: 900 });
+      await v.page.waitForTimeout(600);
+      await pwExpect(v.frame.locator('.counter')).toHaveText('3 of 6');
+      expect(await v.frame.locator('.track').evaluate((t) => { const e = t as unknown as { scrollLeft: number; clientWidth: number }; return Math.round((e.scrollLeft / e.clientWidth) * 100) / 100; }), `after ${wait} ms`).toBe(2);
     }
   }, 60_000);
 

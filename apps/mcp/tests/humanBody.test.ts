@@ -7,7 +7,7 @@ import { loadExercises } from '@fitwell/core/data/exercises';
 import { handsFor, MOTIONS, relaxed, skeletonAt, type Skeleton } from '../src/exercises/motion';
 import { BODY_MUSCLES, loadHumanBody, WRIST_DEVIATION, type HumanBody } from '../ui/shared/humanBody';
 
-const palette = { tint: 0xe4572e, body: 0xd9b8a0, load: 0x2f5d50, steel: 0xb0b0b0, furniture: 0x8a8378, floor: 0xddd6cc };
+const palette = { tint: 0xe4572e, body: 0xd9b8a0, load: 0x2f5d50, steel: 0xb0b0b0, furniture: 0x8a8378 };
 const SIDE = { L: 'r', R: 'l' } as const; // the solvers' left is the model's right side
 
 let human: HumanBody;

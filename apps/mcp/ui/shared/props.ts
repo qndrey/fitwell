@@ -1,6 +1,6 @@
-// The load and the furniture of the exercise animation: barbell, dumbbells, kettlebell, bench and floor, plus the colours
+// The load and the furniture of the exercise animation: barbell, dumbbells, kettlebell and bench, plus the colours
 // they take from the host theme. Plain three.js geometry; nothing here needs WebGL, so tests can build and move it in Node.
-import { CircleGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, TorusGeometry, BoxGeometry, Vector3, type Material } from 'three';
+import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry, BoxGeometry, Vector3, type Material } from 'three';
 import { machineProps, smithFrame } from './propsMachines';
 import { BAR_RADIUS, BENCH_HEIGHT, PLATE_RADIUS, PULLUP_BAR_HEIGHT, type MotionSpec, type Skeleton, type Vec3 } from '../../src/exercises/motion';
 
@@ -8,8 +8,6 @@ export interface Materials {
   load: Material;
   steel: Material;
   furniture: Material;
-  floor: Material;
-  shadow: Material;
 }
 
 export interface Palette {
@@ -20,25 +18,18 @@ export interface Palette {
   load: number;
   steel: number;
   furniture: number;
-  floor: number;
 }
 
+/** Flat colours, like the paper body: nothing here is lit. */
 export function makeMaterials(p: Palette): Materials {
-  const std = (color: number, roughness = 0.8) => new MeshStandardMaterial({ color, roughness, metalness: 0.05 });
-  return {
-    load: std(p.load, 0.6),
-    steel: new MeshStandardMaterial({ color: p.steel, roughness: 0.35, metalness: 0.6 }),
-    furniture: std(p.furniture),
-    floor: new MeshBasicMaterial({ color: p.floor, transparent: true, opacity: 0.55 }),
-    shadow: new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.12 }),
-  };
+  const flat = (color: number) => new MeshBasicMaterial({ color });
+  return { load: flat(p.load), steel: flat(p.steel), furniture: flat(p.furniture) };
 }
 
 export function setPalette(m: Materials, p: Palette): void {
-  (m.load as MeshStandardMaterial).color.setHex(p.load);
-  (m.steel as MeshStandardMaterial).color.setHex(p.steel);
-  (m.furniture as MeshStandardMaterial).color.setHex(p.furniture);
-  (m.floor as MeshBasicMaterial).color.setHex(p.floor);
+  (m.load as MeshBasicMaterial).color.setHex(p.load);
+  (m.steel as MeshBasicMaterial).color.setHex(p.steel);
+  (m.furniture as MeshBasicMaterial).color.setHex(p.furniture);
 }
 
 const v3 = (a: Vec3) => new Vector3(a.x, a.y, a.z);
@@ -194,12 +185,6 @@ const GLASS = 0.22;
 /** The load and furniture for an exercise; they follow the pose through `update`. */
 export function buildProps(spec: MotionSpec, m: Materials): Props {
   const group = new Group();
-  const floor = new Mesh(new CircleGeometry(1.3, 40), m.floor);
-  floor.rotation.x = -Math.PI / 2;
-  floor.userData.backdrop = true;
-  const lying = spec.pattern === 'bench' || spec.pattern === 'incline';
-  floor.position.set(lying ? -0.15 : spec.pattern === 'pushup' ? 0.6 : spec.pattern === 'lunge' ? -0.3 : 0.05, 0.001, 0);
-  group.add(floor);
   if (spec.pattern === 'bench') group.add(bench(m));
   if (spec.pattern === 'incline') group.add(bench(m, spec.variant.incline));
   if (spec.pattern === 'press' && spec.variant.seated) group.add(bench(m, 0, true));
@@ -224,10 +209,10 @@ export function buildProps(spec: MotionSpec, m: Materials): Props {
   let near = 0;
   /** How solid what is on that side is drawn. */
   let solid = 1;
-  const screens: { mesh: Mesh; own: Material; glass: MeshStandardMaterial }[] = [];
+  const screens: { mesh: Mesh; own: Material; glass: MeshBasicMaterial }[] = [];
   group.traverse((o) => {
     const mesh = o as Mesh;
-    if (o.userData.screen && mesh.isMesh) screens.push({ mesh, own: mesh.material as Material, glass: Object.assign((mesh.material as MeshStandardMaterial).clone(), { transparent: true, depthWrite: false }) });
+    if (o.userData.screen && mesh.isMesh) screens.push({ mesh, own: mesh.material as Material, glass: Object.assign((mesh.material as MeshBasicMaterial).clone(), { transparent: true, depthWrite: false }) });
   });
   const world = new Vector3();
   const applySide = () => {
@@ -236,7 +221,7 @@ export function buildProps(spec: MotionSpec, m: Materials): Props {
       const inFront = near !== 0 && Math.sign(mesh.getWorldPosition(world).z) === near;
       mesh.material = inFront ? glass : own;
       if (!inFront) continue;
-      glass.color.copy((own as MeshStandardMaterial).color); // the theme may have changed
+      glass.color.copy((own as MeshBasicMaterial).color); // the theme may have changed
       glass.opacity = solid;
     }
   };
@@ -278,13 +263,5 @@ export function buildProps(spec: MotionSpec, m: Materials): Props {
   };
 }
 
-/** The floor alone, for the standing figure with no exercise. */
-export function buildStandingProps(m: Materials): Props {
-  const group = new Group();
-  const floor = new Mesh(new CircleGeometry(1.3, 40), m.floor);
-  floor.rotation.x = -Math.PI / 2;
-  floor.userData.backdrop = true;
-  floor.position.set(0.05, 0.001, 0);
-  group.add(floor);
-  return { group, update() {}, setCamera() {} };
-}
+/** Nothing: the standing figure with no exercise. */
+export const buildStandingProps = (): Props => ({ group: new Group(), update() {}, setCamera() {} });

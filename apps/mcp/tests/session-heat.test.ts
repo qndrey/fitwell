@@ -14,10 +14,10 @@ describe('session levels', () => {
 
 describe('session colours', () => {
   it('start at the skin and end at the tint, in either theme, with no colour for good or bad', () => {
-    expect(cssHex(sessionColour(0, false))).toBe('#d9b8a0');
-    expect(cssHex(sessionColour(4, false))).toBe('#e4572e');
-    expect(cssHex(sessionColour(0, true))).toBe('#bf9a83');
-    expect(cssHex(sessionColour(4, true))).toBe('#ff7a4d');
+    expect(cssHex(sessionColour(0, false))).toBe('#e3cfae');
+    expect(cssHex(sessionColour(4, false))).toBe('#b9532f');
+    expect(cssHex(sessionColour(0, true))).toBe('#cdb692');
+    expect(cssHex(sessionColour(4, true))).toBe('#ec9a76');
   });
 
   it('move steadily from one level to the next, so a deeper colour always means more sets', () => {

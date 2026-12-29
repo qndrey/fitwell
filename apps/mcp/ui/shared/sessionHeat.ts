@@ -2,9 +2,9 @@
 // One hue only: the muscles that took the most are the strongest, so no colour says good or bad (unlike the weekly muscle map's
 // under / in range / over). The numbers are in the list, so colour is never the only signal.
 
-/** Skin and tint of the figure, as in the motion player's palette (`ui/shared/motionView.ts`). A muscle at 0 sets keeps the skin. */
-const SKIN = { light: 0xd9b8a0, dark: 0xbf9a83 };
-const TINT = { light: 0xe4572e, dark: 0xff7a4d };
+/** The kraft paper of the figure and the colour of a worked muscle (--accent in tokens.css), for the motion player too. A muscle at 0 sets keeps the paper. */
+export const SKIN = { light: 0xe3cfae, dark: 0xcdb692 };
+export const TINT = { light: 0xb9532f, dark: 0xec9a76 };
 /** How far from the skin to the tint, for each level 1 (a little) to 4 (the most). */
 const MIX = [0.3, 0.5, 0.75, 1];
 

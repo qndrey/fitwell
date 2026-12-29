@@ -21,7 +21,7 @@ export const THINGS: readonly Thing[] = [
   { key: 'motorbike', one: 'motorbike', many: 'motorbikes', kg: 190, aside: 'Engine off.' },
   { key: 'piano', one: 'piano', many: 'pianos', kg: 240, aside: 'No tuner included.' },
   { key: 'car', one: 'small car', many: 'small cars', kg: 500, aside: 'Dent included.' },
-  { key: 'cow', one: 'cow', many: 'cows', kg: 650, aside: 'Mostly bored.' },
+  { key: 'cow', one: 'cow', many: 'cows', kg: 700, aside: 'Mostly bored.' },
   { key: 'hippo', one: 'hippo', many: 'hippos', kg: 1500, aside: 'Scarf included.' },
   { key: 'elephant', one: 'elephant', many: 'elephants', kg: 4000, aside: 'No complaints.' },
 ];

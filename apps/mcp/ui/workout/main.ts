@@ -14,7 +14,7 @@ import { bits } from '../shared/paper';
 import { hold, spill, star } from '../shared/pictures';
 import { LOADS } from './loads';
 import { createMotionPlayer, isDarkTheme, type MotionPlayer } from '../shared/motionView';
-import { cssHex, defaultSide, FIGURE_MIN_MUSCLES, LIST_SHOWN, sessionColour, sessionColours, sessionLevel } from '../shared/sessionHeat';
+import { cssHex, FIGURE_MIN_MUSCLES, LIST_SHOWN, sessionColour, sessionColours, sessionLevel } from '../shared/sessionHeat';
 
 interface FinishSummary {
   minutes: number;
@@ -2103,9 +2103,8 @@ const joinNames = (names: string[]) => {
 };
 
 /**
- * The upright figure of this workout, shared with the guide (one WebGL context per view): null when there are fewer than three muscles
- * (the list says it all) or the browser has no WebGL; an empty box of the same size while another card is in view. It is coloured again only when the muscles or the theme change,
- * so turning it by hand (drag, or the arrow keys) is not undone by a redraw. It opens on the side that shows more of the work.
+ * The figure of this workout from the front and the back, shared with the guide (one WebGL context per view): null when there are fewer than three muscles
+ * (the list says it all) or the browser has no WebGL; an empty box of the same size while another card is in view. It is coloured again only when the muscles or the theme change.
  */
 function reportFigure(rows: MuscleRow[], top: number, dark: boolean): HTMLElement | null {
   if (rows.length < FIGURE_MIN_MUSCLES || motion === null) return null;
@@ -2114,8 +2113,7 @@ function reportFigure(rows: MuscleRow[], top: number, dark: boolean): HTMLElemen
   if (!motion) return null;
   const key = `report:${dark ? 'd' : 'l'}:${rows.map((m) => `${m.muscle}=${m.sets}`).join(',')}`;
   if (motionFor !== key) {
-    // The side is chosen from what is planned, so the figure does not turn around in the middle of the workout.
-    motion.showSession(sessionColours(rows, dark, top), state.finished ? 'Muscles worked in this workout' : 'Muscles worked so far', defaultSide(rows.map((m) => ({ muscle: m.muscle, sets: m.planned ?? m.sets }))));
+    motion.showSession(sessionColours(rows, dark, top), state.finished ? 'Muscles worked in this workout' : 'Muscles worked so far');
     motionFor = key;
   }
   return motion.element;
@@ -2167,7 +2165,7 @@ function musclesBlock(): Node | null {
           h('button', { type: 'button', className: 'link', 'data-key': 'muscles-more', 'aria-expanded': String(state.reportAll), onclick: () => ((state.reportAll = !state.reportAll), render()) }, state.reportAll ? 'Show less' : `+${rows.length - LIST_SHOWN} more`),
       ),
     ),
-    !!state.finished && h('p', { className: 'muted small' }, 'Working sets. A main muscle counts 1 a set, a helping one 0.5.'),
+    !!state.finished && h('p', { className: 'muted small' }, 'Working sets. Helping muscles count half.'),
   );
 }
 

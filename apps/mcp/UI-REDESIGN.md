@@ -29,13 +29,18 @@ A person who came from a Reel should recognise Fitwell inside the chat. Logging 
 
 | Moment | Picture | Text |
 |---|---|---|
-| Workout finished | On the floor, water spilled | Done. You may lie on the floor now. |
+| Workout finished, no new best | On the floor, water spilled | Done. You may lie on the floor now. |
+| Very first workout | Gold star on the chest | Day one. Nothing broke. |
+| No workout plan for the week | Asleep on the bench | I kept the bench warm. |
+| No meal plan for the week | Chef hat, empty pot | Nothing in the pot. |
+| Nobody to coach yet | Blowing a whistle | All whistle, no team. |
+| Shopping list done | Too many bags | You got everything. (Mind the carrot.) |
 | Milestone | Tape on the forehead | Held together by tape. Still counts. |
 | No friends yet | The missed high five | Nobody to miss a high five with. |
-| Loading (after 1 second only) | Tangled in the rope | Untangling your week… |
-| Could not open | Tripping over the kettlebell | That was me, not you. (then what happened and what to do) |
+| Loading (after 1 second only) | Tangled in the rope | The plain loading line, such as "Loading your week…" |
+| Could not open | Tripping over the kettlebell | (What happened and what to do.) I tripped over something. |
 | No plan, no list, no milestone yet | Phone upside down | Nothing here yet. I checked twice. |
-| New best | Tiny dumbbell, big face | Heavier than last time. Somehow. |
+| New best | A board overhead with the thing on it | That's about one panda. |
 
 ## Ideas that fit the concept
 
@@ -43,11 +48,17 @@ Nothing here needs an AI on the server: the words are picked by fixed rules from
 
 ### First: "What did I just lift?"
 
-After a new best, or on the finish card, the weight is shown as a real thing: the character holds a plank overhead with the object on it. "102.5 kg. That is about one panda." For a whole workout: "2,240 kg. That is about 9,000 burgers."
+On the finish card a new best is shown as a real thing: the character holds a plank overhead with the object on it. "105 kg. That's about one panda." That is the **only** picture of the finish card (decided by Andrey on 2026-12-29: one punchline, not three). Without a new best the character sits on the floor; after the very first workout there is a gold star. What everything weighs together is on the dashboard's Training card, for the chosen period: "137,865 kg. About 34 elephants."
 
 - **Where:** a short line in the place already kept free for "New best" while training (no picture, nothing moves). The full scene is on the finish card.
-- **Objects and weights in kg:** cat 5, watermelon 9, sack of potatoes 25, big dog 35, washing machine 75, panda 100, motorbike 190, piano 240, small old car 500, cow 650, hippo 1,500, elephant 4,000. Burger 0.2 and the burger cart only as an extra line. Looked up on 2026-12-29: car (Fiat 500 of 1957: 499), piano (about 240), hippo, elephant, dog (27 to 45), washing machine (61 to 92). Panda is from a weak source; cat, watermelon, motorbike and cow still need one.
-- **Rule for a match:** one object within 10%; else 2 to 12 of the same object within 5%; else one object within 15%; else no comparison at all. Tested from 10 to 300 kg in steps of 2.5: only 12.5, 42.5, 47.5, 117.5, 132.5 and 160 kg stay without one. From about 8,400 kg a workout total can miss too; add a bigger object later.
+- **Objects and weights in kg:** cat 5, watermelon 9, sack of potatoes 25, big dog 35, washing machine 75, panda 100, motorbike 190, piano 240, small old car 500, cow 700, hippo 1,500, elephant 4,000. The burger (0.2) is not used. Checked on 2026-12-29:
+  - panda: median of adults at the Chengdu base, females 103, males 115 ([Animals 2024](https://mdpi.com/2076-2615/14/24/3694)); females 70 to 100, males 85 to 125 ([San Diego Zoo](https://ielc.libguides.com/sdzg/factsheets/giantpanda/characteristics));
+  - cow: a mature Holstein about 700 ([Wikipedia](https://en.wikipedia.org/wiki/Dairy_cow)). Study figures between 636 and 738 came up in a search, but those pages could not be opened to check;
+  - watermelon: "medium" is 8.2 to 10.9 ([NC State](https://cucurbitbreeding.wordpress.ncsu.edu/watermelon-breeding/giant-watermelon-fruit)); shop melons are often smaller, the one in the picture is a big one;
+  - motorbike: a Honda CB400 Four weighs 179 dry ([Motorcycle Classics](https://www.motorcycleclassics.com/classic-japanese-motorcycles/honda-cb400-four)), so about 190 with fuel;
+  - cat: usually 3.6 to 5.4 ([PetMD](https://www.petmd.com/cat/general-health/average-weight-cats)), so 5 is at the upper end and the text says "a well-fed cat". With 4.5, common weights such as 15 and 20 kg would have no comparison;
+  - looked up earlier the same day: car (Fiat 500 of 1957: 499), piano (about 240), hippo, elephant, dog (27 to 45), washing machine (61 to 92).
+- **Rule for a match:** one object within 10%; else 2 to 12 of the same object within 5%; else one object within 15%; else no comparison at all. Tested from 10 to 300 kg in steps of 2.5: only 12.5, 42.5, 47.5, 117.5, 132.5 and 160 kg stay without one. For the total of a period only the big things count (car, cow, hippo, elephant), and from twelve elephants on it is simply as many elephants as it takes.
 - **Same workout, same object:** picked from the workout's id, so it does not change on reopening. A new best gets an object the person has not had yet, when one fits.
 - **Never:** compared with calories ("you earned a burger"), with the person's own weight, or used for bodyweight exercises, where the number would be their body weight.
 
@@ -69,9 +80,11 @@ After a new best, or on the finish card, the weight is shown as a real thing: th
 
 ## Steps, one PR each
 
+Steps 1 to 3 are built together (branch `claude/app-paper-accents`), except the record share card.
+
 1. **Accents:** `ui/shared/paper.css`, title badge, cards, tape, stamp, main button, chart colours, food colours. All views change together because they share the styles. Contrast test; update the tests that check colours.
 2. **Moments:** pictures and texts from the table, one shared `moment()` helper.
-3. **"What did I just lift?"** with the record share card.
+3. **"What did I just lift?"**. Still open: the record share card (the scene as a picture for Stories).
 4. **Full paper where Fitwell owns the page:** share card, sign-in and code pages, emails (colours only, email apps drop the rest), Mini App.
 5. **New screenshots** for the website, the directory images and the review notes.
 
@@ -95,7 +108,7 @@ Size: all 14 lifting scenes together 229 KB, four contact scenes 159 KB, the 14 
 
 - Share pictures use `toolkit/gym.jpg` by day and `toolkit/gym-night.jpg` by night. The four contact scenes are 1,350 to 1,760 px wide, so they stay sharp at Story size (1080 x 1920).
 - In Today and Shopping the text at the right of the title touches the edge of the view, today as well. Cause: `header:has(> button)` in `ui/shared/panel.css` also matches the hidden full-screen button and pulls the header 8 px outward. Use `:has(> button:not([hidden]))` in step 1.
-- The 3D body stands on a floor with its own fixed colours; match them to the new cards in step 1.
+- **The body is flat paper too** (decided 2026-12-29): no light or shade, no floor, one kraft colour with a thin pale edge around the body, the worked muscles as plain terracotta pieces with no outline. The workout card shows it from the front and the back beside each other, still. The exercise guides and the muscle map keep one body that moves and turns.
 - A normal `@font-face` is blocked under a strict sandbox without `font-src`, but a font added by script loads. Only relevant if B is ever used in a view.
 
 ## Not checked

@@ -1,8 +1,8 @@
 // The realistic male body of the exercise animation: a rigged model (made with MPFB, see ui/assets/README.md) posed from
 // the joint positions of the solvers. Each bone is aimed at where the solver puts the next joint, so the form
-// rules checked on the skeleton hold for the body too. The skin carries five attributes with per-vertex muscle weights,
+// rules checked on the skeleton hold for the body too. It is drawn as flat cut paper: no light, a pale edge around it. The skin carries five attributes with per-vertex muscle weights,
 // which the material uses to tint the muscle groups an exercise works. three.js code without a renderer, usable in Node.
-import { Bone, Color, Float32BufferAttribute, Group, Matrix4, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, Vector4 } from 'three';
+import { BackSide, Bone, Color, Float32BufferAttribute, Group, Matrix4, MeshBasicMaterial, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BAR_RADIUS, handsFor, standing, type Body, type Hands, type Skeleton } from '../../src/exercises/motion';
 import type { Palette } from './props';
@@ -10,77 +10,15 @@ import type { Palette } from './props';
 /** The library's muscle groups the body can show. The model divides them into parts ("heads", listed in the model itself); each vertex carries its two strongest. */
 export const BODY_MUSCLES = ['abdominals', 'abductors', 'adductors', 'biceps', 'calves', 'chest', 'forearms', 'glutes', 'hamstrings', 'lats', 'lower back', 'middle back', 'neck', 'quadriceps', 'shoulders', 'traps', 'triceps'];
 
-/**
- * Surface detail the model is too coarse to carry (its vertices are a centimetre apart): the grooves between muscles and
- * the six-pack, as a height field over the rest-pose position, in metres (negative is a groove). The fragment shader
- * turns its slope into a bump, so the detail is as fine as the screen and stays on the body as it moves.
- */
-const DEFINITION = `
-float groove(float d, float width) { return exp(-(d * d) / (width * width)); }
-float definition() {
-  vec3 r = vRest;
-  float a = abs(r.x);
-  float y = r.y;
-  float front = smoothstep(-0.1, 0.4, vRestN.z);
-  float back = smoothstep(0.1, -0.4, vRestN.z);
-  float h = 0.0;
-
-  // Chest: the pecs stand above a curved lower border that rises toward the arm; the breastbone and the collarbone are soft lines.
-  float border = 1.205 + 1.7 * a * a;
-  float pecs = front * smoothstep(0.0, 0.02, y - border) * smoothstep(1.43, 1.33, y) * smoothstep(0.2, 0.13, a) * smoothstep(0.0, 0.02, a);
-  h += 0.003 * pecs;
-  h -= 0.0013 * front * smoothstep(0.17, 0.12, a) * smoothstep(0.01, 0.03, a) * groove(y - border, 0.014);
-  h -= 0.0012 * front * smoothstep(1.2, 1.24, y) * smoothstep(1.42, 1.38, y) * groove(r.x, 0.012);
-  h -= 0.0008 * front * smoothstep(0.2, 0.15, a) * groove(y - (1.425 - 0.12 * a), 0.012);
-
-  // Abdomen: the straight muscle in blocks (a line down the middle, three cross lines that sag away from it, an edge on each
-  // side), and the diagonals of the ribs.
-  float rectus = front * smoothstep(0.1, 0.08, a) * smoothstep(0.96, 0.985, y) * smoothstep(1.2, 1.18, y);
-  h += 0.0012 * rectus;
-  float sag = 1.8 * a * a;
-  float rows = groove(y - (1.145 - sag), 0.011) + groove(y - (1.093 - sag), 0.011) + groove(y - (1.04 - sag), 0.011);
-  h -= 0.0011 * rectus * (groove(r.x, 0.011) + rows);
-  h -= 0.0008 * front * smoothstep(0.96, 0.99, y) * smoothstep(1.2, 1.18, y) * groove(a - 0.092, 0.014);
-  float ribs = front * smoothstep(0.2, 0.15, a) * smoothstep(0.1, 0.115, a) * smoothstep(1.1, 1.14, y) * smoothstep(1.225, 1.2, y);
-  h -= 0.0005 * ribs * (0.5 - 0.5 * cos(6.2832 * (y + 1.1 * a) / 0.034));
-
-  // Back: a soft line down the spine, the two ridges of the lower back, and the shoulder blades.
-  h -= 0.003 * back * smoothstep(0.95, 1.0, y) * smoothstep(1.44, 1.4, y) * groove(r.x, 0.012);
-  h += 0.003 * back * smoothstep(0.95, 0.99, y) * smoothstep(1.17, 1.13, y) * groove(a - 0.045, 0.018);
-  float blade = length(vec2((a - 0.115) / 0.06, (y - 1.3) / 0.08));
-  h -= 0.0018 * back * groove(blade - 1.0, 0.25);
-  h += 0.0025 * back * smoothstep(1.1, 0.7, blade);
-  // The lats, the trapezius and the muscles between the shoulder blades stand a little proud of each other.
-  h += 0.0022 * (back + 0.5 * (1.0 - back)) * smoothstep(0.3, 0.8, vSel.z);
-  // The line between the buttocks.
-  h -= 0.005 * back * smoothstep(0.3, 0.7, vSel.x) * groove(r.x, 0.009);
-  // The thigh: the lines between the quadriceps' heads in front, and between the hamstrings behind.
-  float thigh = 0.107 + 0.092 * (0.925 - y);
-  float thighSpan = smoothstep(0.5, 0.58, y) * smoothstep(0.86, 0.8, y);
-  h -= 0.003 * front * thighSpan * (groove(a - (thigh - 0.03), 0.01) + groove(a - (thigh + 0.034), 0.01));
-  h -= 0.003 * back * thighSpan * groove(a - thigh, 0.011);
-  // The two heads of the calf.
-  h -= 0.003 * back * smoothstep(0.3, 0.7, vSel.y) * groove(a - (0.146 + (0.5 - y) * 0.112), 0.009);
-  return h;
-}
-// 1 where a muscle weight is over the half-way line, with an edge as fine as the screen; and 1 on that line itself, about a pixel and a half wide.
+/** 1 where a muscle weight is over the half-way line, with an edge as fine as the screen: where the paper is cut. */
+const PIECES = `
 float inside(float x) {
   float fw = max(fwidth(x) * 1.2, 0.0001);
   return smoothstep(0.5 - fw, 0.5 + fw, x);
 }
-float outline(float x) {
-  return 1.0 - smoothstep(0.6, 1.8, abs(x - 0.5) / max(fwidth(x), 0.0001));
-}
-vec3 bumped(vec3 surfPos, vec3 surfNorm, vec2 dH) {
-  vec3 sx = dFdx(surfPos);
-  vec3 sy = dFdy(surfPos);
-  vec3 r1 = cross(sy, surfNorm);
-  vec3 r2 = cross(surfNorm, sx);
-  float det = dot(sx, r1);
-  vec3 grad = sign(det) * (dH.x * r1 + dH.y * r2);
-  return normalize(abs(det) * surfNorm - grad);
-}
 `;
+/** The paper edge around the body: its colour, how wide it is and how far it stands behind the skin (metres), so it shows around a limb but not in the face. */
+const EDGE = { colour: 0xfffdf8, width: 0.011, behind: 0.03 };
 
 export interface HumanBody {
   /** Add this to the scene. The body faces +x (the way the solvers' figure faces) and stands on y = 0. */
@@ -99,7 +37,7 @@ export interface HumanBody {
   hinge(limb: 'arm' | 'leg', side: 'L' | 'R', part: 'upper' | 'lower'): { x: number; y: number; z: number };
   setHighlight(primary: Iterable<string>, secondary: Iterable<string>): void;
   setHighlightVisible(on: boolean): void;
-  /** Colours each muscle group on its own (a heat map) instead of the one tint; null goes back to the tint. Groups not in the map keep the skin colour. */
+  /** Colours each muscle group on its own (a heat map) instead of the one tint, in at most four different colours; null goes back to the tint. Groups not in the map keep the skin colour. */
   setHeat(colours: Map<string, number> | null): void;
   /** The parts the model divides the muscles into, each with its muscle group. A head's name works wherever a group's does (`setHighlight`, `setHeat`). */
   heads: { name: string; group: string }[];
@@ -257,6 +195,7 @@ export async function loadHumanBody(glb: ArrayBuffer, palette: Palette): Promise
   if (heads.length > SLOTS) throw new Error('the body has more muscle heads than fit');
 
   // ----- the skin -----
+  // Cut paper: flat pieces with no light on them. The muscles are pieces of their own colour, with no outline.
   const tint = new Color(palette.tint);
   const uniforms = {
     /** Per head: 1 when it is a main or a helping muscle of the exercise. */
@@ -264,19 +203,18 @@ export async function loadHumanBody(glb: ArrayBuffer, palette: Palette): Promise
     uSec: { value: new Float32Array(heads.length) },
     uTint: { value: tint },
     uShow: { value: 1 },
-    /** 1 while an exercise's muscles are picked out, so the rest of the skin steps back. */
-    uMute: { value: 0 },
     uBreath: { value: 0 },
-    /** Per head: rgb, and in w whether it is coloured at all. */
-    uHeat: { value: heads.map(() => new Vector4()) },
+    /** Per head: which of the four colours it is cut from, or -1 for the plain paper. */
+    uSlot: { value: new Float32Array(heads.length).fill(-1) },
+    uPieces: { value: [new Color(), new Color(), new Color(), new Color()] },
     uHeatOn: { value: 0 },
   };
-  const material = new MeshStandardMaterial({ color: palette.body, roughness: 0.62, metalness: 0 });
+  // Breathing: the ribs, belly and flanks swell along their normals, most over the lower ribs.
+  const BREATHE = 'transformed += normal * uBreath * 0.006 * smoothstep(0.98, 1.1, restPosition.y) * (1.0 - smoothstep(1.28, 1.4, restPosition.y)) * (1.0 - smoothstep(0.16, 0.21, abs(restPosition.x)));';
+  const material = new MeshBasicMaterial({ color: palette.body });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     const n = heads.length;
-    // Which heads belong to the glutes, to the calves and to the back's big muscles: the surface detail draws their lines.
-    const mask = (groups: string[]) => `float[${n}](${heads.map((h) => (groups.includes(h.group) ? '1.0' : '0.0')).join(', ')})`;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -285,17 +223,10 @@ attribute vec4 _muscle;
 attribute vec3 restPosition;
 uniform float uPri[${n}];
 uniform float uSec[${n}];
-uniform vec4 uHeat[${n}];
+uniform float uSlot[${n}];
 uniform float uBreath;
-const float GLUTES[${n}] = ${mask(['glutes'])};
-const float CALVES[${n}] = ${mask(['calves'])};
-const float BACK[${n}] = ${mask(['lats', 'traps', 'middle back'])};
 varying vec2 vWorked;
-varying vec4 vHeat;
-varying float vSeam;
-varying vec3 vSel;
-varying vec3 vRest;
-varying vec3 vRestN;`,
+varying vec4 vPiece;`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -306,45 +237,50 @@ int head2 = int(floor(_muscle.z * ${SLOTS}.0));
 float w1 = _muscle.y;
 float w2 = _muscle.w;
 vWorked = vec2(clamp(w1 * uPri[head1] + w2 * uPri[head2], 0.0, 1.0), clamp(w1 * uSec[head1] + w2 * uSec[head2], 0.0, 1.0));
-// The heads' heat colours, premultiplied by whether the head is coloured.
-vHeat = w1 * vec4(uHeat[head1].rgb * uHeat[head1].w, uHeat[head1].w) + w2 * vec4(uHeat[head2].rgb * uHeat[head2].w, uHeat[head2].w);
-// Where two heads meet there is a groove.
-vSeam = min(w1, w2);
-vSel = vec3(w1 * GLUTES[head1] + w2 * GLUTES[head2], w1 * CALVES[head1] + w2 * CALVES[head2], w1 * BACK[head1] + w2 * BACK[head2]);
-vRest = restPosition;
-vRestN = normalize(normal);
-// Breathing: the ribs, belly and flanks swell along their normals, most over the lower ribs.
-transformed += normal * uBreath * 0.006 * smoothstep(0.98, 1.1, restPosition.y) * (1.0 - smoothstep(1.28, 1.4, restPosition.y)) * (1.0 - smoothstep(0.16, 0.21, abs(restPosition.x)));`,
+// How much of each colour is here; the fragment takes the largest, so two colours meet in a clean cut and never blend.
+const vec4 slots = vec4(0.0, 1.0, 2.0, 3.0);
+vPiece = w1 * vec4(equal(slots, vec4(uSlot[head1]))) + w2 * vec4(equal(slots, vec4(uSlot[head2])));
+${BREATHE}`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec3 uTint;\nuniform float uShow;\nuniform float uMute;\nuniform float uHeatOn;\nvarying vec2 vWorked;\nvarying vec4 vHeat;\nvarying float vSeam;\nvarying vec3 vSel;\nvarying vec3 vRest;\nvarying vec3 vRestN;\n${DEFINITION}`)
+      .replace('#include <common>', `#include <common>\nuniform vec3 uTint;\nuniform float uShow;\nuniform float uHeatOn;\nuniform vec3 uPieces[4];\nvarying vec2 vWorked;\nvarying vec4 vPiece;\n${PIECES}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-float relief = definition();
-diffuseColor.rgb *= 1.0 - clamp(-relief * 40.0, 0.0, 0.18);
-// Where two parts of the muscles meet, a faint line (in the colour only: the weights are too coarse to shape the surface with).
-diffuseColor.rgb *= 1.0 - 0.07 * smoothstep(0.3, 0.5, vSeam);
 if (uHeatOn > 0.5) {
-  diffuseColor.rgb = mix(diffuseColor.rgb, vHeat.rgb / max(vHeat.a, 0.001), inside(vHeat.a) * 0.82 * uShow);
-  diffuseColor.rgb *= 1.0 - 0.2 * outline(vHeat.a) * uShow;
+  float covered = dot(vPiece, vec4(1.0));
+  vec2 high = max(vPiece.xz, vPiece.yw);
+  float first = max(high.x, high.y);
+  vec3 piece = vPiece.x == first ? uPieces[0] : vPiece.y == first ? uPieces[1] : vPiece.z == first ? uPieces[2] : uPieces[3];
+  diffuseColor.rgb = mix(diffuseColor.rgb, piece, inside(covered) * uShow);
 } else {
-  // The muscles an exercise works: the main ones in the full tint, the helping ones clearly lighter, each with a fine darker
-  // edge. The rest of the skin goes a little grey while they are shown, so the tint is what the eye lands on.
+  // The muscles an exercise works: the main ones in the full tint, the helping ones clearly lighter.
   float main = inside(vWorked.x);
   float helping = inside(vWorked.y) * (1.0 - main);
-  float grey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grey) * 1.03, 0.35 * uMute * uShow);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uTint, (main * 0.88 + helping * 0.36) * uShow);
-  diffuseColor.rgb *= 1.0 - 0.22 * max(outline(vWorked.x), outline(vWorked.y) * (1.0 - main)) * uShow;
-  // Inside a lit muscle, a fine line where two of its parts meet (the heads of the quadriceps, the upper and lower chest).
-  diffuseColor.rgb *= 1.0 - 0.16 * smoothstep(0.32, 0.5, vSeam) * max(main, helping) * uShow;
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTint, (main + helping * 0.45) * uShow);
 }`,
-      )
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumped(-vViewPosition, normal, vec2(dFdx(relief), dFdy(relief)));');
+      );
   };
-  material.customProgramCacheKey = () => 'fitwell-human-body';
+  material.customProgramCacheKey = () => 'fitwell-paper-body';
   mesh.material = material;
+
+  // The paper edge: the same body, a little fatter and seen from its inside, so only its rim shows around the body and around a limb in front of it.
+  const edgeMaterial = new MeshBasicMaterial({ color: EDGE.colour, side: BackSide });
+  edgeMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uBreath = uniforms.uBreath;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 restPosition;\nuniform float uBreath;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${BREATHE}\ntransformed += normalize(normal) * ${EDGE.width};`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nmvPosition.z -= ${EDGE.behind};\ngl_Position = projectionMatrix * mvPosition;`);
+  };
+  edgeMaterial.customProgramCacheKey = () => 'fitwell-paper-edge';
+  const edge = new SkinnedMesh(mesh.geometry, edgeMaterial);
+  edge.position.copy(mesh.position);
+  edge.quaternion.copy(mesh.quaternion);
+  edge.scale.copy(mesh.scale);
+  edge.bind(mesh.skeleton, mesh.bindMatrix);
+  edge.frustumCulled = false;
+  mesh.parent!.add(edge);
   mesh.frustumCulled = false;
 
   const group = new Group();
@@ -650,7 +586,6 @@ if (uHeatOn > 0.5) {
     fill(first, uniforms.uPri.value);
     const second = [...secondary].filter((m) => !first.has(m));
     fill(second, uniforms.uSec.value);
-    uniforms.uMute.value = uniforms.uPri.value.some((x) => x > 0) || uniforms.uSec.value.some((x) => x > 0) ? 1 : 0;
   };
 
   update(standing(body));
@@ -684,16 +619,10 @@ if (uHeatOn > 0.5) {
     },
     setHeat(colours) {
       uniforms.uHeatOn.value = colours ? 1 : 0;
-      const c = new Color();
-      uniforms.uHeat.value.forEach((v, i) => {
-        // A colour for one head goes before its group's.
-        const hex = colours?.get(heads[i]!.name) ?? colours?.get(heads[i]!.group);
-        if (hex === undefined) v.set(0, 0, 0, 0);
-        else {
-          c.set(hex);
-          v.set(c.r, c.g, c.b, 1);
-        }
-      });
+      const pieces = [...new Set(colours?.values())].slice(0, uniforms.uPieces.value.length);
+      pieces.forEach((hex, i) => uniforms.uPieces.value[i]!.set(hex));
+      // A colour for one head goes before its group's.
+      heads.forEach((head, i) => (uniforms.uSlot.value[i] = pieces.indexOf(colours?.get(head.name) ?? colours?.get(head.group) ?? -1)));
     },
     setBreath(x) {
       uniforms.uBreath.value = x;

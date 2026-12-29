@@ -11,6 +11,7 @@
   --muted: var(--color-text-secondary, #6b655d);
   --border: var(--color-border-secondary, #ddd6cc);
   --accent: #b9532f; /* terracotta: the first series, meters, focus */
+  --kraft: #e3cfae; /* the paper body */
   --on-accent: #ffffff;
   --series-2: #76865c; /* sage */
   --series-3: #8f7236; /* ochre */
@@ -61,6 +62,7 @@
     --border: var(--color-border-secondary, #3a3733);
     --danger: var(--color-text-danger, #ff9d90);
     --accent: #ec9a76;
+    --kraft: #cdb692;
     --on-accent: #1f1d1a;
     --series-2: #a9ba8a;
     --series-3: #dcc07e;

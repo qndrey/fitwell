@@ -91,6 +91,7 @@ The views look like cut paper, as the website and the Reels do: a crooked title,
 
 - Colours: `ui/shared/tokens.css`. Shapes and small details: `ui/shared/paper.css`. `tests/ui-paper.test.ts` checks the contrast on the backgrounds of both apps.
 - Pictures: `ui/shared/moment.ts` puts one beside its words. `npx tsx scripts/paper-pictures.ts` makes the small files in `ui/assets/paper/` from large originals in `brand-assets/`, a local folder in the main checkout that is not in git; the small files are committed. It prints the sizes to put in `pictures.ts`, `paperIcons.ts`, `ui/workout/loads.ts` and `ui/dashboard/scenes.ts`. A view carries only the pictures it uses.
+- The body: `ui/shared/humanBody.ts` draws the 3D model flat, as one piece of kraft paper with the worked muscles in plain colours (at most four at a time). `showSession` in `ui/shared/motionView.ts` shows it from the front and the back, still, on the workout card; the guides and the muscle map keep one that moves and turns.
 - "What did I just lift?": `ui/shared/liftedAs.ts` finds what weighs about as much as a new best (finish card) or as everything in a period (dashboard). Fixed rules, no AI, and no comparison when nothing fits.
 
 ## Open sign-up and its limits

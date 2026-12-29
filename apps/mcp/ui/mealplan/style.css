@@ -8,7 +8,6 @@
 .row .who { font-weight: 600; overflow-wrap: anywhere; }
 .row .meta { color: var(--muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
 .row .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
-.done { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
 .day-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2); }
 .day-head h2 { margin: 0; }
 .day-head .past { color: var(--muted); font-weight: 400; }

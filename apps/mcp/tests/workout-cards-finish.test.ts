@@ -252,6 +252,22 @@ describe('Specs: Summary (A11)', () => {
     return card;
   };
 
+  it('has one picture and no more: a gold star on the first day, the weight of a new best, else the floor', async () => {
+    const pictures = (card: Locator) => card.locator('figure');
+    const first = await finishOn(lifted(100, 5), summaryWith({ first: true, exercises: [{ name: 'Squat', done: '2×5 @ 100 kg', personalRecord: RECORD }] }));
+    await pwExpect(first).toContainText('Day one. Nothing broke.');
+    await pwExpect(pictures(first)).toHaveCount(1);
+    const best = await finishOn(lifted(100, 5), summaryWith({ exercises: [{ name: 'Squat', done: '2×5 @ 100 kg', personalRecord: RECORD }] }));
+    await pwExpect(best).toContainText('That’s about one panda.');
+    await pwExpect(best).toContainText('Squat, 5 reps');
+    await pwExpect(pictures(best)).toHaveCount(1);
+    const plain = await finishOn(lifted(100, 5), summaryWith({}));
+    await pwExpect(plain).toContainText('Done. You may lie on the floor now.');
+    await pwExpect(pictures(plain)).toHaveCount(1);
+    // Nothing weighs about 132.5 kg: no comparison, so no board either.
+    await pwExpect(await finishOn(lifted(132.5, 5), summaryWith({ exercises: [{ name: 'Squat', done: '2×5 @ 132.5 kg', personalRecord: RECORD }] }))).toContainText('You may lie on the floor');
+  }, 60_000);
+
   it('an exercise line is in the one notation, with how it compares to last time when that can be read', async () => {
     const heavier = await finishOn(lifted(82.5, 5), summaryWith({}));
     await pwExpect(heavier).toContainText('Squat5, 5 × 82.5 kg');
@@ -286,7 +302,7 @@ describe('Specs: Summary (A11)', () => {
     const row = card.getByRole('button', { name: /^Squat,/ });
     await pwExpect(row).toContainText('5, 5 × 82.5 kg');
     await pwExpect(row).toContainText('New best · estimated 1RM: 96.3 kg (was 90)');
-    await pwExpect(card.getByText(/New best/)).toHaveCount(1);
+    await pwExpect(row.getByText(/New best/)).toHaveCount(1);
     await pwExpect(card.getByText('Squat', { exact: true })).toHaveCount(1);
   });
 

@@ -111,7 +111,7 @@ describe('dashboard cards: structure (AC3, AC5)', () => {
       const box = (await b.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
-      await pwExpect(b.locator('svg.icon')).toHaveAttribute('aria-hidden', 'true');
+      await pwExpect(b.locator('img.papericon')).toHaveAttribute('alt', ''); // decoration: the tab has its own name
     }
     await pwExpect(tabs.first()).toHaveAttribute('aria-label', 'Weight, 1 of 6');
     expect(await v.frame.locator('.strip').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);

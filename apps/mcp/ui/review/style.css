@@ -3,6 +3,7 @@
 @import '../shared/chart.css';
 @import '../shared/blocks.css';
 @import '../shared/controls.css';
+@import '../shared/paper.css';
 
 /* The dock: previous, this week, next, in the same place on every card (three columns like the player's rest buttons). */
 .dock.pager3 { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: var(--s2); }

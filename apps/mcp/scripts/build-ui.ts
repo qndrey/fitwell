@@ -1,16 +1,24 @@
 // A .gz file imported by a view is embedded as bytes (the views are single files and may not fetch anything).
 // Builds each view in ui/<name>/ (index.html + main.ts + style.css; ui/shared has code and styles views import, not a view) into one self-contained HTML string,
 // written as src/ui/generated/<name>.ts so the Worker, tests and tsc can import it. Run: npm run build:ui
-import { build } from 'esbuild';
+import { build, type Plugin } from 'esbuild';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const OUT = 'src/ui/generated';
+
+/** zod (it comes with the MCP Apps SDK) brings its error messages in some 60 languages, 190 KB in every view. No view shows one, and English is imported on its own. */
+const withoutZodLanguages: Plugin = {
+  name: 'without-zod-languages',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]zod[\\/]v4[\\/]locales[\\/]index\.js$/ }, () => ({ contents: 'export {};', loader: 'js' }));
+  },
+};
 mkdirSync(OUT, { recursive: true });
 
 for (const name of readdirSync('ui', { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join('ui', d.name, 'main.ts'))).map((d) => d.name)) {
   const dir = join('ui', name);
-  const js = await build({ entryPoints: [join(dir, 'main.ts')], bundle: true, format: 'esm', minify: true, target: 'es2022', write: false, legalComments: 'none', charset: 'utf8', loader: { '.gz': 'binary' } });
+  const js = await build({ entryPoints: [join(dir, 'main.ts')], bundle: true, format: 'esm', minify: true, target: 'es2022', write: false, legalComments: 'none', charset: 'utf8', loader: { '.gz': 'binary', '.webp': 'dataurl' }, plugins: [withoutZodLanguages] });
   const css = await build({ entryPoints: [join(dir, 'style.css')], bundle: true, minify: true, write: false, charset: 'utf8', loader: { '.css': 'css' } });
   const script = js.outputFiles[0]!.text.replace(/<\/script/gi, '<\\/script');
   const html = readFileSync(join(dir, 'index.html'), 'utf8')

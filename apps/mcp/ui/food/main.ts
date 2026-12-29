@@ -2,6 +2,7 @@ import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type 
 import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import { h } from '../shared/dom';
 import { icon, textButton } from '../shared/icons';
+import { tripped, waiting } from '../shared/moment';
 import { extrasLine, macroText, NO_LIMITS, subline, type ExtraKey } from './copy';
 
 interface Totals {
@@ -114,7 +115,7 @@ function moreStats(extras: Partial<Record<ExtraKey, number>>, goals: Logged['goa
 
 function draw() {
   if (!state) {
-    root.replaceChildren(error ? h('p', { className: 'error center' }, error) : h('p', { className: 'muted center' }, 'Loading…'));
+    root.replaceChildren(error ? tripped(error, undefined, false) : waiting('', 'Loading…'));
     return;
   }
   if (undo === 'done') {
@@ -167,7 +168,7 @@ function render() {
     draw();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    root.replaceChildren(h('p', { className: 'error center' }, 'The food summary could not be drawn.'));
+    root.replaceChildren(tripped('The food summary could not be drawn.', undefined, false));
     void app.sendLog({ level: 'error', data: `food draw failed: ${message}` }).catch(() => undefined);
   }
 }

@@ -86,6 +86,18 @@ describe('cards shell, through the dashboard', () => {
     expect(transforms.every((t) => t === '')).toBe(true);
   }, 60_000);
 
+  it('keeps the open card when the view gets wider or narrower (a phone turned, a sidebar opened)', async () => {
+    const v = await open();
+    const now = () => v.frame.locator('.track').evaluate((t) => { const e = t as unknown as { scrollLeft: number; clientWidth: number; ownerDocument: { querySelector(s: string): { textContent: string } } }; return `${e.ownerDocument.querySelector('.counter').textContent}, card ${Math.round((e.scrollLeft / e.clientWidth) * 100) / 100 + 1} in view`; });
+    await v.frame.getByRole('button', { name: /^Training, / }).click();
+    await pwExpect.poll(now).toBe('3 of 6, card 3 in view');
+    for (const width of [820, 320, 1000, 398]) {
+      await v.page.setViewportSize({ width, height: 900 });
+      await v.page.waitForTimeout(400);
+      expect(await now(), `${width} px wide`).toBe('3 of 6, card 3 in view');
+    }
+  }, 60_000);
+
   it('a card never scrolls inside: it is as tall as its content, at least the minimum height', async () => {
     const v = await open();
     await v.frame.locator('[data-key=next]').click();

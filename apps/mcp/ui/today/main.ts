@@ -4,6 +4,7 @@ import type { TodayMeal, TodayQuickAdd, TodayView } from '../../src/analytics/to
 import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
 import { textButton } from '../shared/icons';
+import { tripped, waiting } from '../shared/moment';
 import { hasChat } from '../shared/chat';
 import { scanCard } from './scan';
 
@@ -67,7 +68,7 @@ function meal(m: TodayMeal) {
     { className: 'row' },
     h('div', { className: 'grow' }, h('span', { className: 'who' }, cap(m.slot)), h('span', { className: 'meta' }, `${m.items.map((i) => i.name).join(', ')} · ${m.kcal} kcal`)),
     m.allLogged
-      ? h('span', { className: 'done' }, '✓ Logged')
+      ? h('span', { className: 'stamp' }, '✓ Logged')
       : textButton(null, 'Ate it', () => void act(key, 'today_eat_planned', { slot: m.slot }), { className: 'action', disabled: state.busy.has(key), label: `Log ${m.slot} as eaten` }),
   );
 }
@@ -85,7 +86,7 @@ function again(q: TodayQuickAdd) {
 function draw() {
   const t = state.today;
   if (!t) {
-    root.replaceChildren(h('p', { className: state.error ? 'error center' : 'muted center' }, state.error || 'Loading today…'));
+    root.replaceChildren(waiting(state.error, 'Loading today…'));
     return;
   }
   const done = t.training.doneToday;
@@ -152,7 +153,7 @@ function render() {
     draw();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    root.replaceChildren(h('p', { className: 'error center' }, 'Today could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('Today could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `today draw failed: ${message}` }).catch(() => undefined);
   }
 }

@@ -207,6 +207,15 @@ export class WorkoutData {
     return out;
   }
 
+  /** Whether nothing was finished before this workout: the person's very first one. */
+  async isFirst(w: { id: string; day: string; createdAt: number }): Promise<boolean> {
+    const earlier = await this.db
+      .prepare('SELECT 1 FROM workouts WHERE user_id = ? AND id <> ? AND finished_at IS NOT NULL AND (day < ? OR (day = ? AND created_at < ?)) LIMIT 1')
+      .bind(this.userId, w.id, w.day, w.day, w.createdAt)
+      .first();
+    return !earlier;
+  }
+
   // ---------- templates ----------
   /**
    * The newest finished cardio of each activity (a block of a strength workout or a logged cardio entry), from the last

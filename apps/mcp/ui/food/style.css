@@ -1,15 +1,6 @@
 @import '../shared/panel.css';
-/* Macro and limit colours: the food summary keeps its own greys next to the shared tokens. */
-:root {
-  --accent: #4a4743;
-  --protein: #3d3a36;
-  --carbs: #a8a29a;
-  --fat: #6e6962;
-  --limit: #1f1d1a;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { --accent: #d6d0c6; --protein: #f2efe9; --carbs: #8f897f; --fat: #bdb7ad; --limit: #f2efe9; }
-}
+/* The three macros, in the shared chart colours. Each has its name and its number, so colour is never the only sign. */
+:root { --protein: var(--accent); --carbs: var(--series-2); --fat: var(--series-3); --limit: var(--text); }
 
 .card { gap: var(--s3); }
 .top { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }

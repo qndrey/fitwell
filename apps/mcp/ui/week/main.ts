@@ -3,10 +3,14 @@ import type { WeekData } from '../../src/analytics/weekTypes';
 import { h, type Child } from '../shared/dom';
 import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import { icon } from '../shared/icons';
+import { moment, waiting } from '../shared/moment';
+import { bag, dumbbell, utensils } from '../shared/paperIcons';
+import { picture } from '../shared/picture';
+import { bench, chef, type Picture } from '../shared/pictures';
 import { hasChat } from '../shared/chat';
 
 type Tab = 'training' | 'meals' | 'shopping';
-const TABS: [Tab, string][] = [['training', 'Workouts'], ['meals', 'Meals'], ['shopping', 'Shopping']];
+const TABS: [Tab, string, Picture][] = [['training', 'Workouts', dumbbell], ['meals', 'Meals', utensils], ['shopping', 'Shopping', bag]];
 
 const state = { data: null as WeekData | null, tab: 'training' as Tab, busy: false, error: '', pastOpen: new Set<string>() };
 const root = document.getElementById('app')!;
@@ -68,8 +72,8 @@ function training(d: WeekData): Child[] {
     !program &&
       saved.length > 0 &&
       h('section', { className: 'card', 'aria-label': 'Saved workouts' }, h('h2', {}, 'Saved workouts'), ...saved.map((t) => h('div', { className: 'block' }, h('p', {}, h('strong', {}, t.name)), h('p', { className: 'muted small' }, t.exercises.join(' · ')), ask(`Start ${t.name}`, `Start my saved workout "${t.name}".`)))),
+    !program && saved.length === 0 && moment(bench, 'I kept the bench warm.', h('p', { className: 'muted' }, 'No workout plan yet.')),
     !program && ask('Plan my training week', 'Plan my training for this week.'),
-    !program && saved.length === 0 && h('p', { className: 'muted' }, 'No workout plan yet.'),
     !ahead && h(
       'section',
       { className: 'card', 'aria-label': 'Done this week' },
@@ -82,7 +86,7 @@ function training(d: WeekData): Child[] {
 
 function meals(d: WeekData): Child[] {
   const m = d.meals;
-  if (!m) return [h('p', { className: 'muted' }, 'No meal plan for this week.'), ask('Plan my meals', `Plan my meals for the week of ${d.weekStart}.`)];
+  if (!m) return [moment(chef, 'Nothing in the pot.', h('p', { className: 'muted' }, 'No meal plan for this week.')), ask('Plan my meals', `Plan my meals for the week of ${d.weekStart}.`)];
   return [
     // An allergy is a warning; a dislike is only worth knowing.
     ...m.warnings.map((w) => (w.startsWith('ALLERGY') ? h('p', { className: 'warning small', role: 'alert' }, w) : h('p', { className: 'muted small' }, w))),
@@ -122,7 +126,7 @@ function shopping(d: WeekData): Child[] {
 function draw() {
   const d = state.data;
   if (!d) {
-    root.replaceChildren(h('p', { className: state.error ? 'error center' : 'muted center' }, state.error || 'Loading your week…'));
+    root.replaceChildren(waiting(state.error, 'Loading your week…'));
     return;
   }
   const focus = document.activeElement?.getAttribute('data-key');
@@ -130,7 +134,11 @@ function draw() {
   const pressed = (label: string, on: boolean, key: string, onclick: () => void) => h('button', { type: 'button', className: 'quiet', 'aria-pressed': String(on), 'data-key': key, onclick }, label);
   const parts: Child[] = [
     h('header', {}, h('h1', {}, `Week of ${date(d.weekStart, { day: 'numeric', month: 'short' })}`), h('div', { className: 'choices', role: 'group', 'aria-label': 'Week' }, pressed('This week', d.weekStart === thisWeek, 'this-week', () => void switchWeek(thisWeek)), pressed('Next week', d.weekStart === next, 'next-week', () => void switchWeek(next)))),
-    h('div', { className: 'choices tabs', role: 'group', 'aria-label': 'Section' }, ...TABS.map(([tab, label]) => pressed(label, state.tab === tab, `tab-${tab}`, () => ((state.tab = tab), draw())))),
+    h('div', { className: 'choices tabs', role: 'group', 'aria-label': 'Section' }, ...TABS.map(([tab, label, paper]) => {
+      const button = pressed(label, state.tab === tab, `tab-${tab}`, () => ((state.tab = tab), draw()));
+      button.prepend(picture(paper, 'papericon'));
+      return button;
+    })),
     state.busy && h('p', { className: 'muted small', role: 'status' }, 'Loading…'),
     state.error && h('p', { className: 'error small', role: 'alert' }, state.error),
     ...(state.tab === 'training' ? training(d) : state.tab === 'meals' ? meals(d) : shopping(d)),

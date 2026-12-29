@@ -10,10 +10,10 @@ section { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
 .row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .row > span + span { flex: none; font-variant-numeric: tabular-nums; }
 .item { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 var(--s3); align-items: center; width: 100%; min-height: 44px; padding: var(--s1) 0; border-top: 1px solid var(--border); border-radius: 0; text-align: left; }
-.box { width: 20px; height: 20px; border: 1.5px solid var(--muted); border-radius: 5px; display: grid; place-items: center; }
+.box { width: 20px; height: 20px; border: 1.5px solid var(--muted); display: grid; place-items: center; }
 .box .icon { width: 14px; height: 14px; stroke-width: 2.5; }
 .item .what { overflow-wrap: anywhere; }
-.item[aria-checked='true'] .what { text-decoration: line-through; color: var(--muted); }
+.item[aria-checked='true'] .what { color: var(--muted); }
 .item .amount { font-weight: 600; white-space: nowrap; }
 .ask { justify-self: start; font-weight: 600; }
 

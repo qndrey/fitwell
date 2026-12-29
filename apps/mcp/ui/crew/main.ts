@@ -4,6 +4,9 @@ import type { CrewConsistency, CrewFeed, CrewPerson, CrewWorkout } from '../../s
 import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
 import { textButton } from '../shared/icons';
+import { moment, tripped, waiting } from '../shared/moment';
+import { team } from '../shared/pictures';
+import { taped } from '../shared/paper';
 
 const state = { feed: null as CrewFeed | null, error: '', busy: new Set<string>() };
 
@@ -47,13 +50,13 @@ async function kudos(w: CrewWorkout) {
 function draw() {
   const f = state.feed;
   if (!f) {
-    root.replaceChildren(h('p', { className: state.error ? 'error center' : 'muted center' }, state.error || 'Loading your crew…'));
+    root.replaceChildren(waiting(state.error, 'Loading your crew…'));
     return;
   }
   if (f.friends.length === 0) {
     root.replaceChildren(
       h('header', {}, h('h1', {}, 'Crew')),
-      h('section', { className: 'card empty' }, h('p', {}, 'No friend shares anything with you yet.'), h('p', { className: 'muted small' }, 'Ask your agent to connect with a friend by nickname. Each of you then chooses what to share, and only that shows here.')),
+      h('section', { className: 'card' }, moment(team, 'Nobody to miss a high five with.', h('p', {}, 'No friend shares anything with you yet.'), h('p', { className: 'muted small' }, 'Ask your agent to connect with a friend by nickname. Each of you then chooses what to share, and only that shows here.'))),
     );
     return;
   }
@@ -77,10 +80,10 @@ function draw() {
         : h(
             'ul',
             { className: 'feed' },
-            ...f.workouts.map((w) =>
+            ...f.workouts.map((w, i) =>
               h(
                 'li',
-                { className: 'workout' },
+                { className: `workout sheet${taped(i + 1)}` },
                 h('div', { className: 'top' }, h('span', { className: 'who' }, name(w.who)), h('span', { className: 'meta' }, fmtDay(w.day, f.from.slice(0, 4) !== f.to.slice(0, 4)))),
                 h('h3', {}, w.title),
                 line(w) ? h('p', { className: 'meta' }, line(w)) : null,
@@ -113,7 +116,7 @@ function render() {
     draw();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    root.replaceChildren(h('p', { className: 'error center' }, 'The crew feed could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('The crew feed could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `crew draw failed: ${message}` }).catch(() => undefined);
   }
 }

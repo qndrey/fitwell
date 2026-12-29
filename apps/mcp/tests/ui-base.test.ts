@@ -92,7 +92,7 @@ describe('base.css', () => {
   it('fills the primary, and makes Log set 52 px', async () => {
     const primary = await run<{ h: number; bg: string; weight: string }>(box('btn'));
     expect(primary.h).toBeGreaterThanOrEqual(44);
-    expect(primary.bg).toBe('rgb(90, 86, 80)');
+    expect(primary.bg).toBe('rgb(176, 79, 47)');
     expect(primary.weight).toBe('600');
     expect((await run<{ h: number }>(box('btn log'))).h).toBeGreaterThanOrEqual(52);
   });
@@ -117,6 +117,6 @@ describe('base.css', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     const primary = await run<{ bg: string }>(box('btn'));
     await page.emulateMedia({ colorScheme: 'light' });
-    expect(primary.bg).toBe('rgb(207, 201, 191)');
+    expect(primary.bg).toBe('rgb(236, 154, 118)');
   });
 });

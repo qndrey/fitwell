@@ -6,6 +6,7 @@ import { dayNum } from '../shared/chartMath';
 import { h } from '../shared/dom';
 import { hasChat } from '../shared/chat';
 import { icon, textButton } from '../shared/icons';
+import { tripped, waiting } from '../shared/moment';
 import { shortName } from '../shared/names';
 
 const PERIODS = [['90d', '90 days', 90], ['1y', '1 year', 365], ['All', 'All', 0]] as const;
@@ -43,7 +44,7 @@ function chart(l: LiftProgress, sessions: LiftProgress['sessions']) {
 function draw() {
   const l = state.lift;
   if (!l) {
-    root.replaceChildren(h('p', { className: state.error ? 'error center' : 'muted center' }, state.error || 'Loading your lift…'));
+    root.replaceChildren(waiting(state.error, 'Loading your lift…'));
     return;
   }
   const all = l.sessions;
@@ -107,7 +108,7 @@ function render() {
     draw();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    root.replaceChildren(h('p', { className: 'error center' }, 'The lift page could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('The lift page could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `lift draw failed: ${message}` }).catch(() => undefined);
   }
 }

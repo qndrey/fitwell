@@ -3,6 +3,8 @@ import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { ShoppingData } from '../../src/planning/shoppingTypes';
 import { h, type Child } from '../shared/dom';
 import { icon, iconButton, textButton } from '../shared/icons';
+import { moment, tripped, waiting } from '../shared/moment';
+import { bags, box } from '../shared/pictures';
 
 const state = { data: null as ShoppingData | null, hideDone: false, error: '' };
 
@@ -36,7 +38,7 @@ function itemRow(d: ShoppingData, item: ShoppingData['sections'][number]['items'
 function draw() {
   const d = state.data;
   if (!d) {
-    root.replaceChildren(h('h1', {}, 'Shopping list'), state.error ? h('p', { className: 'error center' }, state.error) : h('p', { className: 'muted center' }, 'Loading your list…'));
+    root.replaceChildren(h('header', {}, h('h1', {}, 'Shopping list')), waiting(state.error, 'Loading your list…'));
     return;
   }
   const { total, done } = counts(d);
@@ -56,7 +58,9 @@ function draw() {
     ),
     state.error && h('p', { className: 'error small', role: 'alert' }, state.error),
     ...sections.map((s) => h('section', { className: 'card list', 'aria-label': s.aisle }, h('h2', {}, s.aisle), h('div', { role: 'group', 'aria-label': s.aisle }, ...s.items.map((i) => itemRow(d, i))))),
-    total === 0 && h('p', { className: 'muted center' }, 'Nothing to buy for this plan.'),
+    total === 0 && h('div', { className: 'center' }, moment(box, 'I looked. Twice.', h('p', { className: 'muted' }, 'Nothing to buy for this plan.'))),
+    // Under the list, so the last tick moves nothing.
+    total > 0 && done === total && moment(bags, 'You got everything.', h('p', { className: 'muted small' }, `All ${total} items are ticked. Mind the carrot.`)),
     d.leftOut.length > 0 && h('p', { className: 'muted small' }, `Left out, you already have: ${d.leftOut.join(', ')}.`),
     ...d.notes.map((n) => h('p', { className: 'muted small' }, n)),
   ];
@@ -68,7 +72,7 @@ function render() {
     draw();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    root.replaceChildren(h('p', { className: 'error center' }, 'The list could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('The list could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `shopping draw failed: ${message}` }).catch(() => undefined);
   }
 }

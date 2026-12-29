@@ -75,7 +75,9 @@ describe('Specs: Record cue in the player', () => {
   it('shows a short text cue under the set list and announces it once with the log, for a beaten best', async () => {
     const { v, card } = await onCard(squat());
     await logAs(v, card, 6);
-    await pwExpect(cueOf(card)).toHaveText('New best: Most reps at 100 kg');
+    await pwExpect(cueOf(card)).toHaveText('New best: Most reps at 100 kg · about one panda');
+    // One line, whatever the comparison: a second one would push the buttons down. The announcement keeps to the facts.
+    expect((await cueOf(card).boundingBox())!.height).toBeLessThan(22);
     await pwExpect(v.frame.getByRole('status')).toHaveText(/^Logged 6 × 100 kg\. New best: Most reps at 100 kg\./);
   });
 

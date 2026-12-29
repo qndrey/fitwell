@@ -4,6 +4,7 @@ import type { MealPlanView, PlanDay, PlanMeal } from '../../src/analytics/mealPl
 import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
 import { textButton } from '../shared/icons';
+import { tripped, waiting } from '../shared/moment';
 import { hasChat } from '../shared/chat';
 
 type Open = { kind: 'meal'; index: number } | { kind: 'day'; day: string } | null;
@@ -73,7 +74,7 @@ function mealRow(plan: MealPlanView, d: PlanDay, m: PlanMeal) {
       { className: 'row' },
       h('div', { className: 'grow' }, h('span', { className: 'who' }, `${cap(m.slot)}: ${m.name}${m.servings !== null && m.servings !== 1 ? ` (${m.servings} servings)` : ''}`), h('span', { className: 'meta' }, `${n(m.kcal)} kcal · ${n(m.protein)} g protein${m.kind === 'estimate' ? ' · estimate' : ''}`), plan.household && m.memberKcal ? h('span', { className: 'meta' }, plan.household.members.map((x, k) => `${x.you ? 'You' : x.label} (${x.portion}): ${n(m.memberKcal![k]!)} kcal`).join(' · ')) : null),
       m.logged
-        ? h('span', { className: 'done' }, '✓ Logged')
+        ? h('span', { className: 'stamp' }, '✓ Logged')
         : h(
             'div',
             { className: 'acts' },
@@ -159,7 +160,7 @@ function dayCard(plan: MealPlanView, d: PlanDay) {
 function draw() {
   const p = state.plan;
   if (!p) {
-    root.replaceChildren(h('p', { className: state.error ? 'error center' : 'muted center' }, state.error || 'Loading the meal plan…'));
+    root.replaceChildren(waiting(state.error, 'Loading the meal plan…'));
     return;
   }
   const goals = [p.goals.kcal !== null ? `${n(p.goals.kcal)} kcal` : null, p.goals.proteinG !== null ? `${n(p.goals.proteinG)} g protein` : null].filter(Boolean).join(' · ');
@@ -188,7 +189,7 @@ function render() {
     draw();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    root.replaceChildren(h('p', { className: 'error center' }, 'The meal plan could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('The meal plan could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `meal plan draw failed: ${message}` }).catch(() => undefined);
   }
 }

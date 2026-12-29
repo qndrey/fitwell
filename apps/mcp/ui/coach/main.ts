@@ -4,6 +4,9 @@ import type { CoachRoster, RosterPerson, RosterTrainee } from '../../src/analyti
 import { fmtDay } from '../shared/chart';
 import { h } from '../shared/dom';
 import { textButton } from '../shared/icons';
+import { moment, tripped, waiting } from '../shared/moment';
+import { whistle } from '../shared/pictures';
+import { taped } from '../shared/paper';
 import { hasChat } from '../shared/chat';
 
 const state = { roster: null as CoachRoster | null, error: '' };
@@ -35,14 +38,15 @@ function program(t: RosterTrainee): Node | null {
   );
 }
 
-function card(t: RosterTrainee, today: string): Node {
+function card(t: RosterTrainee, today: string, i: number): Node {
+  const sheet = `trainee sheet${taped(i)}`;
   const crossYear = (d: string) => d.slice(0, 4) !== today.slice(0, 4);
   const head = h('div', { className: 'top' }, h('h3', {}, name(t.who)), h('span', { className: 'meta' }, t.status === 'pending' ? 'offer not answered yet' : `coaching since ${fmtDay(t.since, crossYear(t.since))}`));
-  if (t.status === 'pending') return h('li', { className: 'trainee' }, head, h('p', { className: 'meta' }, 'Nothing can be assigned until they accept.'));
+  if (t.status === 'pending') return h('li', { className: sheet }, head, h('p', { className: 'meta' }, 'Nothing can be assigned until they accept.'));
   const w = t.workouts;
   return h(
     'li',
-    { className: 'trainee' },
+    { className: sheet },
     head,
     w.assigned === 0
       ? h('p', { className: 'stat' }, 'No workout assigned in the last 4 weeks.')
@@ -68,20 +72,20 @@ function card(t: RosterTrainee, today: string): Node {
 function draw() {
   const r = state.roster;
   if (!r) {
-    root.replaceChildren(h('p', { className: state.error ? 'error center' : 'muted center' }, state.error || 'Loading your trainees…'));
+    root.replaceChildren(waiting(state.error, 'Loading your trainees…'));
     return;
   }
   if (r.trainees.length === 0) {
     root.replaceChildren(
       h('header', {}, h('h1', {}, 'Coaching')),
-      h('section', { className: 'card empty' }, h('p', {}, 'You are not coaching anyone yet.'), h('p', { className: 'muted small' }, 'Ask your agent to offer coaching to a friend. Nothing is assigned or shared until they accept, and they choose what you see.')),
+      h('section', { className: 'card' }, moment(whistle, 'All whistle, no team.', h('p', {}, 'You are not coaching anyone yet.'), h('p', { className: 'muted small' }, 'Ask your agent to offer coaching to a friend. Nothing is assigned or shared until they accept, and they choose what you see.'))),
     );
     return;
   }
   const parts: (Node | null)[] = [
     h('header', {}, h('h1', {}, 'Coaching'), h('span', { className: 'muted small' }, `${plural(r.trainees.length, 'trainee')} of ${r.limit}`)),
     state.error ? h('p', { className: 'error' }, state.error) : null,
-    h('ul', { className: 'trainees', 'aria-label': 'Trainees' }, ...r.trainees.map((t) => card(t, r.today))),
+    h('ul', { className: 'trainees', 'aria-label': 'Trainees' }, ...r.trainees.map((t, i) => card(t, r.today, i))),
     h('p', { className: 'muted small' }, 'Each trainee decides what you see. A number is only what they share.'),
   ];
   root.replaceChildren(...parts.filter((x): x is Node => x !== null));
@@ -92,7 +96,7 @@ function render() {
     draw();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    root.replaceChildren(h('p', { className: 'error center' }, 'Coaching could not be drawn.'), h('p', { className: 'muted small center' }, message));
+    root.replaceChildren(tripped('Coaching could not be drawn.', message));
     void app.sendLog({ level: 'error', data: `coach draw failed: ${message}` }).catch(() => undefined);
   }
 }

@@ -1,0 +1,64 @@
+// "What did I just lift?" (ui/shared/liftedAs.ts): a weight is only compared with something that really weighs about as much, and always with the same thing.
+import { describe, expect, it } from 'vitest';
+import { liftedAs, liftedInTotal, liftedText, THINGS } from '../ui/shared/liftedAs';
+
+const says = (kg: number) => { const l = liftedAs(kg); return l && liftedText(l); };
+
+describe('liftedAs', () => {
+  it('finds one thing that weighs about as much', () => {
+    expect(says(105)).toBe('one panda');
+    expect(says(20)).toBe('four well-fed cats');
+    expect(says(240)).toBe('one piano');
+    expect(says(1630)).toBe('one hippo');
+  });
+
+  it('counts several of the same when one does not fit, the fewest that do', () => {
+    expect(says(140)).toBe('four big dogs');
+    expect(says(50)).toBe('two sacks of potatoes');
+    expect(says(1675)).toBe('seven pianos');
+  });
+
+  it('says nothing rather than something that is wrong', () => {
+    for (const kg of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, 1, 132.5, 1e6]) expect(liftedAs(kg), String(kg)).toBeNull();
+  });
+
+  it('never strays more than 15 % from the real weight, or 5 % for several, and never counts past twelve', () => {
+    for (let kg = 1; kg <= 12000; kg += 0.5) {
+      const l = liftedAs(kg);
+      if (!l) continue;
+      expect(l.count).toBeGreaterThanOrEqual(1);
+      expect(l.count).toBeLessThanOrEqual(12);
+      const off = l.count === 1 ? Math.abs(kg - l.thing.kg) / l.thing.kg : Math.abs(kg - l.count * l.thing.kg) / kg;
+      expect(off, `${kg} kg as ${liftedText(l)}`).toBeLessThanOrEqual(l.count === 1 ? 0.15 : 0.05);
+    }
+  });
+
+  it('has something for most weights people lift', () => {
+    const plates = Array.from({ length: 117 }, (_, i) => 10 + i * 2.5); // 10 to 300 kg
+    expect(plates.filter((kg) => !liftedAs(kg)).length).toBeLessThanOrEqual(8);
+  });
+
+  it('gives every thing its words', () => {
+    expect(new Set(THINGS.map((t) => t.key)).size).toBe(THINGS.length);
+    for (const t of THINGS) expect(t.aside.endsWith('.'), t.key).toBe(true);
+  });
+});
+
+describe('liftedInTotal', () => {
+  const total = (kg: number) => { const l = liftedInTotal(kg); return l && liftedText(l); };
+
+  it('uses the big things, and any number of elephants', () => {
+    expect(total(1630)).toBe('one hippo');
+    expect(total(182_400)).toBe('46 elephants');
+    expect(total(5_000_000)).toBe('1,250 elephants');
+    expect(total(60)).toBeNull();
+  });
+
+  it('is never far off, and always finds something from 50 tonnes on', () => {
+    for (let kg = 400; kg <= 400_000; kg += 130) {
+      const l = liftedInTotal(kg);
+      if (kg >= 50_000) expect(l, String(kg)).not.toBeNull();
+      if (l) expect(Math.abs(kg - l.count * l.thing.kg) / kg, `${kg} kg`).toBeLessThanOrEqual(0.18);
+    }
+  });
+});

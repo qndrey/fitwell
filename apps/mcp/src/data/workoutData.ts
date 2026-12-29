@@ -207,13 +207,13 @@ export class WorkoutData {
     return out;
   }
 
-  /** Whether nothing was finished before this workout: the person's very first one. */
-  async isFirst(w: { id: string; day: string; createdAt: number }): Promise<boolean> {
+  /** The day of the last workout of any kind finished before this one; null when this is the person's very first. */
+  async previousDay(w: { id: string; day: string; createdAt: number }): Promise<string | null> {
     const earlier = await this.db
-      .prepare('SELECT 1 FROM workouts WHERE user_id = ? AND id <> ? AND finished_at IS NOT NULL AND (day < ? OR (day = ? AND created_at < ?)) LIMIT 1')
+      .prepare('SELECT day FROM workouts WHERE user_id = ? AND id <> ? AND finished_at IS NOT NULL AND (day < ? OR (day = ? AND created_at < ?)) ORDER BY day DESC LIMIT 1')
       .bind(this.userId, w.id, w.day, w.day, w.createdAt)
-      .first();
-    return !earlier;
+      .first<{ day: string }>();
+    return earlier?.day ?? null;
   }
 
   // ---------- templates ----------

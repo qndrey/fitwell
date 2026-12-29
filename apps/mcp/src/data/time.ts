@@ -9,6 +9,16 @@ export function todayIn(timeZone: string, now: Date = new Date()): Day {
   }
 }
 
+/** Minutes after midnight at that moment on the person's own clock. */
+export function minuteOfDay(timeZone: string, now: Date): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+    return Number(parts.find((p) => p.type === 'hour')!.value) * 60 + Number(parts.find((p) => p.type === 'minute')!.value);
+  } catch {
+    return now.getUTCHours() * 60 + now.getUTCMinutes();
+  }
+}
+
 export function isTimeZone(tz: string): boolean {
   try {
     new Intl.DateTimeFormat('en', { timeZone: tz });
@@ -20,12 +30,6 @@ export function isTimeZone(tz: string): boolean {
 
 /** The meal for the local time of day: before 10:30 breakfast, before 15:00 lunch, before 21:00 dinner, else snacks. */
 export function slotAt(timeZone: string, now: Date = new Date()): 'breakfast' | 'lunch' | 'dinner' | 'snacks' {
-  let hm = now.getUTCHours() * 60 + now.getUTCMinutes();
-  try {
-    const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
-    hm = Number(parts.find((p) => p.type === 'hour')!.value) * 60 + Number(parts.find((p) => p.type === 'minute')!.value);
-  } catch {
-    /* unknown zone: UTC */
-  }
+  const hm = minuteOfDay(timeZone, now);
   return hm < 630 ? 'breakfast' : hm < 900 ? 'lunch' : hm < 1260 ? 'dinner' : 'snacks';
 }

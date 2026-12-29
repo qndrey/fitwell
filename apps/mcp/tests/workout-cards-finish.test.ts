@@ -261,6 +261,11 @@ describe('Specs: Summary (A11)', () => {
     await pwExpect(best).toContainText('That’s about one panda.');
     await pwExpect(best).toContainText('Squat, 5 reps');
     await pwExpect(pictures(best)).toHaveCount(1);
+    const back = await finishOn(lifted(100, 5), summaryWith({ back: true }));
+    await pwExpect(back).toContainText('Look who’s back. The bench saved your spot.');
+    await pwExpect(pictures(back)).toHaveCount(1);
+    // A new best on the way back is the better news.
+    await pwExpect(await finishOn(lifted(100, 5), summaryWith({ back: true, exercises: [{ name: 'Squat', done: '2×5 @ 100 kg', personalRecord: RECORD }] }))).toContainText('one panda');
     const plain = await finishOn(lifted(100, 5), summaryWith({}));
     await pwExpect(plain).toContainText('Done. You may lie on the floor now.');
     await pwExpect(pictures(plain)).toHaveCount(1);

@@ -1,6 +1,6 @@
 import { ACTIVITIES, SESSION_CATEGORIES } from '@fitwell/core/data/activities';
 import { loadExercises, plainFirst, prepareExercises, searchExercises, substitutes, type Exercise } from '@fitwell/core/data/exercises';
-import { addDays, isDay } from '@fitwell/core/domain/dates';
+import { addDays, dayDiff, isDay } from '@fitwell/core/domain/dates';
 import { muscleCredit } from '../analytics/muscles';
 import { estimateKcal } from '@fitwell/core/domain/met';
 import { STANDARD_GYM, warmupRamp, type Gym } from '@fitwell/core/domain/plates';
@@ -119,6 +119,8 @@ function summarizeWorkout(w: Workout) {
 
 /** How long after it ran out a rest is still reported, so a reload right then can show "Rest over". */
 const REST_GRACE_MS = 3000;
+/** A workout after this many days without any is a welcome back on the finish card. */
+const BACK_AFTER_DAYS = 14;
 /** The rest to resume, by the server's clock: none once finished or when it ended more than the grace period ago. */
 function restOf(w: Workout): PlannedRest | undefined {
   if (!w.rest || w.finishedAt !== null) return undefined;
@@ -379,7 +381,8 @@ export async function registerWorkoutTools(server: McpServer, deps: WorkoutDeps)
     });
     const minutes = Math.round(((w.finishedAt ?? Date.now()) - (w.startedAt ?? w.createdAt)) / 60000);
     const cardio = w.cardioBlocks.filter((b) => b.done).map(cardioLine);
-    return { workoutId: w.id, name: w.name, day: w.day, minutes, volumeKg: Math.round(volumeKg), exercises, ...(cardio.length ? { cardio } : {}), ...((await workouts.isFirst(w)) ? { first: true } : {}), ...(await muscleReport(w)) };
+    const before = await workouts.previousDay(w);
+    return { workoutId: w.id, name: w.name, day: w.day, minutes, volumeKg: Math.round(volumeKg), exercises, ...(cardio.length ? { cardio } : {}), ...(before === null ? { first: true } : dayDiff(before, w.day) >= BACK_AFTER_DAYS ? { back: true } : {}), ...(await muscleReport(w)) };
   }
 
   /** Small muscle groups that other lifts train anyway: never suggested as "due". */

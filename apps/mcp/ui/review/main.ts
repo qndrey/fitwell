@@ -10,7 +10,8 @@ import { notesCard } from '../shared/notes';
 import { icon, type IconName } from '../shared/icons';
 import { tripped, waiting } from '../shared/moment';
 import { bars, calendar, dumbbell, heartPulse, lightbulb, utensils } from '../shared/paperIcons';
-import type { Picture } from '../shared/pictures';
+import { picture } from '../shared/picture';
+import { trophy, type Picture } from '../shared/pictures';
 import { addDays, CONFIDENCE_WORD, gain, mondayOf, monthTitle, shortName, weekTitle } from './copy';
 
 type CardKey = 'week' | 'food' | 'training' | 'muscles' | 'body' | 'consider';
@@ -60,9 +61,18 @@ function weekCard(r: WeekReview): Built {
   return {
     key: 'week',
     name,
-    body: [heading(name), strip, caption(join(WORKOUT_KEY, n.goals.kcal ? `dashed: calorie goal ${num(n.goals.kcal)}` : null)), r.highlights.length > 0 && subhead('Went well'), ...r.highlights.slice(0, 3).map((x) => h('p', { className: 'hline' }, x))],
+    body: [heading(name), strip, caption(join(WORKOUT_KEY, n.goals.kcal ? `dashed: calorie goal ${num(n.goals.kcal)}` : null)), r.highlights.length > 0 && subhead('Went well'), ...r.highlights.slice(0, 3).map((x) => h('p', { className: 'hline' }, x)), r.award && awardBlock(r.award)],
   };
 }
+
+/** One useless fact about a finished period, at the end of its first card: nothing to do with it but smile. */
+const awardBlock = (a: NonNullable<WeekReview['award']>): Child =>
+  h(
+    'figure',
+    { className: 'award' },
+    picture(trophy),
+    h('figcaption', {}, h('p', { className: 'label' }, 'Silly award'), h('p', { className: 'title' }, a.title), h('p', {}, a.detail), h('p', { className: 'muted small' }, a.remark)),
+  );
 
 /** The written note about this subject, under its numbers. */
 const noteOn = (name: string, note: WeekReview['notes']['training'], period: WeekReview['period']): Child[] => [subhead(name), ...notesCard(name, note, period).slice(1)];

@@ -13,3 +13,9 @@
 
 /* the dock sits flush with the card's bottom edge */
 .pcard { padding-bottom: 0; }
+/* The silly award: the trophy with the broken handle, and what it is for. */
+.award { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s3); margin: var(--s3) 0 var(--s2); }
+.award img { width: 72px; height: 72px; }
+.award figcaption { display: grid; justify-items: start; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.award .label { padding: 2px 9px; border-radius: 2px 4px 3px 2px; background: var(--strip); color: var(--on-strip); font-size: var(--fs-small); font-weight: 700; transform: rotate(-2deg); }
+.award .title { margin-top: 2px; font-size: 19px; font-weight: 700; line-height: 1.2; }

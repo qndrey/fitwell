@@ -25,6 +25,8 @@ const PICTURES: { name: string; src: string; h: number; person?: boolean; out?: 
   me('chef', 'objects/chef.png', 370),
   me('bench', 'objects/bench.png', 270),
   me('star', 'objects/star.png', 370),
+  me('door', 'objects/door.png', 370),
+  { name: 'trophy', src: 'objects/k-trophy.png', h: 150 },
   { name: 'team', src: 'poses/team.png', h: 330 },
   me('hold', 'objects/hold.png', 380),
   ...['cat', 'watermelon', 'potatoes', 'dog', 'washer', 'panda', 'motorbike', 'piano', 'car', 'cow', 'hippo', 'elephant'].map((n) => ({ name: `o-${n}`, src: `objects/${n}.png`, h: 170 })),

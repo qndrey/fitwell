@@ -551,9 +551,10 @@ const ALL: Post[] = [
     answer:
       "On 29 December 2026 fitwell.fyi got a new look made of cut paper, a shorter home page, and new Help and Roadmap pages. The app inside ChatGPT and Claude, your account and your data did not change.",
     body: [
-      { t: "p", text: "The old website was tidy, polite and looked like every other website. The new one has a paper gym, headlines that hang a little crooked, and me, in paper, carrying a cow. No real scissors were involved, and no real cow." },
+      { t: "p", text: "The old website was tidy, polite and looked like every other website. The new one has a paper gym, headlines that hang a little crooked, and me, in paper, carrying a cow. No real scissors were involved, and no real cow: the paper pictures are AI-generated." },
       { t: "h2", text: "Why paper" },
-      { t: "p", text: "Fitwell is made by one person, not by a company. It may as well look like it. So the tape is visible, the strips are not quite straight and the paper person trips over a kettlebell. The numbers, the buttons and the privacy text are still perfectly straight." },
+      { t: "p", text: "I am a single developer. There is no company behind Fitwell, no design team and no marketing department, and the website may as well look like it. The tape is visible, the strips are not quite straight and the paper person trips over a kettlebell. The numbers, the buttons and the privacy text are still perfectly straight." },
+      { t: "p", text: "It is also why the pictures come from an AI image generator: one developer can build a workout player, but not a whole paper gym. The screens on the site are real screenshots of the app with made-up data, and the voice in the film is really mine." },
       { t: "h2", text: "What moved" },
       { t: "ul", items: [
         "Adding Fitwell is now the first thing on the home page. It used to be most of the way down.",

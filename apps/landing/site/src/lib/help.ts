@@ -4,6 +4,10 @@ export type Question = { q: string; a: string | string[] };
 
 export const FAQS: Question[] = [
   {
+    q: "Is Fitwell free?",
+    a: "Yes, right now it is. You only need your own Claude or ChatGPT account. The servers cost me money, so if a lot more people join, I may have to ask for something to cover them. If that happens, I'll tell you before anything changes.",
+  },
+  {
     q: "Is this medical advice?",
     a: "No. Calories, burn and macros are estimates to help you plan. Talk to a doctor or dietitian for medical questions.",
   },

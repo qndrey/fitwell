@@ -24,7 +24,7 @@ const SUPPORT: { name: string; kind: string; url: string }[] = [
 const supportLinks = SUPPORT.filter((s) => s.url !== "");
 
 // The questions most people have before they join; the Help page has all of them.
-const HOME_QUESTIONS = ["Is this medical advice?", "Can I rely on the allergy checks?", "Where does the food data come from?", "What can my friends see?", "Will Fitwell email me?", "Which devices does it work on?"];
+const HOME_QUESTIONS = ["Is Fitwell free?", "Is this medical advice?", "Can I rely on the allergy checks?", "Where does the food data come from?", "What can my friends see?", "Will Fitwell email me?", "Which devices does it work on?"];
 const homeFaqs = FAQS.filter((f) => HOME_QUESTIONS.includes(f.q));
 
 export const Route = createFileRoute("/")({
@@ -367,8 +367,8 @@ function Index() {
             <Strips lines={[{ text: "Good questions" }]} />
           </div>
           <div className="mt-9 grid items-start gap-3 md:grid-cols-2 md:gap-x-6">
-            <Questions items={homeFaqs.slice(0, 3)} />
-            <Questions items={homeFaqs.slice(3)} />
+            <Questions items={homeFaqs.slice(0, 4)} />
+            <Questions items={homeFaqs.slice(4)} />
           </div>
           <p className="mt-7 text-lg font-semibold">
             Something else, or something broken?{" "}

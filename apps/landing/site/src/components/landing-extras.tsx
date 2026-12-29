@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ArrowUp } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUp, Menu, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Footer } from "@/components/site-footer";
@@ -42,13 +42,62 @@ const NAV = [
   { href: "/help", label: "Help" },
 ];
 
+/** The same links behind a button on screens too narrow for the row. A `details`, so it also opens before the scripts have loaded or without them. */
+function SmallMenu({ page }: { page: string }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const close = () => menu.current?.removeAttribute("open");
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      if (!menu.current?.contains(e.target as Node)) close();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !menu.current?.open) return;
+      close();
+      menu.current.querySelector("summary")?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
+  return (
+    <details ref={menu} className="group md:hidden">
+      <summary aria-label="Menu" className="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-lg hover:bg-muted [&::-webkit-details-marker]:hidden">
+        <Menu className="size-5 group-open:hidden" aria-hidden />
+        <X className="hidden size-5 group-open:block" aria-hidden />
+      </summary>
+      <nav aria-label="Pages" className="sheet absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl p-2">
+        <ul>
+          {NAV.map((n) => (
+            <li key={n.href}>
+              <a
+                href={n.href}
+                onClick={close}
+                aria-current={page === n.href ? "page" : undefined}
+                className={cn("flex min-h-12 items-center rounded-lg px-3 text-lg font-bold underline-offset-4 hover:bg-muted", page === n.href && "underline decoration-2")}
+              >
+                {n.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-1 border-t pt-1">
+          <ThemeToggle labelled />
+        </div>
+      </nav>
+    </details>
+  );
+}
+
 function SiteHeader({ page }: { page: string }) {
   return (
     <header className="pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:px-6">
-      <div className="sheet pointer-events-auto mx-auto flex max-w-6xl items-center gap-2 rounded-2xl py-2 pl-3 pr-2 sm:pl-4">
+      <div className="sheet pointer-events-auto relative mx-auto flex max-w-6xl items-center gap-2 rounded-2xl py-2 pl-3 pr-2 sm:pl-4">
         <a href="/#top" className="mr-auto flex min-h-11 items-center gap-2.5 text-xl font-extrabold tracking-tight">
           <img src="/icon-512.png" alt="" width={32} height={32} className="size-8 rounded-[22%]" />
-          <span>Fitwell</span>
+          <span className="max-[359px]:sr-only">Fitwell</span>
         </a>
         <nav aria-label="Pages" className="hidden md:block">
           <ul className="flex items-center gap-1">
@@ -65,10 +114,13 @@ function SiteHeader({ page }: { page: string }) {
             ))}
           </ul>
         </nav>
-        <ThemeToggle />
+        <div className="hidden md:block">
+          <ThemeToggle />
+        </div>
         <a href="/#join" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-xl bg-primary px-4 font-bold text-primary-foreground hover:opacity-90">
           Add Fitwell
         </a>
+        <SmallMenu page={page} />
       </div>
     </header>
   );

@@ -56,11 +56,11 @@ const PAGE_SETUP = (prompt: string) => `
 (() => {
   const style = document.createElement('style');
   style.textContent = '@keyframes tap{from{transform:translate(-50%,-50%) scale(.3);opacity:.55}to{transform:translate(-50%,-50%) scale(1.5);opacity:0}}'
-    + '.tap{position:fixed;width:44px;height:44px;border-radius:50%;background:#d9822b;pointer-events:none;z-index:9;animation:tap .55s ease-out forwards}'
+    + '.tap{position:fixed;width:44px;height:44px;border-radius:50%;background:#1f1d1a;pointer-events:none;z-index:9;animation:tap .55s ease-out forwards}'
     + 'html{zoom:${SCALE}} body{padding:${BAR}px 0 0!important;margin:0!important;display:block!important;background:#faf8f5!important}'
     + 'iframe{border:0!important;border-radius:0!important;max-width:none!important;width:${WIDTH}px!important;height:${HEIGHT}px!important;display:block} body>p,ol{display:none!important}'
     + '#prompt{position:fixed;top:0;left:0;right:0;height:${BAR}px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;background:#f1ede7;border-bottom:1px solid #ddd6cc;font:15px/1.3 system-ui,-apple-system,sans-serif;color:#1f1d1a}'
-    + '#prompt span{background:#5a5650;color:#faf8f5;border-radius:16px;padding:8px 14px;max-width:100%}';
+    + '#prompt span{background:#b9532f;color:#fffdf8;font-weight:600;border-radius:16px 16px 4px 16px;padding:8px 14px;max-width:100%}';
   document.head.append(style);
   const bar = document.createElement('div');
   bar.id = 'prompt';
@@ -132,7 +132,9 @@ const SCENES: Scene[] = [
       await d.beat(1500);
       backdate(45);
       await d.tapAny([/^Finish workout$/]);
-      await d.beat(3500);
+      await d.beat(4200); // what was lifted, as something to picture
+      await d.card.locator('.report').evaluate((el) => (el as unknown as { scrollIntoView(o: object): void }).scrollIntoView({ block: 'center', behavior: 'smooth' }));
+      await d.beat(3200); // the muscles, front and back
     },
   },
   {

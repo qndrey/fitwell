@@ -283,11 +283,12 @@ export function createCardPager(opts: CardPagerOptions): CardPager {
 
   /**
    * The view was resized while nobody scrolls: the open card stays the open one. A browser does this itself for one change of width, but when the size jumps
-   * twice within a frame it leaves the scroll position of the size in between, which shows another card. A swipe under way is left alone.
+   * twice within a frame it leaves the scroll position of the size in between, which shows another card.
+   * On the way to a card that was asked for (a tab, an arrow), it goes straight there. A swipe by hand is left alone.
    */
   function keepCard() {
-    if (scrolling || pointerDown) return;
-    const left = pos() * track.clientWidth;
+    if (pointerDown || (scrolling && scrollTarget < 0)) return;
+    const left = (scrollTarget < 0 ? pos() : scrollTarget) * track.clientWidth;
     if (Math.abs(track.scrollLeft - left) > 1) track.scrollTo({ left, behavior: 'instant' });
   }
 
@@ -349,7 +350,8 @@ export function createCardPager(opts: CardPagerOptions): CardPager {
     }
     scrollTarget = target;
     previewPos(target);
-    cards[target]!.parentElement!.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
+    // Only the track, and only sideways: `scrollIntoView` also scrolled the page down in a frame shorter than the card, past the title and the tabs.
+    track.scrollTo({ left: target * track.clientWidth, behavior: scrollBehavior() });
   }
 
   const onKey = (e: KeyboardEvent) => {

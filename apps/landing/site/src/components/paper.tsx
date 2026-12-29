@@ -20,7 +20,7 @@ const CUTOUTS = {
   trip: [538, 760],
   spill: [508, 520],
 } as const;
-const SCREENS = { results: [640, 1479], swap: [640, 1315], food: [640, 708], dashboard: [640, 1473], crew: [720, 520], coach: [720, 520], household: [720, 520] } as const;
+const SCREENS = { results: [640, 1476], swap: [640, 1322], food: [640, 708], dashboard: [640, 1473], crew: [720, 520], coach: [720, 520], household: [720, 520] } as const;
 
 /** The size step for lines of this length: a strip never wraps, its letters shrink with the column instead (see .strips in styles.css). */
 export function fitFor(texts: string[]) {

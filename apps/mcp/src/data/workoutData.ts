@@ -207,6 +207,15 @@ export class WorkoutData {
     return out;
   }
 
+  /** Every finished strength workout, oldest first, with only what was lifted. */
+  async lifted(): Promise<{ day: string; exercises: StoredExercise[] }[]> {
+    const { results } = await this.db
+      .prepare("SELECT day, exercises FROM workouts WHERE user_id = ? AND type = 'strength' AND finished_at IS NOT NULL ORDER BY day, created_at")
+      .bind(this.userId)
+      .all<Row>();
+    return results.map((r) => ({ day: r.day as string, exercises: parse<StoredExercise[]>(r.exercises, []) }));
+  }
+
   /** The day of the last workout of any kind finished before this one; null when this is the person's very first. */
   async previousDay(w: { id: string; day: string; createdAt: number }): Promise<string | null> {
     const earlier = await this.db

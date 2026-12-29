@@ -73,7 +73,7 @@ describe('the paper pictures', () => {
 
   it('are declared with their real size, so nothing jumps when they load, and every file is used', () => {
     const used: string[] = [];
-    for (const f of ['shared/pictures.ts', 'shared/paperIcons.ts', 'workout/loads.ts', 'dashboard/scenes.ts']) {
+    for (const f of ['shared/pictures.ts', 'shared/paperIcons.ts', 'workout/loads.ts', 'dashboard/scenes.ts', 'dashboard/stickers.ts']) {
       const code = readFileSync(join(UI, f), 'utf8');
       const files = new Map([...code.matchAll(/import (\w+) from '\.\.\/assets\/paper\/([\w-]+\.webp)'/g)].map((m) => [m[1]!, m[2]!]));
       const sizes = [...code.matchAll(/\{ src: (\w+), w: (\d+), h: (\d+) \}/g)];
@@ -81,7 +81,7 @@ describe('the paper pictures', () => {
       for (const [, name, w, h] of sizes) expect([Number(w), Number(h)], files.get(name!)).toEqual(size(files.get(name!)!));
       used.push(...files.values());
     }
-    expect(used.sort()).toEqual(readdirSync(join(UI, 'assets/paper')).sort());
+    expect([...new Set(used)].sort()).toEqual(readdirSync(join(UI, 'assets/paper')).sort());
   });
 
   it('are decoration: no alt text, and no jokes on the goal weight or the food log', () => {

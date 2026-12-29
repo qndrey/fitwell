@@ -126,7 +126,7 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerShoppingTools(server, { off: deps.off, data, plans, households });
   registerCookTools(server, { off: deps.off, data, plans });
   registerImportTools(server, { db: deps.db, userId: deps.user.id, publicUrl: deps.publicUrl });
-  registerDashboardTools(server, { data, workouts, body });
+  registerDashboardTools(server, { data, workouts, body, achievements });
   registerMuscleTools(server, { data, workouts });
   await registerLiftTools(server, { data, workouts });
   registerReviewTools(server, { data, workouts, body, plans, notes: reviewNotes });

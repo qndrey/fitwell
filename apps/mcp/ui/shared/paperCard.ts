@@ -83,6 +83,27 @@ export function drawStrip(ctx: CanvasRenderingContext2D, theme: CardTheme, text:
   return h;
 }
 
+/** Half of a cut-out: the lower half in colour, the rest as a pale outline of paper. */
+export function drawHalf(ctx: CanvasRenderingContext2D, theme: CardTheme, art: Art, x: number, bottom: number, h: number) {
+  const w = (art.width / art.height) * h;
+  const flat = Object.assign(document.createElement('canvas'), { width: Math.ceil(w), height: Math.ceil(h) });
+  const g = flat.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(art, 0, 0, w, h);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = LOOK[theme].sheet;
+  g.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  ctx.drawImage(flat, x - w / 2, bottom - h);
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.rect(x - w / 2 - 30, bottom - h / 2, w + 60, h / 2 + 30);
+  ctx.clip();
+  drawCutout(ctx, theme, art, x, bottom, h);
+  ctx.restore();
+}
+
 /** A cut-out standing on `bottom`, its middle at x, `h` px tall. */
 export function drawCutout(ctx: CanvasRenderingContext2D, theme: CardTheme, art: Art, x: number, bottom: number, h: number) {
   const w = (art.width / art.height) * h;

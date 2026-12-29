@@ -1,5 +1,6 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
 import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
+import type { Album } from '../../src/analytics/albumTypes';
 import type { Progress } from '../../src/analytics/types';
 import { barChart, consistencyCalendar, crossesYear, fmtDay, lineChart, num, rangeLabel, stackedWeekBars, weekBars } from '../shared/chart';
 import { weekMidpoint } from '../shared/chartMath';
@@ -13,13 +14,14 @@ import { liftedInTotal, liftedText } from '../shared/liftedAs';
 import { tripped, waiting } from '../shared/moment';
 import { dumbbell, listCheck, ruler, trendingUp, utensils, weight } from '../shared/paperIcons';
 import { picture } from '../shared/picture';
-import type { Picture } from '../shared/pictures';
+import { trophy, type Picture } from '../shared/pictures';
+import { albumCard } from './album';
 import { SCENES } from './scenes';
 import { caption, empty, heading, hrow, subhead, tint, toggle } from '../shared/blocks';
 
 const RANGES = [{ days: 30, short: '30d', long: '30 days' }, { days: 90, short: '90d', long: '90 days' }, { days: 365, short: '1y', long: '1 year' }] as const;
-type CardKey = 'weight' | 'nutrition' | 'training' | 'strength' | 'habits' | 'measures';
-const state = { progress: null as Progress | null, days: 90 as number, loading: false, error: '', cardKey: 'weight' as CardKey, openLift: '', measure: '', habit: 'sleep' as 'sleep' | 'steps' | 'water', volume: 'sets' as 'sets' | 'volume' };
+type CardKey = 'weight' | 'nutrition' | 'training' | 'strength' | 'habits' | 'measures' | 'album';
+const state = { progress: null as Progress | null, album: null as Album | null, days: 90 as number, loading: false, error: '', cardKey: 'weight' as CardKey, openLift: '', measure: '', habit: 'sleep' as 'sleep' | 'steps' | 'water', volume: 'sets' as 'sets' | 'volume' };
 
 const root = document.getElementById('app')!;
 const app = new App({ name: 'Fitwell dashboard', version: '0.1.0' }, APP_CAPABILITIES, { autoResize: true });
@@ -353,15 +355,15 @@ function habitsCard(p: Progress): Built | null {
 
 // ---------- the pager ----------
 /** The glyph of each card's tab: the card's name is the tab's name, and the label row under the strip names the chosen one. */
-const TAB_ICON: Partial<Record<string, IconName>> = { weight: 'weight', nutrition: 'utensils', training: 'dumbbell', strength: 'trending-up', habits: 'list-check', measures: 'ruler' };
-const TAB_PAPER: Partial<Record<string, Picture>> = { weight, nutrition: utensils, training: dumbbell, strength: trendingUp, habits: listCheck, measures: ruler };
+const TAB_ICON: Partial<Record<string, IconName>> = { weight: 'weight', nutrition: 'utensils', training: 'dumbbell', strength: 'trending-up', habits: 'list-check', measures: 'ruler', album: 'diamond' };
+const TAB_PAPER: Partial<Record<string, Picture>> = { weight, nutrition: utensils, training: dumbbell, strength: trendingUp, habits: listCheck, measures: ruler, album: trophy };
 
 /** A card with more on it: what belongs to the same subject shares its tab, so the tabs stay wide enough to tap. */
 const plus = (card: Built, more: { name: string; body: Child[] } | null): Built => (more ? { ...card, body: [...card.body, subhead(more.name), ...more.body.slice(1)] } : card);
 const cardsOf = (p: Progress): Built[] => {
   const t = p.training.sessions;
   const trained = t.strength + t.cardio + t.session > 0;
-  return [plus(weightCard(p), energyCard(p)), nutritionCard(p), plus(trainingCard(p), trained ? volumeCard(p) : null), strengthCard(p), habitsCard(p), measuresCard(p)].filter((c): c is Built => c !== null);
+  return [plus(weightCard(p), energyCard(p)), nutritionCard(p), plus(trainingCard(p), trained ? volumeCard(p) : null), strengthCard(p), habitsCard(p), measuresCard(p), state.album && albumCard(state.album)].filter((c): c is Built => c !== null);
 };
 
 const rangeText = (p: Progress) => `${rangeLabel(startOf(p), p.to)}${startOf(p) > p.from ? ' · since your first log' : ''}`;
@@ -369,6 +371,9 @@ const rangeText = (p: Progress) => `${rangeLabel(startOf(p), p.to)}${startOf(p) 
 function periodButtons() {
   return h('div', { className: 'periods', role: 'group', 'aria-label': 'Period' }, ...RANGES.map((r) => h('button', { type: 'button', className: 'link', 'data-key': `period-${r.days}`, 'aria-label': r.long, 'aria-pressed': String(state.days === r.days), disabled: state.loading, onclick: () => void load(r.days) }, r.short)));
 }
+
+/** The period buttons do nothing for the album, so they are not there while it is open. */
+const forPeriod = () => pager!.header.classList.toggle('lifetime', state.cardKey === 'album');
 
 /** A drawing bug must never leave a blank frame: say so, and tell the host's log. */
 function render() {
@@ -407,6 +412,7 @@ function draw() {
         state.cardKey = (pager!.cards()[pos]?.dataset.key as CardKey | undefined) ?? state.cardKey;
         pager!.refreshHeader();
         pager!.refreshCards();
+        forPeriod();
       },
       announceText: (pos) => {
         const c = pager!.cards()[pos];
@@ -418,7 +424,8 @@ function draw() {
   }
   const at = Math.max(0, infos.findIndex((c) => c.key === state.cardKey));
   const cards = pager.setCards(infos, at);
-  pager.setLabel({ sub: () => `${rangeText(p)}${state.loading ? ' · updating…' : ''}`, right: periodButtons() });
+  pager.setLabel({ sub: (pos) => (infos[pos]?.key === 'album' ? 'everything so far' : `${rangeText(p)}${state.loading ? ' · updating…' : ''}`), right: periodButtons() });
+  forPeriod();
   built.forEach((c, i) => {
     const card = cards[i]!;
     const top = card.scrollTop;
@@ -445,9 +452,10 @@ async function load(days: number) {
   render();
   try {
     const res = await app.callServerTool({ name: 'get_dashboard_data', arguments: { days } });
-    const progress = (res.structuredContent as { progress?: Progress } | undefined)?.progress;
+    const { progress, album } = (res.structuredContent ?? {}) as { progress?: Progress; album?: Album };
     if (res.isError || !progress) throw new Error('no data');
     state.progress = progress;
+    state.album = album ?? null;
   } catch {
     state.error = 'Could not load that period. Try again.';
   }
@@ -464,9 +472,10 @@ function applyHost(ctx: McpUiHostContext | undefined) {
 }
 
 app.ontoolresult = (result) => {
-  const progress = (result.structuredContent as { progress?: Progress } | undefined)?.progress;
+  const { progress, album } = (result.structuredContent ?? {}) as { progress?: Progress; album?: Album };
   if (progress) {
     state.progress = progress;
+    state.album = album ?? null;
     state.days = progress.days <= 45 ? 30 : progress.days <= 180 ? 90 : 365;
     render();
   } else if (result.isError) {

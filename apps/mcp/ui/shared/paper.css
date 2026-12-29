@@ -72,3 +72,11 @@ input[type='checkbox'] { accent-color: var(--accent); }
 
 /* Windows' high contrast mode draws its own colours: the decoration would only be in the way. */
 @media (forced-colors: active) { .card::before, .zone::before, .taped::before { display: none; } }
+
+/* Something not lifted yet is only an outline; half of it is coloured from the bottom up (picture.ts). */
+.outline { filter: brightness(0); opacity: 0.16; }
+[data-theme='dark'] .outline { filter: brightness(0) invert(1); opacity: 0.2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .outline { filter: brightness(0) invert(1); opacity: 0.2; } }
+.half { display: grid; align-items: end; justify-items: center; }
+.half > img { grid-area: 1 / 1; }
+.half > .lower { clip-path: inset(50% 0 0 0); }

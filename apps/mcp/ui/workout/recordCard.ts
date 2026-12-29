@@ -2,7 +2,7 @@
 import type { App } from '@modelcontextprotocol/ext-apps';
 import { cardActions, check, choice } from '../shared/cardMaker';
 import { h } from '../shared/dom';
-import { drawCutout, drawGym, drawStrip } from '../shared/paperCard';
+import { drawCutout, drawGym, drawHalf, drawStrip } from '../shared/paperCard';
 import { hold } from '../shared/pictures';
 import { describeRecord, recordCardText, recordDefaults, type RecordCard, type RecordCardOptions } from '../shared/recordCardText';
 import { decode, largeArt, type Art } from '../shared/shareArt';
@@ -36,7 +36,7 @@ function draw(canvas: HTMLCanvasElement, c: RecordCard, o: RecordCardOptions, p:
     const each = tall * (shown > 1 ? 0.31 : 0.42);
     const wide = (p.load.width / p.load.height) * each * 0.94;
     const board = ground - tall + 22; // the load stands on the board, over its top edge
-    for (let i = 0; i < shown; i++) drawCutout(ctx, o.theme, p.load, middle + (i - (shown - 1) / 2) * wide, board, each);
+    for (let i = 0; i < shown; i++) (c.like.half ? drawHalf : drawCutout)(ctx, o.theme, p.load, middle + (i - (shown - 1) / 2) * wide, board, each);
     if (shown < c.like.count) drawStrip(ctx, o.theme, `× ${c.like.count}`, middle + wide / 2 + 20, board - each * 0.75, { size: 60, hot: true, tilt: 3 });
   }
   if (text.foot) drawStrip(ctx, o.theme, text.foot, 540, 1606, { size: 38, weight: 700, tilt: -0.5, max: 940, align: 'center' });
@@ -60,7 +60,7 @@ export function recordCardPanel(app: App, c: RecordCard): HTMLElement {
     const theme = o.theme;
     if (!large[theme]) void largeArt(app, `gym-${theme}`).then((art) => art && ((large[theme] = art), redraw()));
   };
-  void Promise.all([decode(hold.src), decode(LOADS[c.like.thing.key].src)]).then(([person, load]) => ((small.person = person), (small.load = load), redraw()));
+  void Promise.all([decode(hold.src), decode(LOADS[c.like.thing.key]!.src)]).then(([person, load]) => ((small.person = person), (small.load = load), redraw()));
   void largeArt(app, 'hold').then((art) => art && ((large.person = art), redraw()));
   void largeArt(app, `o-${c.like.thing.key}`).then((art) => art && ((large.load = art), redraw()));
   fetchGym();

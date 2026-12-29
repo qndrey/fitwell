@@ -12,23 +12,23 @@ const shotFiles = import.meta.glob<string>("../assets/*-{light,dark}.png", { eag
 const SIZES: Record<string, [number, number]> = {
   food: [796, 880],
   warmup: [796, 1520],
-  swap: [796, 1636],
-  "guide-squat": [796, 1000],
+  swap: [796, 1644],
+  "guide-squat": [796, 1040],
   muscles: [796, 1010],
   dashboard: [796, 1832],
-  lift: [796, 1836],
-  shopping: [796, 1486],
+  lift: [796, 1852],
+  shopping: [796, 1518],
   review: [796, 1216],
   energy: [796, 680],
-  milestone: [796, 842],
-  crew: [796, 1656],
-  today: [796, 2000],
-  mealplan: [796, 1238],
-  household: [796, 1200],
+  milestone: [796, 1034],
+  crew: [796, 1672],
+  today: [796, 2264],
+  mealplan: [796, 1268],
+  household: [796, 1238],
   coach: [796, 1298],
   sharecard: [1080, 1350],
-  results: [796, 1840],
-  week: [796, 1432],
+  results: [796, 1836],
+  week: [796, 1478],
 };
 
 const TITLE = "Fitwell tools: everything your assistant can do";
@@ -184,7 +184,7 @@ function Tools() {
               preload="none"
               poster="/demo/fitwell-walkthrough-poster.png"
               width={398}
-              height={664}
+              height={784}
               aria-label="Walkthrough of Fitwell: progress dashboard, logging a meal, a workout, the shopping list and an exercise guide"
               className="mx-auto h-auto w-full max-w-[320px] rounded-[22px] border-[10px] border-card shadow-phone"
             >

@@ -104,6 +104,7 @@ for (const theme of ['light', 'dark'] as const) {
   await c.page.waitForTimeout(500);
   // Today.
   const t = await openView(todayHtml, result({ today: todayView }), { width: 398, theme, scale: 2 });
+  await t.page.setViewportSize({ width: 398, height: 1300 }); // the whole page is taller than the default window
   await t.page.emulateMedia({ colorScheme: theme });
   await t.page.waitForTimeout(500);
   const todayBottom = await t.frame.locator('section[aria-label="Training"]').evaluate((e) => Math.ceil(e.getBoundingClientRect().bottom + 12));

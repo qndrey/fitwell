@@ -49,11 +49,11 @@ const feed: CrewFeed = {
 // The tap ripple and the prompt bar, as in demo-walkthrough.ts, around one iframe that holds the view.
 const HOST = `<!doctype html><html><head><style>
 @keyframes tap{from{transform:translate(-50%,-50%) scale(.3);opacity:.55}to{transform:translate(-50%,-50%) scale(1.5);opacity:0}}
-.tap{position:fixed;width:44px;height:44px;border-radius:50%;background:#d9822b;pointer-events:none;z-index:9;animation:tap .55s ease-out forwards}
+.tap{position:fixed;width:44px;height:44px;border-radius:50%;background:#1f1d1a;pointer-events:none;z-index:9;animation:tap .55s ease-out forwards}
 html{zoom:${SCALE}} body{padding:${BAR}px 0 0;margin:0;background:#faf8f5}
 iframe{border:0;width:${WIDTH}px;height:${HEIGHT}px;display:block}
 #prompt{position:fixed;top:0;left:0;right:0;height:${BAR}px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;background:#f1ede7;border-bottom:1px solid #ddd6cc;font:15px/1.3 system-ui,-apple-system,sans-serif;color:#1f1d1a}
-#prompt span{background:#5a5650;color:#faf8f5;border-radius:16px;padding:8px 14px;max-width:100%}
+#prompt span{background:#b9532f;color:#fffdf8;font-weight:600;border-radius:16px 16px 4px 16px;padding:8px 14px;max-width:100%}
 </style></head><body><div id="prompt"><span id="msg"></span></div><iframe id="v" sandbox="allow-scripts"></iframe>
 <script>
 const f = document.getElementById('v');
@@ -79,6 +79,7 @@ const tap = async (page: Page, target: Locator) => {
   await page.waitForTimeout(160);
   await target.evaluate((el) => (el as unknown as { click(): void }).click());
 };
+const show = (target: Locator, block: 'start' | 'center') => target.evaluate((el, b) => (el as unknown as { scrollIntoView(o: object): void }).scrollIntoView({ block: b, behavior: 'smooth' }), block);
 const scrollBy = (page: Page, top: number) => page.frameLocator('#v').locator('html').evaluate((_, y) => (globalThis as unknown as { scrollBy(o: object): void }).scrollBy({ top: y, behavior: 'smooth' }), top);
 
 const tmp = mkdtempSync(join(tmpdir(), 'fitwell-friends-'));
@@ -106,7 +107,7 @@ try {
     await page.waitForTimeout(2800); // the ring draws itself
     await tap(page, frame.getByRole('button', { name: 'Make a card' }));
     await page.waitForTimeout(1200);
-    await scrollBy(page, 330);
+    await show(frame.getByRole('button', { name: 'Feed 4:5' }), 'start');
     await page.waitForTimeout(1500);
     await tap(page, frame.getByRole('button', { name: 'Story 9:16' }));
     await page.waitForTimeout(1300);
@@ -115,7 +116,9 @@ try {
     await tap(page, frame.getByRole('checkbox', { name: 'My name' }));
     await page.waitForTimeout(600);
     await frame.getByLabel('Name on the card').fill('ana_fit');
-    await page.waitForTimeout(2600);
+    await page.waitForTimeout(1200);
+    await show(frame.locator('.card-image, .card-canvas').first(), 'center'); // the finished card
+    await page.waitForTimeout(3000);
   });
 
   console.log('scene: crew feed');
@@ -134,7 +137,7 @@ try {
   const raw = join(tmp, 'raw.webm');
   await video.saveAs(raw);
   const file = join(OUT, 'fitwell-friends.webm');
-  execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c:v', 'libvpx-vp9', '-crf', '34', '-b:v', '0', '-an', '-pix_fmt', 'yuv420p', file]);
+  execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c:v', 'libvpx-vp9', '-row-mt', '1', '-threads', '8', '-deadline', 'good', '-cpu-used', '3', '-crf', '34', '-b:v', '0', '-an', '-pix_fmt', 'yuv420p', file]);
   execFileSync(ffmpeg(), ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '3.2', '-i', raw, '-frames:v', '1', join(OUT, 'fitwell-friends-poster.png')]);
   await browser.close();
   console.log('wrote', file);

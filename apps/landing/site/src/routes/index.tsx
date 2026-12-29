@@ -183,7 +183,7 @@ function Index() {
             <p className="sheet mt-6 hidden w-fit rounded-lg px-3 py-1.5 text-sm font-semibold lg:block">Open source · your records stay in the EU · nothing to install</p>
           </div>
           <div className="relative mx-auto mt-4 h-[400px] w-full max-w-[370px] md:mt-0 overflow-hidden md:overflow-visible md:h-auto md:max-w-none">
-            <Screen name="results" priority className="absolute left-1.5 top-10 w-[210px] -rotate-[1.4deg] md:left-0 md:top-20 md:w-[245px] lg:left-10 lg:w-[300px]" alt="A workout in progress in Fitwell: 3 of 7 sets done, a 3D body with the muscles worked, and a new best on the squat" />
+            <Screen name="results" priority className="absolute left-1.5 top-10 w-[210px] -rotate-[1.4deg] md:left-0 md:top-20 md:w-[245px] lg:left-10 lg:w-[300px]" alt="A workout in progress in Fitwell: 3 of 7 sets done, a paper body from the front and the back with the muscles worked, and a new best on the squat" />
             <Cutout name="phone" priority className="absolute bottom-3 right-3 h-[338px] w-auto md:bottom-7 md:right-0 md:h-[420px] lg:h-[540px]" />
             <p className="absolute right-1 top-0 z-10 rounded-[20px_20px_5px_20px] bg-hot-bubble px-4 pb-2.5 pt-2 text-lg font-bold shadow-lg md:right-10 md:top-9 md:px-5 md:text-xl">Start my workout</p>
           </div>
@@ -228,7 +228,7 @@ function Index() {
         id="features"
         className="torn bg-background"
         lines={[{ text: "It remembers" }, { text: "your last squat", tone: "hot" }]}
-        points={["Weights filled in from last time", "One tap logs the set and starts the rest", "Rack taken? Swap to a similar exercise", "See the muscles you just trained, in 3D"]}
+        points={["Weights filled in from last time", "One tap logs the set and starts the rest", "Rack taken? Swap to a similar exercise", "See what you trained, front and back"]}
         more={{ href: "/tools#workouts", label: "All workout tools →" }}
       >
         <Screen name="swap" className="absolute left-1.5 top-3 w-[230px] -rotate-[1.2deg] sm:left-2 sm:w-[312px] md:w-[250px] lg:w-[312px]" alt="The workout player with the barbell squat and a list of similar exercises to swap to, such as dumbbell lunges and leg press" />

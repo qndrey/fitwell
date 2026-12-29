@@ -104,7 +104,7 @@ export const ITEMS: RoadmapItem[] = [
     theme: "coaching",
     status: "shipped",
     title: "Muscle map",
-    summary: "A 3D body coloured by how much each muscle is trained.",
+    summary: "A body coloured by how much each muscle is trained.",
     detail:
       "Hard sets per week against the usual 10 to 20, over 1, 4 or 12 weeks, with the numbers listed beside the colours, the change since the period before, and how many days since each muscle was last trained.",
   },

@@ -154,7 +154,7 @@ export const SHOTS: Shot[] = [
   { name: 'shopping-undo', view: 'shopping', args: { ...planWeek, people: 2 }, steps: async (f, page) => { await f.getByRole('checkbox').first().click(); await f.getByRole('checkbox').nth(1).click(); await f.getByRole('button', { name: 'Clear ticks' }).click(); await page.waitForTimeout(500); } },
   { name: 'guide-legpress', view: 'exercise', args: { query: 'leg press' } },
   // Turned, so both ends of the bar and the working muscles are in the picture.
-  { name: 'guide-squat', clip: 500, view: 'exercise', args: { query: 'barbell squat' }, steps: async (f) => { await f.evaluate('fitwellMotion.seek(0.55); fitwellMotion.rotate(0.8, 0.2)'); } },
+  { name: 'guide-squat', clip: 520, view: 'exercise', args: { query: 'barbell squat' }, steps: async (f) => { await f.evaluate('fitwellMotion.seek(0.55); fitwellMotion.rotate(0.8, 0.2)'); } },
   { name: 'overview', view: 'workout', args: FULL },
   // The squat card with its suggested weight, set 1 of 2: the first thing a visitor sees of the player.
   { name: 'hero-squat', trim: true, view: 'workout', args: { ...FULL, exercises: [squat({ weight_kg: undefined }), ...FULL.exercises.slice(1)] }, steps: async (f, page) => { await start(f, page); await f.evaluate(`document.activeElement.blur()`); } },

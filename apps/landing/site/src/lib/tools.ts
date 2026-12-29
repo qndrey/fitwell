@@ -146,9 +146,9 @@ export const CATEGORIES: Category[] = [
       {
         name: "show_exercise",
         kind: "opens",
-        what: "Opens a guide: an animated 3D body with the working muscles tinted, the steps, the machine setup and a link to find a demo video.",
+        what: "Opens a guide: an animated paper body you can turn, with the working muscles coloured, the steps, the machine setup and a link to find a demo video.",
         ask: "How do I do a barbell squat?",
-        shots: [{ name: "guide-squat", alt: "The barbell squat guide: a 3D body low in a back squat, turned so the whole loaded barbell shows, with the quadriceps tinted, and a legend naming the main and supporting muscles" }],
+        shots: [{ name: "guide-squat", alt: "The barbell squat guide: a paper body low in a back squat, turned so the whole loaded barbell shows, with the quadriceps coloured, and a legend naming the main and supporting muscles" }],
       },
       {
         name: "start_workout",
@@ -156,7 +156,7 @@ export const CATEGORIES: Category[] = [
         what: "Opens the workout player: one exercise per card with big buttons and a rest timer. The first card shows your results while you train: the muscles worked, every set and new bests. It can start the next session of your training program, planned lighter in a deload week. An exercise that loads an area you told Fitwell about is flagged on its card. It supports supersets, timed sets, warm-up ramps with the plates to load on each side, and swapping an exercise. You can add a set, and add, remove or reorder exercises while you train. Everything you do in the player is a button, not something you type. Finishing saves the workout, and you choose whether to send the summary to the chat.",
         ask: "Start my push day.",
         shots: [
-          { name: "results", alt: "A workout in progress: 3 of 7 sets done, a 3D body coloured by the sets done so far, each exercise with its sets and a new best on the squat, and the buttons Finish early and Continue" },
+          { name: "results", alt: "A workout in progress: 3 of 7 sets done, a paper body from the front and the back coloured by the sets done so far, each exercise with its sets and a new best on the squat, and the buttons Finish early and Continue" },
           { name: "swap", alt: "Swap exercise opened under the barbell squat, listing similar exercises with their equipment" },
         ],
       },
@@ -273,9 +273,9 @@ export const CATEGORIES: Category[] = [
       {
         name: "show_muscle_map",
         kind: "opens",
-        what: "Opens a 3D body coloured by hard sets per week for each muscle, against the usual 10 to 20, over 1, 4 or 12 weeks. Switch it to days since each muscle was trained, or to strength: whether the estimated one-rep max of the lifts that mainly work each muscle went up, stayed the same or went down since the period before.",
+        what: "Opens a paper body you can turn, coloured by hard sets per week for each muscle, against the usual 10 to 20, over 1, 4 or 12 weeks. Switch it to days since each muscle was trained, or to strength: whether the estimated one-rep max of the lifts that mainly work each muscle went up, stayed the same or went down since the period before.",
         ask: "Which muscles am I training?",
-        shots: [{ name: "muscles", alt: "The muscle map for 4 weeks: a 3D body coloured by weekly hard sets, with a legend: not trained, under 10, 10 to 20, over 20" }],
+        shots: [{ name: "muscles", alt: "The muscle map for 4 weeks: a paper body coloured by weekly hard sets, with a legend: not trained, under 10, 10 to 20, over 20" }],
       },
       {
         name: "show_lift_progress",
@@ -386,7 +386,7 @@ export const CATEGORIES: Category[] = [
         what: "A calm page when you reach a milestone (7 weeks of training, 30 days of logging, goal weight reached): the number, what it took and what is next. Shown once. From it you can make a card to share, drawn on your own screen in feed, story or square size, light or dark. Your name and weight are off unless you turn them on for that card, and nothing is posted for you.",
         ask: "Anything to celebrate?",
         shots: [
-          { name: "milestone", alt: "A milestone page: a ring around the number 7 and the words 7 weeks of training, 23 workouts and 341 sets, next milestone 14 weeks" },
+          { name: "milestone", alt: "A milestone page: a ring around the number 7, a paper person with a thumb up, and the words 7 weeks of training, 23 workouts and 341 sets, next milestone 14 weeks" },
           { name: "sharecard", alt: "A share card in feed size: a ring around the number 7, 7 weeks of training, 3 workouts or more each week, the workouts and sets, the date and the word Fitwell" },
         ],
       },

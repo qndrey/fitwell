@@ -111,8 +111,6 @@ for (const [theme, file] of [["light", "gym.jpg"], ["dark", "gym-night.jpg"]]) {
   const phone = await scaled(kit(file), 860, { h: 1000, min: true }, 0.72, 0.8);
   sizes[`gym-phone-${theme}`] = [phone.w, phone.h, save(`${OUT}gym-phone-${theme}.webp`, phone.url)];
 }
-const cover = await scaled(uri(join(BRAND, "instagram-posts/posts/reel-cover.png")), 640, { h: 1200 });
-sizes["reel-cover"] = [cover.w, cover.h, save(`${OUT}reel-cover.webp`, cover.url)];
 
 // The sharing pictures: the gym, two strips, a sentence, the paper person and something they say.
 const font = `data:font/woff2;base64,${readFileSync(here("../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2")).toString("base64")}`;

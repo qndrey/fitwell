@@ -26,7 +26,6 @@ The site looks like cut paper: strips, sheets, tape, a gym on the wall and a pap
 
 - Colours and shapes: `site/src/styles.css` (tokens at the top, "The paper style" below). Building blocks: `site/src/components/paper.tsx` (`Strips`, `Cutout`, `Screen`, `ButtonLink`, `CopyBox`, `Questions`). Page frame: `SitePage` in `components/landing-extras.tsx`.
 - Pictures: `node scripts/make-paper-images.mjs` (in `site/`) writes `src/assets/paper/*.webp` the home page's sharing picture `public/og.png` and the pictures of blog posts in the paper style (`POST_CARDS`). Older posts keep the pictures made by `scripts/make-post-images.mjs`. It reads the large originals from `brand-assets/`, a local folder in the main checkout that is not in git; the small results are committed. Run it again after taking new screenshots. It prints sizes: copy changed ones to `paper.tsx`.
-- The Reel on the home page is `public/demo/fitwell-reel.mp4` (720×1280, 4.4 MB, made from the final cut with `brand-assets/toolkit/bin/small`). Nothing is downloaded until someone presses play.
 - `apps/mcp/tests/landing-paper.test.ts` checks the contrast of every colour pair in both themes, and that every page is prerendered and in the sitemap.
 
 Questions and troubleshooting live in `site/src/lib/help.ts`: all of them are on `/help`, six on the home page. The roadmap is on `/roadmap`. Old links such as `/#roadmap` and `/#troubleshooting` are sent on by `MOVED` in `routes/index.tsx`.

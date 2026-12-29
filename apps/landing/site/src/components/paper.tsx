@@ -73,8 +73,6 @@ export function Screen({ name, alt, className, priority = false }: { name: keyof
   );
 }
 
-export const reelCover = () => file("reel-cover");
-
 const BUTTON = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-6 py-3 text-center text-lg font-bold leading-tight transition-transform hover:-translate-y-0.5 active:translate-y-0";
 /** A link that looks like a button: straight, big and easy to hit. */
 export function ButtonLink({ href, children, tone = "ink", className, external = false }: { href: string; children: ReactNode; tone?: "ink" | "paper"; className?: string; external?: boolean }) {

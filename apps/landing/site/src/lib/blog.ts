@@ -560,7 +560,6 @@ const ALL: Post[] = [
         "Adding Fitwell is now the first thing on the home page. It used to be most of the way down.",
         "Questions and troubleshooting have their own Help page, and so does the roadmap. Old links still work.",
         "The walkthrough video and the small extras are on the Tools page.",
-        "There is a 37-second film about one workout and two knees. It loads only if you press play, and you can read it instead.",
         "Switch to the dark theme and somebody turns off the lights in the gym.",
       ] },
       { t: "h2", text: "What got fixed on the way" },

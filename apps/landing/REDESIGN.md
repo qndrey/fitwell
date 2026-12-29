@@ -24,7 +24,7 @@ Someone who taps the link in the Instagram bio should recognise the character at
 | 3 | Train: "It remembers your last squat" | Slides Workouts, Swaps, 3D guides, Muscles |
 | 4 | Eat: "You say lunch. It does the math." | Slides Food, Today, Meal plan, Meals |
 | 5 | Progress: "How am I doing? Just ask." | Slides Burn, Progress, Strength, Review, Streaks |
-| 6 | The Reel, on request, with sound | "See it work" walkthrough |
+| 6 | Removed on 2026-12-29 (was the Reel, on request, with sound); a wide video comes later, see below | "See it work" walkthrough |
 | 7 | "What it won't do", with the character carrying a cow ("Lift it for you") | New |
 | 8 | Friends, coach, household | Slides Friends, Coaching, Household |
 | 9 | Built by one person, open source, privacy; then "Paper is cheap. Servers aren't." with the support links (a block of its own again since 2026-12-29) | Privacy and Support blocks |
@@ -57,7 +57,6 @@ Decided by Andrey on 2026-12-28 for the whole project, not only this page. Fitwe
 
 - The page allows no inline styles or scripts (CSP), so tilts and positions are CSS classes and the outline is baked into the pictures.
 - Pictures become WebP in two sizes. Budget: first screen under 400 KB of pictures, everything else loads when scrolled to. The raw cut-outs are up to 2.7 MB each, so they cannot be used as they are.
-- The Reel is an MP4 of about 46 MB today; it needs a web version of about 4 MB and loads only on play.
 - Keep `#join`, `#connect` and `#features` working; send `/#roadmap` and `/#troubleshooting` to the new pages.
 - New pages must be added to the prerender list and the sitemap. Keep the structured data for the app and the questions.
 - `landing-tools.test.ts` and `wording.test.ts` must stay green.
@@ -77,6 +76,16 @@ Built on 2026-12-29 on the branch `claude/landing-paper-redesign`, to go live to
 Still open: the character blinking and waving in the first screen, new app screens after the app views change, the new Help picture.
 
 **The site goes first** (decided by Andrey on 2026-12-29), before the app views in [apps/mcp/UI-REDESIGN.md](../mcp/UI-REDESIGN.md). The site shows the app as it is today; its screens are taken again once the app views have their new look. "What did I just lift?" (panda, hippo) is not in the app yet, so the site must not promise it: the pictures may be used as jokes only.
+
+## Later: a wide video
+
+Decided by Andrey on 2026-12-29: the upright Reel left the home page, and a wide (16:9) version of one of our videos takes its place later. Not started.
+
+- **Which video:** open. Suggestion: "It's a chat" (Reel 12), because it explains what Fitwell is. It needs Andrey's voice first.
+- **Room:** the wide paper gym exists (`brand-assets/toolkit/gym-club.jpg`, 3800x1920), so no new room is needed. It gets more details: the black poodle, and a few more things to find (for example a plant, a towel over a bench, a tipped-over water bottle, a crooked poster).
+- **Pictures to make:** the poodle in a few poses (sitting, lying, looking up, walking), so it can move in the background. The details as separate cut-outs. One joke at a time: the poodle never covers the app screen or the character.
+- **Film rig:** `toolkit/studio` films 1080x1920 only. It needs a 1920x1080 frame, and every scene needs its positions set again; cropping the upright film would cut off heads and screens.
+- **On the page:** the same rules as before: a picture until someone presses play, about 4 MB, and the spoken text to read instead.
 
 ## How we know it worked
 

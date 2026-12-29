@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Play } from "lucide-react";
+import { useEffect, type ReactNode } from "react";
+import { ArrowUpRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { FAQS } from "@/lib/help";
 import { CHATGPT_URL, EMAIL, GITHUB_URL, MCP_URL, OG_ALT, OG_IMAGE, PRIVACY_URL } from "@/lib/site";
 import { SitePage } from "@/components/landing-extras";
-import { ButtonLink, CopyBox, Cutout, Questions, Screen, Squat, Strips, reelCover } from "@/components/paper";
+import { ButtonLink, CopyBox, Cutout, Questions, Screen, Squat, Strips } from "@/components/paper";
 
 const TITLE = "Fitwell: track workouts and food inside ChatGPT and Claude";
 const DESC =
@@ -97,37 +97,6 @@ function Story({ id, lines, points, more, className, flip = false, children }: S
         <div className="relative mx-auto h-[430px] w-full max-w-[370px] overflow-hidden sm:h-[600px] sm:max-w-[500px] md:h-[490px] lg:h-[600px]">{children}</div>
       </div>
     </section>
-  );
-}
-
-// What is said in the Reel, for people who cannot or do not want to listen.
-const REEL_TEXT =
-  "You don't need another gym app. You need one text. “Start my workout.” Boom. It opens right in the chat. It remembers my last squat. Sadly, so do my knees. So today, two and a half kilos more. Rude. One tap. Logged. These are the muscles I just hit. They'll complain tomorrow. New best! Nobody saw it. But it's in the app. I built this. It's called Fitwell. It won't lift the weight for you. I asked.";
-
-/** The Reel: only a picture until someone presses play, so nobody downloads a video they did not ask for. */
-function Reel() {
-  const [playing, setPlaying] = useState(false);
-  const video = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    if (!playing) return;
-    video.current?.focus();
-    void video.current?.play().catch(() => undefined);
-  }, [playing]);
-  return (
-    <div className="relative mx-auto w-full max-w-[300px] rounded-[22px] bg-card p-2.5 shadow-phone">
-      <div className="relative aspect-[9/16] overflow-hidden rounded-[14px] bg-night">
-        {playing ? (
-          <video ref={video} controls playsInline preload="auto" poster={reelCover()} src="/demo/fitwell-reel.mp4" width={720} height={1280} aria-label="A 37-second film: a workout in Fitwell, told by a paper person" className="h-full w-full" />
-        ) : (
-          <button type="button" onClick={() => setPlaying(true)} aria-label="Play the 37-second film, with sound" className="group block h-full w-full">
-            <img src={reelCover()} alt="" width={640} height={1138} loading="lazy" decoding="async" className="h-full w-full object-cover" />
-            <span aria-hidden className="absolute left-1/2 top-1/2 flex size-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#fffdf8] text-[#b9532f] shadow-xl transition-transform group-hover:scale-105">
-              <Play className="ml-1 size-9 fill-current" />
-            </span>
-          </button>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -255,23 +224,6 @@ function Index() {
         <Screen name="dashboard" className="absolute left-1.5 top-3 w-[230px] -rotate-1 sm:left-2 sm:w-[312px] md:w-[250px] lg:w-[312px]" alt="The progress page: weight trend 79.7 kg, down 4.2 kg, with the goal on a chart and the calories eaten and burned below it" />
         <Cutout name="point" className="absolute -right-3 bottom-2 h-[330px] w-auto sm:right-0 sm:h-[470px] md:-right-2 md:h-[370px] lg:right-0 lg:h-[470px]" />
       </Story>
-
-      {/* The Reel */}
-      <section id="reel" className="torn scroll-mt-20 bg-floor">
-        <div className={cn(WRAP, "grid items-center gap-12 py-20 md:grid-cols-[320px_1fr] md:gap-20 md:py-24")}>
-          <Reel />
-          <div className="order-first md:order-none">
-            <div data-reveal>
-              <Strips lines={[{ text: "37 seconds." }, { text: "Sound on.", tone: "hot" }]} />
-            </div>
-            <p className="mt-7 max-w-md text-xl font-semibold leading-snug">A whole workout, one new best, and a pair of knees with opinions.</p>
-            <details className="mt-5 max-w-md">
-              <summary className="inline-flex min-h-11 cursor-pointer items-center font-bold underline underline-offset-4">Read it instead</summary>
-              <p className="mt-2 leading-relaxed">{REEL_TEXT}</p>
-            </details>
-          </div>
-        </div>
-      </section>
 
       {/* What it won't do */}
       <section className="torn gym">

@@ -60,13 +60,13 @@ describe('the card maker in the view', () => {
   it('draws the formats at the sizes the apps use, in light and dark', async () => {
     const v = await open(training);
     expect(await size(v)).toEqual([1080, 1350]);
-    expect(await corner(v)).toEqual([250, 248, 245, 255]);
+    expect(await corner(v)).toEqual([233, 229, 215, 255]);
     await v.frame.getByRole('button', { name: 'Story 9:16' }).click();
     expect(await size(v)).toEqual([1080, 1920]);
     await v.frame.getByRole('button', { name: 'Square 1:1' }).click();
     expect(await size(v)).toEqual([1080, 1080]);
     await v.frame.getByRole('button', { name: 'Dark' }).click();
-    expect(await corner(v)).toEqual([27, 26, 24, 255]);
+    expect(await corner(v)).toEqual([75, 68, 58, 255]);
     await pwExpect(v.frame.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
     await pwExpect(v.frame.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'false');
   }, 40_000);

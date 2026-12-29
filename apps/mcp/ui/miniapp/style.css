@@ -1,7 +1,11 @@
-:root { color-scheme: light dark; --bg: #f4f1ec; --fg: #1f1d1a; --muted: #6b655d; }
-[data-theme='dark'] { --bg: #151413; --fg: #ece8e1; --muted: #9a948b; }
-html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
-.status { margin: 0; padding: 32px 20px; text-align: center; color: var(--muted); }
+:root { color-scheme: light dark; --bg: #ebe5d8; --sheet: #fffdf8; --fg: #1f1d1a; --muted: #5d574f; --tape: #dccb9cd9; --shade: 0 1px 2px #4a37211f, 3px 6px 14px #4a372124; }
+[data-theme='dark'] { --bg: #2b2520; --sheet: #3b342b; --fg: #f7f0e3; --muted: #cfc6b8; --tape: #8c7f63cc; --shade: 0 1px 2px #0005, 3px 6px 14px #0006; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, sans-serif; }
+/* Before a view is open: a sheet of paper with one line, and the paper person when it did not work. */
+.status { position: relative; max-width: 320px; margin: 72px auto 0; padding: 26px 20px 22px; border-radius: 14px; background: var(--sheet); box-shadow: var(--shade); text-align: center; color: var(--muted); }
+.status::before { content: ''; position: absolute; top: -11px; left: 50%; width: 84px; height: 22px; margin-left: -42px; background: var(--tape); transform: rotate(-2deg); }
 .status.error { color: var(--fg); }
+.status[hidden] { display: none; }
+.status img { display: block; width: auto; height: 150px; margin: 0 auto 12px; }
 iframe { display: block; width: 100%; height: 100vh; border: 0; background: transparent; }
 iframe[hidden] { display: none; }

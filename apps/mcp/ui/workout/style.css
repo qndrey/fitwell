@@ -3,6 +3,7 @@
 @import '../shared/cards.css';
 @import '../shared/controls.css';
 @import '../shared/paper.css';
+@import '../shared/share.css';
 /* The zone holds the set line, steppers, plates, last time and the progression reason; Log set and Skip set are in the dock. */
 :root { --zone-h: 168px; }
 /* The step cards share one height, so Log set stays where it is (keepStepHeight in main.ts). */
@@ -210,3 +211,4 @@ ol.list li.dropafter { box-shadow: 0 2px 0 0 currentColor; }
 .record .label { padding: 2px 9px; border-radius: 2px 4px 3px 2px; background: var(--strip); color: var(--on-strip); font-size: var(--fs-small); font-weight: 700; transform: rotate(-2deg); }
 .record .heavy { margin-top: var(--s1); font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .record .says { font-size: 19px; }
+.recordshare .card-canvas { width: auto; max-width: 100%; margin: 0 auto; }

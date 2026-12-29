@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CrewFeed } from '../src/analytics/crewTypes';
 import type { Celebration } from '../src/analytics/celebrationTypes';
+import art from '../src/ui/generated/shareArt';
 import celebrationHtml from '../src/ui/generated/celebration';
 import crewHtml from '../src/ui/generated/crew';
 import mealplanHtml from '../src/ui/generated/mealplan';
@@ -82,10 +83,12 @@ const household: ShoppingData = {
   ],
 };
 
+/** The large pictures of the share card, as the server hands them out (src/tools/shareArt.ts). */
+const resources = (uri: string) => ({ uri, mimeType: 'image/webp', blob: art[uri.split('/').pop()!]! });
 await launch();
 for (const theme of ['light', 'dark'] as const) {
   // The milestone page, after its ring has drawn.
-  const m = await openView(celebrationHtml, result({ celebrations: [milestone] }), { width: 398, theme, scale: 2 });
+  const m = await openView(celebrationHtml, result({ celebrations: [milestone] }), { width: 398, theme, scale: 2, resources });
   await m.page.emulateMedia({ colorScheme: theme }); // the views follow the browser's scheme (as Claude's frame does), not just the host's theme field
   await m.page.waitForTimeout(1800);
   const height = await m.frame.locator('html').evaluate((e) => Math.ceil(e.getBoundingClientRect().height));
@@ -94,6 +97,7 @@ for (const theme of ['light', 'dark'] as const) {
 
   // The share card the person made, exactly as it is saved (feed 4:5), in the page's theme.
   await m.frame.getByRole('button', { name: 'Make a card' }).click();
+  await m.page.waitForTimeout(800); // the large pictures arrive
   if (theme === 'dark') await m.frame.getByRole('button', { name: 'Dark' }).click();
   const url = await m.frame.locator('canvas.card-canvas').evaluate((c) => (c as unknown as { toDataURL(t: string): string }).toDataURL('image/png'));
   writeFileSync(join(OUT, `sharecard-${theme}.png`), Buffer.from(url.split(',')[1]!, 'base64'));

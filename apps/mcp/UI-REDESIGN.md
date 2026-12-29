@@ -84,9 +84,9 @@ Steps 1 to 3 are built together (branch `claude/app-paper-accents`), except the 
 
 1. **Accents:** `ui/shared/paper.css`, title badge, cards, tape, stamp, main button, chart colours, food colours. All views change together because they share the styles. Contrast test; update the tests that check colours.
 2. **Moments:** pictures and texts from the table, one shared `moment()` helper.
-3. **"What did I just lift?"**. Still open: the record share card (the scene as a picture for Stories).
-4. **Full paper where Fitwell owns the page:** share card, sign-in and code pages, emails (colours only, email apps drop the rest), Mini App.
-5. **New screenshots** for the website, the directory images and the review notes.
+3. **"What did I just lift?"**. The new best as a picture for Stories ("Share it" on the finish card) came after it, on its own.
+4. **Full paper where Fitwell owns the page:** done: share card, sign-in and code pages, emails (colours only, email apps drop the rest), the page around the views in the Telegram Mini App. No character on sign-in pages: people type codes and agree to things there.
+5. **New screenshots** for the website and the directory images: done.
 
 6. **Later, one at a time:** sticker album, kudos stickers, silly awards.
 

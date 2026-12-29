@@ -1,3 +1,4 @@
+import { MAIL, mailHtml } from './paperMail';
 export interface Mail {
   to: string;
   subject: string;
@@ -56,13 +57,11 @@ export function signInMail(to: string, code: string, link: string, clientName: s
     'The code and link work once and expire in 10 minutes.',
     "Never give this code to anyone. If you didn't try to sign in, ignore this email; nothing happens without the code.",
   ].join('\n');
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;color:#1f1d1a;line-height:1.5;max-width:480px;margin:0 auto;padding:24px">
-<p>Your Fitwell sign-in code:</p>
+  const html = mailHtml(`<p>Your Fitwell sign-in code:</p>
 <p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:8px 0">${escape(code)}</p>
 <p>Type it in the sign-in window that ${escape(clientName)} opened, or open the link in that same browser:</p>
-<p><a href="${escape(link)}" style="display:inline-block;background:#5a5650;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none">Sign in to Fitwell</a></p>
-<p style="color:#6b655d;font-size:14px">The code and link work once and expire in 10 minutes. <strong>Never give this code to anyone.</strong> If you didn't try to sign in, ignore this email; nothing happens without the code.</p>
-</body></html>`;
+<p><a href="${escape(link)}" style="display:inline-block;background:${MAIL.button};color:${MAIL.onButton};font-weight:700;padding:12px 20px;border-radius:10px;text-decoration:none">Sign in to Fitwell</a></p>
+<p style="color:${MAIL.muted};font-size:14px">The code and link work once and expire in 10 minutes. <strong>Never give this code to anyone.</strong> If you didn't try to sign in, ignore this email; nothing happens without the code.</p>`);
   return { to, subject: "Your Fitwell sign-in code", text, html };
 }
 
@@ -74,11 +73,9 @@ export function linkCodeMail(to: string, code: string, appName: string): Mail {
     `Type it in the ${appName} chat where you asked to connect. It works once and expires in 10 minutes.`,
     "Never give this code to anyone. If you didn't ask to connect, ignore this email; nothing happens without the code.",
   ].join('\n');
-  const html = `<!doctype html><html><body style="font-family:system-ui,sans-serif;color:#1f1d1a;line-height:1.5;max-width:480px;margin:0 auto;padding:24px">
-<p>Your Fitwell code for ${escape(appName)}:</p>
+  const html = mailHtml(`<p>Your Fitwell code for ${escape(appName)}:</p>
 <p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:8px 0">${escape(code)}</p>
 <p>Type it in the ${escape(appName)} chat where you asked to connect.</p>
-<p style="color:#6b655d;font-size:14px">It works once and expires in 10 minutes. <strong>Never give this code to anyone.</strong> If you didn't ask to connect, ignore this email; nothing happens without the code.</p>
-</body></html>`;
+<p style="color:${MAIL.muted};font-size:14px">It works once and expires in 10 minutes. <strong>Never give this code to anyone.</strong> If you didn't ask to connect, ignore this email; nothing happens without the code.</p>`);
   return { to, subject: `Your Fitwell code for ${appName}`, text, html };
 }

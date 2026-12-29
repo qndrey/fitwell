@@ -4,6 +4,7 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge';
 import type { McpUiHostContext } from '@modelcontextprotocol/ext-apps';
+import { trip } from '../shared/pictures';
 import { isMiniAppView, LIFT_QUERY_MAX, MINI_APP_VIEWS, workoutStartArgs } from '../../src/app/views';
 
 interface TelegramWebApp {
@@ -22,6 +23,7 @@ const statusEl = document.getElementById('status')!;
 const iframe = document.getElementById('view') as HTMLIFrameElement;
 const say = (text: string, error = false) => {
   statusEl.textContent = text;
+  if (error) statusEl.prepend(Object.assign(new Image(), { src: trip.src, alt: '' }));
   statusEl.className = error ? 'status error' : 'status';
   statusEl.hidden = false;
 };
@@ -95,7 +97,7 @@ async function open(): Promise<void> {
   statusEl.hidden = true;
   await new Promise((resolve) => iframe.addEventListener('load', resolve, { once: true }));
 
-  const bridge = new AppBridge(client, { name: 'fitwell-miniapp', version: '0.1.0' }, { serverTools: {}, openLinks: {}, logging: {} }, { hostContext: context() });
+  const bridge = new AppBridge(client, { name: 'fitwell-miniapp', version: '0.1.0' }, { serverTools: {}, serverResources: {}, openLinks: {}, logging: {} }, { hostContext: context() });
   // The view is as tall as its content and the page scrolls (Telegram's own scrolling, which keeps its swipe-to-close in step).
   bridge.onsizechange = ({ height }) => {
     if (height && !full) iframe.style.height = `${height}px`;

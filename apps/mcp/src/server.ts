@@ -14,6 +14,7 @@ import { registerDeleteTool } from './tools/deleteItem';
 import { registerReviewTools } from './tools/review';
 import { registerShoppingTools } from './tools/shopping';
 import { registerCelebrationTools } from './tools/celebration';
+import { registerShareArt } from './tools/shareArt';
 import { registerFriendTools } from './tools/friends';
 import { registerChallengeTools } from './tools/challenges';
 import { registerHouseholdTools } from './tools/household';
@@ -131,6 +132,7 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerReviewTools(server, { data, workouts, body, plans, notes: reviewNotes });
   registerStreakTools(server, { data, workouts, body, achievements });
   registerCelebrationTools(server, { data, workouts, body, achievements });
+  registerShareArt(server);
   registerDeleteTool(server, { data, workouts, body, plans, injuries });
   registerTodayTools(server, { off: deps.off, data, plans, workouts, body, coaching });
   registerMealPlanTools(server, { data, plans, households });

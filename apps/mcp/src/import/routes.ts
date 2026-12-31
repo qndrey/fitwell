@@ -3,6 +3,7 @@
 // The browser reads the backup file itself and sends it in small chunks, so no request is big enough to strain the
 // free plan's CPU time, and the file never has to pass through the chat.
 import { randomToken, sameDigest, sha256 } from '../auth/secrets';
+import { title } from '../auth/pagePictures';
 import { messageBody, page } from '../auth/pages';
 import { KINDS, MAX_CHUNK, type Kind } from './convert';
 import { addToReport, describeReport, finishImport, importChunk, type Report } from './store';
@@ -50,7 +51,7 @@ export async function handleImport(request: Request, deps: { db: D1Database; now
   const link = await authorize(deps.db, url, now);
 
   if (url.pathname === '/import' && request.method === 'GET') {
-    if (!link) return page('Link expired', messageBody('This link has expired', 'Import links work for 30 minutes and once. Ask your agent for a new one.'), { status: 400 });
+    if (!link) return page('Link expired', messageBody('This link has expired', 'Import links work for 30 minutes and once. Ask your agent for a new one.', 'trip'), { status: 400 });
     return page('Import a Fitwell backup', importPageBody(), { script: importScript(url.searchParams.get('l')!, url.searchParams.get('t')!) });
   }
 
@@ -93,7 +94,7 @@ export async function lastImport(db: D1Database, userId: string): Promise<{ fini
 
 export function importPageBody(): string {
   return `
-<h1>Import a Fitwell backup</h1>
+${title('Import a Fitwell backup', 'with-truck')}
 <div class="card">
   <p>In the Fitwell app: Settings → Your data → <strong>Save backup</strong>. Then choose that file here.</p>
   <p class="small muted">Your browser reads the file and sends the food, workouts, weigh-ins and measurements to your Fitwell account (health data, kept in the EU). Nothing is sent anywhere else. Entries you already have are never changed or duplicated, so you can safely try again.</p>

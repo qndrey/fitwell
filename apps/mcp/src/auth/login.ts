@@ -97,7 +97,7 @@ interface LoginRow {
 }
 
 const html = (title: string, body: string, status = 200, headers?: Headers) => page(title, body, { status, headers });
-const problem = (text: string, status = 400) => html('Sign-in problem', messageBody('Something went wrong', text), status);
+const problem = (text: string, status = 400) => html('Sign-in problem', messageBody('Something went wrong', text, 'trip'), status);
 
 export async function handleAuthorize(request: Request, deps: LoginDeps): Promise<Response> {
   const url = new URL(request.url);
@@ -276,18 +276,18 @@ async function openLink(request: Request, url: URL, deps: LoginDeps): Promise<Re
   const login = await loadLogin(deps.db, url.searchParams.get('l') ?? '');
   const token = url.searchParams.get('t') ?? '';
   if (!usable(login, now) || !sameDigest(await sha256(token), login.link_hash)) {
-    return html('Link expired', messageBody('This link has expired', 'Sign-in links work once, for 10 minutes. Start again from your agent.'), 400);
+    return html('Link expired', messageBody('This link has expired', 'Sign-in links work once, for 10 minutes. Start again from your agent.', 'trip'), 400);
   }
   const browser = cookie(request, BROWSER_COOKIE);
   if (!browser || !login.browser_hash || !sameDigest(await sha256(browser), login.browser_hash)) {
     return html(
       'Use the code',
-      messageBody('Type the code instead', 'This link only works in the browser where the sign-in started. Type the 6-digit code from the email into the Fitwell sign-in window. If you did not start a sign-in, ignore the email.'),
+      messageBody('Type the code instead', 'This link only works in the browser where the sign-in started. Type the 6-digit code from the email into the Fitwell sign-in window. If you did not start a sign-in, ignore the email.', 'box'),
       403,
     );
   }
   await deps.db.prepare('UPDATE login_requests SET verified_at = COALESCE(verified_at, ?) WHERE id = ?').bind(now, login.id).run();
-  return html('Signed in', messageBody('You are signed in', 'Go back to the Fitwell sign-in window. It continues by itself in a few seconds. You can close this tab.'));
+  return html('Signed in', messageBody('You are signed in', 'Go back to the Fitwell sign-in window. It continues by itself in a few seconds. You can close this tab.', 'star'));
 }
 
 async function finish(request: Request, deps: LoginDeps, handle: string, login: LoginRow, now: number): Promise<{ redirectTo: string; headers: Headers }> {

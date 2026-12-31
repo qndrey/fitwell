@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Menu, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { Logo } from "@/components/logo";
 import { Footer } from "@/components/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -95,9 +96,8 @@ function SiteHeader({ page }: { page: string }) {
   return (
     <header className="pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:px-6">
       <div className="sheet pointer-events-auto relative mx-auto flex max-w-6xl items-center gap-2 rounded-2xl py-2 pl-3 pr-2 sm:pl-4">
-        <a href="/#top" className="mr-auto flex min-h-11 items-center gap-2.5 text-xl font-extrabold tracking-tight">
-          <img src="/icon-512.png" alt="" width={32} height={32} className="size-8 rounded-[22%]" />
-          <span className="max-[359px]:sr-only">Fitwell</span>
+        <a href="/#top" className="mr-auto flex min-h-11 items-center">
+          <Logo />
         </a>
         <nav aria-label="Pages" className="hidden md:block">
           <ul className="flex items-center gap-1">

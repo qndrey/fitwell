@@ -3,6 +3,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mail } from '../src/auth/mailer';
 import { findUserByEmail, inviteUser } from '../src/data/users';
+import { PAGE_PICTURES } from '../src/auth/pagePictures';
 import { MAX_NEW_ACCOUNTS_PER_DAY } from '../src/auth/login';
 import worker from '../src/index';
 import { createTestEnv, ctx } from './support/env';
@@ -459,11 +460,25 @@ describe('icon', () => {
     ['/favicon.ico', 'image/x-icon', [0, 0, 1, 0]], // ICO header: reserved 0, type 1
     ['/icon-512.png', 'image/png', [0x89, 0x50, 0x4e, 0x47]],
     ['/apple-touch-icon.png', 'image/png', [0x89, 0x50, 0x4e, 0x47]],
+    ['/logo.svg', 'image/svg+xml', [0x3c, 0x73, 0x76, 0x67]], // <svg
+    ['/paper/door.webp', 'image/webp', [0x52, 0x49, 0x46, 0x46]], // RIFF
   ])('serves %s', async (path, type, magic) => {
     const res = await worker.fetch(new Request(ORIGIN + path), env, ctx);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe(type);
     expect([...new Uint8Array(await res.arrayBuffer()).slice(0, 4)]).toEqual(magic);
+  });
+});
+
+describe('the pictures on the pages', () => {
+  it('serves every one a page can show, and nothing else', async () => {
+    const get = (name: string) => worker.fetch(new Request(`${ORIGIN}/paper/${name}.webp`), env, ctx);
+    for (const name of Object.keys(PAGE_PICTURES)) expect((await get(name)).status, name).toBe(200);
+    for (const name of ['nothing', 'constructor', 'o-cat']) expect((await get(name)).status, name).toBe(404);
+  });
+
+  it('leaves the serious pages without one', async () => {
+    for (const path of ['/privacy', '/terms', '/support']) expect(await (await worker.fetch(new Request(ORIGIN + path), env, ctx)).text(), path).not.toContain('/paper/');
   });
 });
 

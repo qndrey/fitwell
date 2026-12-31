@@ -1,43 +1,49 @@
-/* global process, console, document, Buffer -- a Node script; document is used inside the page (page.evaluate) */
-// Renders the Fitwell icon: a white bold "F" in Figtree on terracotta. Writes PNGs at several sizes and a favicon.ico (no SVG: an SVG shown as an image cannot load the font).
-// Usage (from apps/mcp): node directory/icon.mjs <folder with playwright-core and @fontsource-variable/figtree installed> <out dir>
-// Then copy favicon.ico, icon-512.png and apple-touch-icon.png to apps/landing/site/public, and regenerate src/icons.ts.
+/* global console, process, Buffer, URL -- a Node script */
+// Draws the Fitwell logo: an F cut out with scissors, with the white edge of a sticker, put on a little crooked. Everything is a drawn shape, so no font is needed.
+// Usage: node apps/mcp/directory/icon.mjs   (needs Playwright's Chromium, or another one named in CHROMIUM). It writes every file the logo is in, all of them committed:
+//   apps/mcp/directory/icon-512.png, apps/mcp/src/icons.ts           the directories and the server's own address
+//   apps/landing/site/public/{icon-512.png,apple-touch-icon.png,favicon.ico,logo.svg}, docs/images/logo.png
+// The name in the header of the site is this sticker as the F, with the rest in Figtree: apps/landing/site/src/components/logo.tsx.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
-const [, , depsDir, outDir] = process.argv;
-const { chromium } = await import(`${depsDir}/node_modules/playwright-core/index.mjs`);
-const font = readFileSync(`${depsDir}/node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2`).toString('base64');
+const { chromium } = createRequire(import.meta.url)('playwright');
+const at = (p) => fileURLToPath(new URL(`../../../${p}`, import.meta.url));
 
-// rounded: the favicon (browser tabs show it as is); square: the directory and app icons (platforms round it themselves).
-const svg = (rounded) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="${rounded ? 112 : 0}" fill="#c2603f"/>
-  <text x="256" y="256" dy="0.35em" text-anchor="middle" font-family="Figtree" font-weight="800" font-size="340" fill="#ffffff">F</text>
-</svg>`;
+const HOT = '#b9532f', SHEET = '#fffdf8', INK = '#1f1d1a', WALL = '#d9cdb6';
+const cut = (points) => `M${points.map((p) => p.join(' ')).join('L')}Z`;
 
-const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
-async function render(rounded, size) {
+// The F, in a square of 512. No two edges are parallel: that is the clumsy part.
+const F = cut([[104, 100], [402, 64], [412, 170], [264, 190], [268, 228], [362, 212], [374, 306], [274, 322], [288, 430], [134, 450]]);
+const TILT = -4;
+const sticker = ({ edge = 66, shadow = true } = {}) => `<g transform="rotate(${TILT} 256 256)" stroke-linejoin="round">${
+  shadow ? `<path d="${F}" transform="translate(7 12)" fill="${INK}" stroke="${INK}" stroke-width="${edge}" opacity=".2"/>` : ''
+}<path d="${F}" fill="${SHEET}" stroke="${SHEET}" stroke-width="${edge}"/><path d="${F}" fill="${HOT}" stroke="${HOT}" stroke-width="8"/></g>`;
+
+const svg = (inner, box = '0 0 512 512') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${inner}</svg>`;
+// Directories and phones round the corners themselves, so this one is a full square: the sticker on the wall.
+const square = svg(`<rect width="512" height="512" fill="${WALL}"/><g transform="translate(256 256) scale(.9) translate(-252 -262)">${sticker()}</g>`);
+const alone = svg(sticker(), '34 20 460 484');
+// In a browser tab there is no room for a shadow, and the edge must stay visible on a dark tab.
+const tab = svg(sticker({ edge: 72, shadow: false }), '32 32 448 448');
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+async function png(source, size) {
   const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
-  await page.setContent(`<!doctype html><html><head><style>
-    @font-face { font-family: Figtree; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 300 900; }
-    html, body { margin: 0; background: transparent; }
-    svg { display: block; width: ${size}px; height: ${size}px; }
-  </style></head><body>${svg(rounded)}</body></html>`);
-  await page.evaluate(() => document.fonts.ready);
-  const png = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
+  await page.setContent(`<style>*{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${source}`);
+  const out = await page.screenshot({ omitBackground: true });
   await page.close();
-  return png;
+  return out;
 }
 
-const square512 = await render(false, 512);
-writeFileSync(`${outDir}/icon-512.png`, square512);
-writeFileSync(`${outDir}/apple-touch-icon.png`, await render(false, 180));
+const icon = await png(square, 512), touch = await png(square, 180);
 
-// favicon.ico with PNG entries (supported by every current browser): 16, 32 and 48 px, rounded.
+// favicon.ico with PNG entries (supported by every current browser): 16, 32 and 48 px.
 const sizes = [16, 32, 48];
 const pngs = [];
-for (const s of sizes) pngs.push(await render(true, s));
+for (const s of sizes) pngs.push(await png(tab, s));
 const header = Buffer.alloc(6 + 16 * sizes.length);
-header.writeUInt16LE(0, 0);
 header.writeUInt16LE(1, 2);
 header.writeUInt16LE(sizes.length, 4);
 let offset = header.length;
@@ -51,7 +57,20 @@ sizes.forEach((s, i) => {
   header.writeUInt32LE(offset, e + 12);
   offset += pngs[i].length;
 });
-writeFileSync(`${outDir}/favicon.ico`, Buffer.concat([header, ...pngs]));
-writeFileSync(`${outDir}/favicon-48.png`, pngs[2]);
+const favicon = Buffer.concat([header, ...pngs]);
+
+const site = 'apps/landing/site/';
+writeFileSync(at('apps/mcp/directory/icon-512.png'), icon);
+writeFileSync(at(`${site}public/icon-512.png`), icon);
+writeFileSync(at(`${site}public/apple-touch-icon.png`), touch);
+writeFileSync(at(`${site}public/favicon.ico`), favicon);
+writeFileSync(at(`${site}public/logo.svg`), `${alone}\n`);
+writeFileSync(at('docs/images/logo.png'), await png(alone, 256));
 await browser.close();
-console.log('written', ['icon-512.png', 'apple-touch-icon.png', 'favicon.ico'].join(', '));
+
+const served = { '/favicon.ico': favicon, '/icon-512.png': icon, '/apple-touch-icon.png': touch, '/logo.svg': Buffer.from(alone) };
+let icons = readFileSync(at('apps/mcp/src/icons.ts'), 'utf8');
+for (const [path, file] of Object.entries(served))
+  icons = icons.replace(new RegExp(`('${path.replaceAll('.', '\\.')}': \\{[^}]*base64: ')[^']*`), (_, start) => start + file.toString('base64'));
+writeFileSync(at('apps/mcp/src/icons.ts'), icons);
+console.log(`written: icon ${icon.length} bytes, favicon ${favicon.length} bytes`);

@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PAGE_PICTURES } from '../src/auth/pagePictures';
 
 const UI = join(import.meta.dirname, '../ui');
 const tokens = readFileSync(join(UI, 'shared/tokens.css'), 'utf8');
@@ -81,6 +82,7 @@ describe('the paper pictures', () => {
       for (const [, name, w, h] of sizes) expect([Number(w), Number(h)], files.get(name!)).toEqual(size(files.get(name!)!));
       used.push(...files.values());
     }
+    for (const [name, wh] of Object.entries(PAGE_PICTURES)) expect([...wh], name).toEqual(size(`${name}.webp`));
     expect([...new Set(used)].sort()).toEqual(readdirSync(join(UI, 'assets/paper')).sort());
   });
 

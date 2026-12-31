@@ -91,7 +91,7 @@ Steps 1 to 3 are built together (branch `claude/app-paper-accents`), except the 
 1. **Accents:** `ui/shared/paper.css`, title badge, cards, tape, stamp, main button, chart colours, food colours. All views change together because they share the styles. Contrast test; update the tests that check colours.
 2. **Moments:** pictures and texts from the table, one shared `moment()` helper.
 3. **"What did I just lift?"**. The new best as a picture for Stories ("Share it" on the finish card) came after it, on its own.
-4. **Full paper where Fitwell owns the page:** done: share card, sign-in and code pages, emails (colours only, email apps drop the rest), the page around the views in the Telegram Mini App. No character on sign-in pages: people type codes and agree to things there.
+4. **Full paper where Fitwell owns the page:** done: share card, sign-in and code pages, emails (colours only, email apps drop the rest), the page around the views in the Telegram Mini App. Since 2026-12-31 (decided by Andrey) the character stands beside the title of the sign-in, import and unsubscribed pages, never near what people type or agree to; privacy, terms, support and the API key page stay without.
 5. **New screenshots** for the website and the directory images: done.
 
 6. **Silly awards and "you're back"**: done.

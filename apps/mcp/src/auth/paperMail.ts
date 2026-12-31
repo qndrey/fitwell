@@ -1,13 +1,13 @@
 /**
- * The frame of every Fitwell email: a sheet of paper on the wall, with the name on a strip. Colours and plain boxes only, in a table with inline styles, because
+ * The frame of every Fitwell email: a sheet of paper on the wall, with the name at the top, its F in the colour of the logo. Colours and plain boxes only, in a table with inline styles, because
  * email apps drop the rest. No pictures: many apps block them, and a sign-in email must look right without.
  */
-export const MAIL = { text: '#1f1d1a', muted: '#5d574f', line: '#ddd3c0', button: '#b04f2f', onButton: '#fffdf8' } as const;
+export const MAIL = { text: '#1f1d1a', muted: '#5d574f', line: '#ddd3c0', logo: '#b9532f', button: '#b04f2f', onButton: '#fffdf8' } as const;
 
 export const mailHtml = (body: string) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#ebe5d8">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ebe5d8"><tr><td align="center" style="padding:28px 14px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fffdf8;border-radius:12px"><tr><td style="padding:24px;text-align:left;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.5;color:${MAIL.text}">
-<p style="margin:0 0 18px"><span style="display:inline-block;background:${MAIL.button};color:${MAIL.onButton};font-size:18px;font-weight:800;padding:3px 12px 4px;border-radius:4px">Fitwell</span></p>
+<p style="margin:0 0 18px;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-.02em"><span style="color:${MAIL.logo}">F</span>itwell</p>
 ${body}
 </td></tr></table>
 </td></tr></table>

@@ -124,9 +124,9 @@ const paperCard = ({ lines, text, man, say, manCss, sayCss, theme = "light" }) =
 body{width:1200px;height:630px;overflow:hidden;position:relative;font-family:F;color:${c.ink};background:linear-gradient(${c.shade},${c.shade}),url(${kit(c.gym)}) 60% 100%/1500px auto}
 .t{position:absolute;left:64px;top:92px}.t span{display:table;background:${c.sheet};font-weight:850;font-size:74px;letter-spacing:-.03em;line-height:1.05;padding:8px 24px 14px;border-radius:8px;box-shadow:6px 9px 16px #0003;transform:rotate(-1deg)}
 .t .hot{background:${c.hot};color:${c.onHot};transform:rotate(.7deg);margin-top:8px}.t p{display:table;background:${c.sheet};font-weight:650;font-size:29px;line-height:1.3;margin-top:30px;padding:14px 22px;border-radius:12px;box-shadow:6px 9px 16px #0002}
-.b{position:absolute;left:64px;bottom:54px;display:flex;align-items:center;gap:14px;font-weight:850;font-size:34px;letter-spacing:-.02em;background:${c.sheet};border-radius:14px;padding:10px 20px 10px 12px;box-shadow:6px 9px 16px #0002}.b img{width:48px;border-radius:11px}
+.b{position:absolute;left:64px;bottom:54px;display:flex;align-items:center;gap:14px;font-weight:850;font-size:34px;letter-spacing:-.02em;background:${c.sheet};border-radius:14px;padding:10px 20px 10px 12px;box-shadow:6px 9px 16px #0002}.b img{width:48px}
 .man{position:absolute;filter:drop-shadow(8px 12px 10px #0004);${manCss}}.say{position:absolute;background:${c.hot};color:${c.onHot};font-weight:750;font-size:30px;padding:12px 24px 15px;border-radius:26px 26px 6px 26px;box-shadow:6px 9px 14px #0003;${sayCss}}</style>
-<div class="t"><span>${lines[0]}</span><span class="hot">${lines[1]}</span><p>${text}</p></div><div class="b"><img src="${uri(here("../public/icon-512.png"))}">fitwell.fyi</div><img class="man" src="${man}"><div class="say">${say}</div>`;
+<div class="t"><span>${lines[0]}</span><span class="hot">${lines[1]}</span><p>${text}</p></div><div class="b"><img src="${uri(here("../public/logo.svg")).replace("image/svg", "image/svg+xml")}">fitwell.fyi</div><img class="man" src="${man}"><div class="say">${say}</div>`;
 };
 const POST_CARDS = {
   "fitwell-is-made-of-paper-now": { lines: ["Fitwell is made", "of paper now"], text: "Same app. New website.<br>More tape than planned.", man: onCards.tape, say: "It holds. Mostly.", manCss: "right:52px;top:30px;height:960px", sayCss: "right:436px;top:478px" },

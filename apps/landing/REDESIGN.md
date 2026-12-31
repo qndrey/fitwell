@@ -46,6 +46,7 @@ Decided by Andrey on 2026-12-28 for the whole project, not only this page. Fitwe
 
 - **Colours:** wall `#ebe5d8`, floor `#d9cdb6`, sheet `#fffdf8`, ink `#1f1d1a`, terracotta `#b9532f` (darker than the Reels' `#c2603f`, so white text on it is readable, and the same as the app plan), sage `#8a9a72`. Dark theme, matched to the night gym picture of 2026-12-29: wall `#2c2620`, floor `#372f26`, sheet `#3b342b`, text `#f7f0e3`, soft text `#cdc4b4`, accent `#ec9a76` with ink `#241f19`, coloured sections `#9a4527` and `#59633f`. The gym picture gets a 36% dark layer wherever text stands directly on it (without it the contrast is 4.1).
 - **Headlines:** Figtree 850 on tilted paper strips (about 1 degree), two strips at most, one coloured.
+- **Logo** (decided by Andrey on 2026-12-31): an F cut out with scissors, with a white sticker edge, a little crooked. In the name it is the F, and "itwell" is plain Figtree 800, straight. App icons show the sticker on the wall colour `#d9cdb6`. Drawn by `apps/mcp/directory/icon.mjs`, which writes every file it is in.
 - **Body text and buttons are never tilted.** Buttons are ink or white.
 - **Character:** white cut-out edge, soft shadow, always standing on a floor or a section edge. One per block at most.
 - **App screens:** real screenshots with demo data, on a white paper sheet.

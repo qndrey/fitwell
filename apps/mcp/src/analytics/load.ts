@@ -27,17 +27,18 @@ export async function loadProgress(deps: ProgressDeps, days: number, to?: string
   const from = rangeStart(end, days);
   const lib = await loadExercises();
   const muscles = new Map(lib.exercises.map((e) => [e.ref, { primary: e.primary, secondary: e.secondary }]));
-  const [weights, measurements, metrics, nutrition, workouts, goals] = await Promise.all([
+  const [weights, measurements, metrics, nutrition, workouts, goals, creatineSince] = await Promise.all([
     deps.body.weights(from, end),
     deps.body.measurements(from, end),
     deps.body.metrics(from, end),
     deps.data.dayTotals(from, end),
     deps.workouts.between(from, end),
     deps.data.goals(),
+    deps.body.firstCreatineDay(),
   ]);
   const weightKg = weights.at(-1)?.kg ?? profile.weightKg;
   const bmrKcal = profile.sex && profile.birthYear && profile.heightCm && weightKg ? bmr({ sex: profile.sex, ageYears: Number(end.slice(0, 4)) - profile.birthYear, heightCm: profile.heightCm, weightKg }) : undefined;
-  return buildProgress({ from, to: end, weights, measurements, metrics, nutrition, workouts, goals, musclesOf: (ref) => muscles.get(ref) ?? { primary: [], secondary: [] }, bmrKcal, today });
+  return buildProgress({ from, to: end, weights, measurements, metrics, nutrition, workouts, goals, creatineSince, musclesOf: (ref) => muscles.get(ref) ?? { primary: [], secondary: [] }, bmrKcal, today });
 }
 
 /** When it started and how long it took, only for a workout done live in the player: its row was made at the moment it started. One logged later has a time that was worked out. */

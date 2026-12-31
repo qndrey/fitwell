@@ -4,10 +4,11 @@ import { sum } from '@fitwell/core/domain/nutrition';
 import type { BodyData } from '../data/bodyData';
 import type { CoachingData } from '../data/coaching';
 import type { PlanData } from '../data/planData';
-import { slotAt, todayIn } from '../data/time';
+import { minuteOfDay, slotAt, todayIn } from '../data/time';
 import type { UserData } from '../data/userData';
 import type { WorkoutData } from '../data/workoutData';
 import { SLOT_NAMES } from '../planning/check';
+import { creatineDay } from './creatine';
 import { termsIn } from '../safety/allergens';
 import type { TodayMeal, TodayView } from './todayTypes';
 
@@ -68,6 +69,8 @@ export async function buildToday(deps: TodayDeps, now: Date = new Date()): Promi
   const next = sorted[0];
   const suggested = next ? { templateId: next.id, name: next.name, daysSince: next.lastUsedAt === null ? null : Math.max(0, Math.floor((now.getTime() - next.lastUsedAt) / DAY_MS)) } : null;
 
+  const creatine = creatineDay({ day, today: day, minute: minuteOfDay(profile.timeZone, now), goalG: goals?.creatineG, takenG: metrics?.creatineG });
+
   return {
     day,
     slot: slotAt(profile.timeZone, now),
@@ -78,6 +81,7 @@ export async function buildToday(deps: TodayDeps, now: Date = new Date()): Promi
     quickAdd,
     waterMl: metrics?.waterMl ?? 0,
     waterGoalMl: goals?.waterMl ?? null,
+    ...(creatine ? { creatine } : {}),
     steps: metrics?.steps ?? null,
     training: { doneToday, suggested, assigned },
   };

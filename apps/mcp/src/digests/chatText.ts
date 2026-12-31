@@ -5,6 +5,7 @@ import type { Progress } from '../analytics/types';
 import type { TodayView } from '../analytics/todayTypes';
 import type { StreakResult } from '@fitwell/core/domain/streaks';
 import type { Channel } from '../data/channels';
+import { grams } from '../analytics/creatineTypes';
 import { n0, plural, short, traineeLines, weekdayOf, weeklyFacts } from './compose';
 
 /** How to pause these, in each app's own words. Added to every reminder, so nobody has to remember or look for it. */
@@ -66,6 +67,7 @@ export function chatToday(view: TodayView): string {
   const left = [view.remaining.kcal !== null ? `${n0(Math.abs(view.remaining.kcal))} kcal ${view.remaining.kcal < 0 ? 'over' : 'left'}` : '', view.remaining.protein !== null ? `${n0(Math.abs(view.remaining.protein))} g protein ${view.remaining.protein < 0 ? 'over' : 'to go'}` : ''].filter(Boolean);
   if (left.length) lines.push(`${left.join(', ')}.`);
   lines.push(...planAndTraining(view));
+  if (view.creatine) lines.push(view.creatine.reminder ?? `Creatine: ${grams(view.creatine.takenG)}, logged.`);
   if (view.waterMl > 0 || view.waterGoalMl) lines.push(`Water: ${n0(view.waterMl)}${view.waterGoalMl ? ` of ${n0(view.waterGoalMl)}` : ''} ml.`);
   return lines.join('\n');
 }

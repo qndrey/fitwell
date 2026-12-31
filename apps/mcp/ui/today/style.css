@@ -1,4 +1,5 @@
 @import '../shared/panel.css';
+@import '../shared/creatine.css';
 /* Today: flat cards, a calorie bar, and rows with one button each. */
 .card + .card { margin-top: var(--s2); }
 .bar { height: 8px; border-radius: 4px; background: var(--seg-off); overflow: hidden; }

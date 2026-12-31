@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import { looksLikeBarcode, normalizeBarcode } from '@fitwell/core/ean';
 import { roundForDisplay, scale, scaleExtras } from '@fitwell/core/domain/nutrition';
+import { CREATINE_MAX_G, CREATINE_TOO_MUCH } from '../analytics/creatineTypes';
 import { buildToday, type TodayDeps } from '../analytics/today';
 import { SLOT_NAMES } from '../planning/check';
 import { logPlannedMeals } from '../planning/logPlanned';
@@ -32,7 +33,7 @@ export function registerTodayTools(server: McpServer, deps: TodayDeps & Pick<Foo
     {
       title: 'Show today',
       description:
-        "Opens today on one screen: calories and protein left against the goals, today's planned meals with a one-tap \"eaten\", foods the person eats often to log again in one tap, a barcode scanner for packaged food (open this when they want to scan something), water and steps, and what they trained (with the workout that has waited longest as a suggestion). " +
+        "Opens today on one screen: calories and protein left against the goals, today's planned meals with a one-tap \"eaten\", foods the person eats often to log again in one tap, a barcode scanner for packaged food (open this when they want to scan something), water and steps, creatine for someone who tracks it, and what they trained (with the workout that has waited longest as a suggestion). " +
         'Use it at the start of the day, or when they ask "what is left today?". For other days use get_food_log. It changes nothing until they tap.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -113,6 +114,24 @@ export function registerTodayTools(server: McpServer, deps: TodayDeps & Pick<Foo
     },
     async ({ ml }) => {
       await deps.body.setMetrics((await buildToday(deps)).day, { addWaterMl: ml });
+      return fresh();
+    },
+  );
+
+  registerAppTool(
+    server,
+    'today_log_creatine',
+    {
+      title: 'Log creatine',
+      description: "Called by the Today view: adds the creatine the person says they took today. Several doses add up.",
+      inputSchema: z.object({ grams: z.number().min(0.1).max(CREATINE_MAX_G) }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      _meta: appOnly,
+    },
+    async ({ grams }) => {
+      const { creatine } = await buildToday(deps);
+      if (!creatine) return toolError('Creatine is not tracked. Ask your agent to turn it on.');
+      if (!(await deps.body.addCreatine(creatine.day, grams, CREATINE_MAX_G))) return toolError(CREATINE_TOO_MUCH);
       return fresh();
     },
   );

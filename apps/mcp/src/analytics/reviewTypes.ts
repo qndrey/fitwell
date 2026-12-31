@@ -82,6 +82,8 @@ export interface WeekReview {
     previousSteps: number | null;
     waterMl: number | null;
     previousWaterMl: number | null;
+    /** Days with creatine this period, for someone who tracks it. */
+    creatineDays?: number;
   };
   /** Expenditure measured over the 28 days up to the end of the week, and what it means for the goal. */
   energy: EnergyProgress;

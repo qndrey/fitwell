@@ -3,11 +3,11 @@ name: log-food
 description: "Use when someone says what they ate or drank, sends a meal photo or a barcode, wants a meal added to or corrected in their food log, or asks what is left to eat today."
 license: MIT
 metadata:
-  version: "2"
+  version: "3"
 ---
 # Logging food
 
-Tools: `search_foods`, `lookup_barcode`, `log_food`, `get_food_log`, `edit_food_entry`, `save_custom_food`, `save_recipe`, `log_planned_meal`, `suggest_meals`, `show_today`.
+Tools: `search_foods`, `lookup_barcode`, `log_food`, `get_food_log`, `edit_food_entry`, `save_custom_food`, `save_recipe`, `log_planned_meal`, `suggest_meals`, `show_today`, `log_body`, `set_goals`.
 
 1. Turn the words into foods and grams. Shortcuts: "same breakfast as yesterday" is `log_food` with copy_from; a saved recipe is logged by name; a meal eaten as planned is `log_planned_meal`.
 2. Find each food with `search_foods`, or `lookup_barcode` for a packaged one. Values are per 100 g.
@@ -23,4 +23,5 @@ Rules:
 Also:
 - "What is left today?": `show_today` opens the day; `get_food_log` gives the numbers. A total marked extrasIncomplete (fibre, sugars, salt) is a minimum.
 - "What can I cook with what I have?": `suggest_meals`.
+- Creatine: "took 5 g creatine" is `log_body` with add_creatine_g, once per dose, so 10 g can be two times 5; without an amount it is what is left of their daily amount, or ask. creatine_g corrects the day's total. "Track my creatine" or "remind me" is `set_goals` with creatine_g, the amount they name. From then on every food log has a button for it and a creatine.reminder until it is logged that day: say it in one short, friendly sentence, never as blame. Null turns it off. Never suggest taking creatine or how much; with kidney disease, pregnancy or medicine, say to ask a doctor first.
 - A meal eaten often: offer to save it with `save_recipe`.

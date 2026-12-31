@@ -61,7 +61,7 @@ export const CATEGORIES: Category[] = [
         name: "set_goals",
         kind: "saves",
         asks: true,
-        what: "Saves calorie and macro targets, a fibre target, limits for saturated fat and added sugar, sleep, a daily water goal, workouts per week and a goal weight. Only what you name changes.",
+        what: "Saves calorie and macro targets, a fibre target, limits for saturated fat and added sugar, sleep, a daily water goal, creatine to take a day, workouts per week and a goal weight. Only what you name changes. Naming your creatine turns its tracking on: a button and a reminder with every food log until you have logged it that day.",
         ask: "Set my goals to 2,300 kcal and 150 g of protein.",
       },
     ],
@@ -93,7 +93,7 @@ export const CATEGORIES: Category[] = [
       {
         name: "show_today",
         kind: "opens",
-        what: "Opens today on one screen: calories and protein left against your goals, today's planned meals with a one-tap \"eaten\", the foods you eat often to log again in one tap with the amount you had last time, water and steps, and what you trained, with the workout that has waited longest as a suggestion. Nothing changes until you tap.",
+        what: "Opens today on one screen: calories and protein left against your goals, today's planned meals with a one-tap \"eaten\", the foods you eat often to log again in one tap with the amount you had last time, water and steps, creatine if you track it, and what you trained, with the workout that has waited longest as a suggestion. Nothing changes until you tap.",
         ask: "What's left today?",
         shots: [{ name: "today", alt: "Today on one screen: 820 kcal left of 2,300 with a bar, planned breakfast logged and dinner with an Ate it button, a barcode scanner, foods to log again such as skyr and banana with an Add button, and 750 ml of water and 8,200 steps" }],
       },
@@ -221,13 +221,13 @@ export const CATEGORIES: Category[] = [
   {
     id: "body",
     title: "Body",
-    blurb: "Weight, measurements, sleep, steps and water. Fitwell talks about the 7-day average and the trend, never one weigh-in.",
+    blurb: "Weight, measurements, sleep, steps, water and creatine. Fitwell talks about the 7-day average and the trend, never one weigh-in.",
     tools: [
       {
         name: "log_body",
         kind: "saves",
         asks: true,
-        what: "Logs weight, measurements and body fat, sleep, steps and water for a day. A value logged for a day replaces the one already there.",
+        what: "Logs weight, measurements and body fat, sleep, steps, water and creatine for a day. A value logged for a day replaces the one already there.",
         ask: "I weighed 81.4 this morning and slept 7 hours.",
       },
     ],
@@ -684,7 +684,7 @@ export const CATEGORIES: Category[] = [
         name: "delete_item",
         kind: "saves",
         asks: true,
-        what: "Removes one thing you stored: a food entry, a workout, a template, a recipe, a meal plan, a weigh-in, measurements or a day's sleep, steps and water.",
+        what: "Removes one thing you stored: a food entry, a workout, a template, a recipe, a meal plan, a weigh-in, measurements or a day's sleep, steps, water and creatine.",
         ask: "Delete yesterday's lunch.",
       },
       {
@@ -723,6 +723,7 @@ export const UNLISTED_TOOLS: string[] = [
   "remove_from_workout",
   "move_exercise",
   "remove_logged_food",
+  "food_log_creatine",
   "today_find_barcode",
   "today_log_barcode",
   "get_week_data",
@@ -735,6 +736,7 @@ export const UNLISTED_TOOLS: string[] = [
   "today_eat_planned",
   "today_quick_add",
   "today_add_water",
+  "today_log_creatine",
   "get_meal_plan_data",
   "plan_swap_recipe",
   "plan_copy_meal",

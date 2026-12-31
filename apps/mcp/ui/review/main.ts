@@ -157,6 +157,7 @@ function bodyCard(r: WeekReview): Built {
       hb.sleepHours !== null && hrow('Sleep', `${num(hb.sleepHours, 1)} h`, 'a night', delta(hb.sleepHours, hb.previousSleepHours, 'h', 1)),
       hb.steps !== null && hrow('Steps', num(hb.steps), 'a day', delta(hb.steps, hb.previousSteps, 'steps')),
       hb.waterMl !== null && hrow('Water', `${num(hb.waterMl / 1000, 1)} L`, 'a day', delta(hb.waterMl / 1000, hb.previousWaterMl === null ? null : hb.previousWaterMl / 1000, 'L', 1)),
+      hb.creatineDays !== undefined && hrow('Creatine', `${hb.creatineDays} of ${r.daysCounted}`, 'days'),
     ],
   };
 }

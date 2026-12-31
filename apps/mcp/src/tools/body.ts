@@ -4,6 +4,7 @@ import { movingAverage, trendChange } from '@fitwell/core/domain/stats';
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import { loadProgress, type ProgressDeps } from '../analytics/load';
+import { CREATINE_MAX_G, CREATINE_TOO_MUCH } from '../analytics/creatineTypes';
 import { summarize } from '../analytics/progress';
 import { loadStreaks, streakSummary } from '../analytics/streaks';
 import { todayIn } from '../data/time';
@@ -20,10 +21,11 @@ export function registerBodyTools(server: McpServer, deps: ProgressDeps) {
     {
       title: 'Log body data',
       description:
-        "Log weight (a weigh-in), body measurements, body fat, sleep, steps or water for one day (default today in the person's time zone); only what is given is saved, other values of that day are kept. " +
+        "Log weight (a weigh-in), body measurements, body fat, sleep, steps, water or creatine for one day (default today in the person's time zone); only what is given is saved, other values of that day are kept. " +
         'weight_kg: in kg (convert pounds first), one per day, logging again replaces it; the latest also updates the profile weight that calorie estimates use. ' +
         `measurements: cm, and body-fat in %, keyed by type (${KEYS.join(', ')}); Fitwell never estimates body fat, it stores the number from the person's scale or scan. ` +
         "water_ml replaces the day's total, add_water_ml adds a glass. " +
+        'add_creatine_g adds what they just took ("took 5 g creatine"; several doses a day add up; "took my creatine" without an amount: what is left of creatineG in their goals, or ask), creatine_g corrects the total of the day. ' +
         'The reply has the 7-day average weight and its change, and the 14-day average of body fat: talk about those, never a single reading.',
       inputSchema: z.object({
         day: day.optional(),
@@ -33,18 +35,22 @@ export function registerBodyTools(server: McpServer, deps: ProgressDeps) {
         steps: z.number().int().min(0).max(200000).optional(),
         water_ml: z.number().int().min(0).max(20000).optional(),
         add_water_ml: z.number().int().min(1).max(5000).optional(),
+        creatine_g: z.number().min(0).max(CREATINE_MAX_G).optional(),
+        add_creatine_g: z.number().min(0.1).max(CREATINE_MAX_G).optional(),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false }, // a value for a day replaces the one already logged
     },
-    async ({ day: d, weight_kg, measurements: given, sleep_hours, steps, water_ml, add_water_ml }) => {
+    async ({ day: d, weight_kg, measurements: given, sleep_hours, steps, water_ml, add_water_ml, creatine_g, add_creatine_g }) => {
       const values: Record<string, number> = Object.fromEntries(Object.entries(given ?? {}).filter((e): e is [string, number] => e[1] !== undefined));
-      const hasMetrics = sleep_hours !== undefined || steps !== undefined || water_ml !== undefined || add_water_ml !== undefined;
-      if (weight_kg === undefined && !Object.keys(values).length && !hasMetrics) return toolError('Give at least one of weight_kg, measurements, sleep_hours, steps, water_ml or add_water_ml.');
+      const hasMetrics = sleep_hours !== undefined || steps !== undefined || water_ml !== undefined || add_water_ml !== undefined || creatine_g !== undefined || add_creatine_g !== undefined;
+      if (weight_kg === undefined && !Object.keys(values).length && !hasMetrics) return toolError('Give at least one of weight_kg, measurements, sleep_hours, steps, water_ml, add_water_ml, creatine_g or add_creatine_g.');
       if (water_ml !== undefined && add_water_ml !== undefined) return toolError('Give water_ml or add_water_ml, not both.');
+      if (creatine_g !== undefined && add_creatine_g !== undefined) return toolError('Give creatine_g or add_creatine_g, not both.');
       const bad = Object.entries(values).filter(([k, v]) => PRESETS.find((p) => p.key === k)!.kind === 'percent' && v > 70);
       if (bad.length) return toolError('Body fat is a percentage (1 to 70).');
       const profile = await data.profile();
       const when = d ?? todayIn(profile.timeZone);
+      if (add_creatine_g !== undefined && !(await body.addCreatine(when, add_creatine_g, CREATINE_MAX_G))) return toolError(CREATINE_TOO_MUCH);
       const out: Record<string, unknown> = { day: when };
       if (weight_kg !== undefined) {
         await body.setWeight(when, weight_kg);
@@ -68,8 +74,12 @@ export function registerBodyTools(server: McpServer, deps: ProgressDeps) {
         };
       }
       if (hasMetrics) {
-        const m = await body.setMetrics(when, { sleepH: sleep_hours, steps, waterMl: water_ml, addWaterMl: add_water_ml });
+        const m = await body.setMetrics(when, { sleepH: sleep_hours, steps, waterMl: water_ml, addWaterMl: add_water_ml, creatineG: creatine_g });
         Object.assign(out, { sleepHours: m.sleepH ?? null, steps: m.steps ?? null, waterMl: m.waterMl ?? null });
+        if (creatine_g !== undefined || add_creatine_g !== undefined) {
+          const goalG = (await data.goals())?.creatineG ?? null;
+          Object.assign(out, { creatineG: m.creatineG ?? 0, creatineGoalG: goalG, ...(goalG === null ? { note: 'Creatine tracking is off. If they take it every day, offer to turn it on (set_goals creatine_g, with the amount they name): then every food log has a button for it and a reminder until it is logged.' } : {}) });
+        }
       }
       return json({ logged: out });
     },

@@ -13,7 +13,7 @@ export interface MiniAppView {
 }
 
 export const MINI_APP_VIEWS = {
-  today: { label: 'Today', tool: 'show_today', args: {}, uri: 'ui://fitwell/today.html', tools: ['get_today_data', 'today_eat_planned', 'today_quick_add', 'today_add_water', 'today_find_barcode', 'today_log_barcode'] },
+  today: { label: 'Today', tool: 'show_today', args: {}, uri: 'ui://fitwell/today.html', tools: ['get_today_data', 'today_eat_planned', 'today_quick_add', 'today_add_water', 'today_log_creatine', 'today_find_barcode', 'today_log_barcode'] },
   dashboard: { label: 'Dashboard', tool: 'show_dashboard', args: { days: 90 }, uri: 'ui://fitwell/dashboard.html', tools: ['get_dashboard_data'] },
   review: { label: 'Weekly review', tool: 'show_weekly_review', args: {}, uri: 'ui://fitwell/review.html', tools: ['get_review_data'] },
   meal_plan: { label: 'Meal plan', tool: 'show_meal_plan', args: {}, uri: 'ui://fitwell/mealplan.html', tools: ['get_meal_plan_data', 'plan_eat_meal', 'plan_swap_recipe', 'plan_copy_meal', 'plan_repeat_day'] },

@@ -31,6 +31,9 @@ const dayLabel = (d: Day, year: string) => new Intl.DateTimeFormat('en-GB', { da
 /** Signed with a real minus sign, like the tiles. */
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
 
+/** How long after the first creatine a rise on the scale may well be water. */
+const CREATINE_WATER_DAYS = 28;
+
 export const weeksIn = (period: ReviewPeriod = 'week') => (period === 'month' ? 4 : 1);
 
 /** The last day counted for a period that starts on `weekStart`: its last Sunday, or today while that week is still running. */
@@ -112,6 +115,7 @@ export function buildWeeklyReview(i: ReviewInput): WeekReview {
       previousSteps: pv.metrics.steps.average,
       waterMl: w.metrics.water.averageMl,
       previousWaterMl: pv.metrics.water.averageMl,
+      ...(w.metrics.creatine ? { creatineDays: w.metrics.creatine.daysLogged } : {}),
     },
     energy: h.energy,
     plan: i.plan,
@@ -146,6 +150,9 @@ export function buildWeeklyReview(i: ReviewInput): WeekReview {
     if (wantsDown && gw.changeKg >= 0.2) review.suggestions.push(`The 7-day average is up ${gw.changeKg} kg while the goal weight is lower. ${period === 'month' ? 'A few weeks is a short time, so it is worth watching another month before changing anything.' : 'One week is a short time, so it is worth watching a second week before changing anything.'}`);
     if (wantsUp && gw.changeKg <= -0.2) review.suggestions.push(`The 7-day average is down ${Math.abs(gw.changeKg)} kg while the goal weight is higher. ${period === 'month' ? 'Watch another month' : 'Watch one more week'} before changing anything.`);
   }
+  // Creatine holds a little water in the muscles at first: said once the scale moves up in those weeks, so it is not read as fat.
+  const since = w.metrics.creatine?.since;
+  if (since && since <= end && dayNumber(end) - dayNumber(since) < CREATINE_WATER_DAYS && gw.changeKg !== null && gw.changeKg >= 0.2) review.suggestions.push(`Creatine was first logged on ${dayLabel(since, end.slice(0, 4))}. It can add a little water weight in the first weeks, so part of the ${signed(gw.changeKg)} kg may be water, not fat.`);
   // The check-in: the measured burn against the calorie goal. Only once the estimate is more than an early guess.
   if (en.expenditureKcal !== null && en.confidence !== 'low' && en.suggestedKcal !== null && goals.kcal && Math.abs(en.suggestedKcal - goals.kcal) >= 100) {
     const aim = en.direction === 'maintain' ? 'to keep the weight' : `to ${en.direction} ${en.suggestedRateKgPerWeek} kg a week`;

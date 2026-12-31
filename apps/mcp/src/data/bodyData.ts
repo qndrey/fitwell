@@ -10,12 +10,13 @@ export interface MeasurementSet {
   values: Record<string, number>;
 }
 
-/** Sleep, steps and water for one day; a field is absent when it was not logged. */
+/** Sleep, steps, water and creatine for one day; a field is absent when it was not logged. */
 export interface DailyMetrics {
   day: string;
   sleepH?: number;
   steps?: number;
   waterMl?: number;
+  creatineG?: number;
 }
 
 type Row = Record<string, unknown>;
@@ -24,6 +25,7 @@ const toMetrics = (r: Row): DailyMetrics => ({
   ...(r.sleep_h != null ? { sleepH: r.sleep_h as number } : {}),
   ...(r.steps != null ? { steps: r.steps as number } : {}),
   ...(r.water_ml != null ? { waterMl: r.water_ml as number } : {}),
+  ...(r.creatine_g != null ? { creatineG: r.creatine_g as number } : {}),
 });
 
 export class BodyData {
@@ -82,20 +84,21 @@ export class BodyData {
 
   /**
    * Sets the given fields of a day and keeps the others. `addWaterMl` adds to what is already logged (a glass at a time),
-   * `waterMl` replaces it.
+   * `waterMl` replaces it; `addCreatineG` and `creatineG` work the same way.
    */
-  async setMetrics(day: string, v: { sleepH?: number; steps?: number; waterMl?: number; addWaterMl?: number }): Promise<DailyMetrics> {
+  async setMetrics(day: string, v: { sleepH?: number; steps?: number; waterMl?: number; addWaterMl?: number; creatineG?: number; addCreatineG?: number }): Promise<DailyMetrics> {
     const now = this.now();
     await this.db
       .prepare(
-        `INSERT INTO daily_metrics (user_id, day, sleep_h, steps, water_ml, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO daily_metrics (user_id, day, sleep_h, steps, water_ml, creatine_g, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, day) DO UPDATE SET
            sleep_h = COALESCE(excluded.sleep_h, sleep_h),
            steps = COALESCE(excluded.steps, steps),
            water_ml = CASE WHEN ? THEN COALESCE(water_ml, 0) + COALESCE(excluded.water_ml, 0) ELSE COALESCE(excluded.water_ml, water_ml) END,
+           creatine_g = CASE WHEN ? THEN COALESCE(creatine_g, 0) + COALESCE(excluded.creatine_g, 0) ELSE COALESCE(excluded.creatine_g, creatine_g) END,
            updated_at = excluded.updated_at`,
       )
-      .bind(this.userId, day, v.sleepH ?? null, v.steps ?? null, v.addWaterMl ?? v.waterMl ?? null, now, v.addWaterMl !== undefined ? 1 : 0)
+      .bind(this.userId, day, v.sleepH ?? null, v.steps ?? null, v.addWaterMl ?? v.waterMl ?? null, v.addCreatineG ?? v.creatineG ?? null, now, v.addWaterMl !== undefined ? 1 : 0, v.addCreatineG !== undefined ? 1 : 0)
       .run();
     return (await this.metricsOn(day))!;
   }
@@ -108,6 +111,19 @@ export class BodyData {
   async metrics(from: string, to: string): Promise<DailyMetrics[]> {
     const { results } = await this.db.prepare('SELECT * FROM daily_metrics WHERE user_id = ? AND day BETWEEN ? AND ? ORDER BY day').bind(this.userId, from, to).all<Row>();
     return results.map(toMetrics);
+  }
+
+  /** The first day with creatine logged, or null: it can add a little water weight in its first weeks. */
+  async firstCreatineDay(): Promise<string | null> {
+    const r = await this.db.prepare('SELECT MIN(day) AS day FROM daily_metrics WHERE user_id = ? AND creatine_g > 0').bind(this.userId).first<Row>();
+    return (r?.day as string | null | undefined) ?? null;
+  }
+
+  /** Adds a dose to a day, unless the day would then hold more than `max` grams. False when it would. */
+  async addCreatine(day: string, g: number, max: number): Promise<boolean> {
+    if (((await this.metricsOn(day))?.creatineG ?? 0) + g > max) return false;
+    await this.setMetrics(day, { addCreatineG: g });
+    return true;
   }
 
   async deleteMetrics(day: string): Promise<boolean> {

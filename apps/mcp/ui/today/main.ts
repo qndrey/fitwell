@@ -2,6 +2,7 @@ import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type 
 import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
 import type { TodayMeal, TodayQuickAdd, TodayView } from '../../src/analytics/todayTypes';
 import { fmtDay } from '../shared/chart';
+import { creatineRow } from '../shared/creatine';
 import { h } from '../shared/dom';
 import { textButton } from '../shared/icons';
 import { tripped, waiting } from '../shared/moment';
@@ -94,6 +95,7 @@ function draw() {
     h('header', {}, h('h1', {}, 'Today'), h('span', { className: 'muted small' }, `${fmtDay(t.day, false)} · adding to ${t.slot}`)),
     state.error ? h('p', { className: 'error', role: 'alert' }, state.error) : null,
     left(t),
+    t.creatine ? h('section', { className: 'card', 'aria-label': 'Creatine today' }, creatineRow(t.creatine, state.busy.has('creatine'), (grams) => void act('creatine', 'today_log_creatine', { grams }))) : null,
     t.planned.length > 0 ? h('section', { className: 'card', 'aria-label': 'Planned meals' }, h('h2', {}, 'Planned'), h('ul', { className: 'rows' }, ...t.planned.map(meal))) : null,
     scan.element,
     t.quickAdd.length > 0

@@ -1,4 +1,5 @@
-// What the Today view draws: the day so far against goals, today's planned meals, a few foods to log again in one tap, water and steps, and today's training.
+// What the Today view draws: the day so far against goals, today's planned meals, a few foods to log again in one tap, water and steps, creatine, and today's training.
+import type { CreatineDay } from './creatineTypes';
 import type { SlotName } from '../planning/check';
 
 export interface TodayMeal {
@@ -34,6 +35,8 @@ export interface TodayView {
   waterMl: number;
   /** The daily water goal in millilitres, when there is one. */
   waterGoalMl: number | null;
+  /** Only for someone who tracks creatine. */
+  creatine?: CreatineDay;
   steps: number | null;
   training: {
     doneToday: { name: string; minutes: number | null; type: 'strength' | 'cardio' | 'session' }[];

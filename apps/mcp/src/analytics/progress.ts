@@ -24,6 +24,8 @@ export interface ProgressInput {
   nutrition: DayTotal[];
   workouts: Workout[];
   goals: Goals | null;
+  /** The first day with creatine logged, over the whole history. */
+  creatineSince?: Day | null;
   /** Main and helping muscles of a library exercise id. */
   musclesOf: (exerciseRef: string) => { primary: string[]; secondary: string[] };
   /** Basal metabolic rate when the profile allows it: suggested calories never go below it. */
@@ -200,13 +202,16 @@ export function buildProgress(i: ProgressInput): Progress {
     types.push({ key: p.key, label: p.label, unit: p.kind === 'percent' ? '%' : 'cm', firstDay: first.day, first: r1(first.values[p.key]!), latestDay: last.day, latest: r1(last.values[p.key]!), change: r1(last.values[p.key]! - first.values[p.key]!), points: pts.map((m) => ({ day: m.day, value: r1(m.values[p.key]!) })) });
   }
 
-  // ---- sleep, steps, water
+  // ---- sleep, steps, water, creatine
   const m = i.metrics ?? [];
   const mean = (xs: number[], digits: number) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10 ** digits) / 10 ** digits : null);
   const sleep = m.filter((x) => x.sleepH !== undefined).map((x) => ({ day: x.day, hours: r1(x.sleepH!) }));
   const steps = m.filter((x) => x.steps !== undefined).map((x) => ({ day: x.day, steps: x.steps! }));
   const water = m.filter((x) => x.waterMl !== undefined).map((x) => ({ day: x.day, ml: x.waterMl! }));
+  const creatine = m.filter((x) => (x.creatineG ?? 0) > 0);
+  const creatineG = g?.creatineG ?? null;
   const metrics: MetricsProgress = {
+    ...(creatineG || creatine.length ? { creatine: { goalG: creatineG, daysLogged: creatine.length, daysMet: creatineG ? creatine.filter((x) => x.creatineG! >= creatineG).length : null, since: i.creatineSince ?? null } } : {}),
     sleep: { daily: sleep, averageHours: mean(sleep.map((x) => x.hours), 1), goalHours: g?.sleepH ?? null },
     steps: { daily: steps, average: mean(steps.map((x) => x.steps), 0) },
     water: { daily: water, averageMl: mean(water.map((x) => x.ml), 0), goalMl: g?.waterMl ?? null, daysMet: g?.waterMl ? water.filter((x) => x.ml >= g.waterMl!).length : null },
@@ -254,7 +259,7 @@ export function summarize(p: Progress) {
     records: r.exercises.map((e) => ({ name: e.name, sessions: e.sessions.length, firstE1rmKg: e.firstE1rmKg, latestE1rmKg: e.latestE1rmKg, bestE1rmKg: e.bestE1rmKg, bestDay: e.bestDay })),
     measurements: m.types.map((t) => ({ key: t.key, label: t.label, unit: t.unit, firstDay: t.firstDay, first: t.first, latestDay: t.latestDay, latest: t.latest, change: t.change })),
     energy: { ...p.energy, method: 'Average intake on fully logged days minus the weight trend (least squares) × 7700 kcal/kg; each 0.1 kg a week is about 110 kcal a day. suggest_targets with expenditure_kcal gives macros for any rate.' },
-    dailyMetrics: { sleepAverageHours: x.sleep.averageHours, sleepGoalHours: x.sleep.goalHours, nightsLogged: x.sleep.daily.length, stepsAverage: x.steps.average, stepsDaysLogged: x.steps.daily.length, waterAverageMl: x.water.averageMl, waterGoalMl: x.water.goalMl, waterDaysMet: x.water.daysMet, waterDaysLogged: x.water.daily.length },
+    dailyMetrics: { sleepAverageHours: x.sleep.averageHours, sleepGoalHours: x.sleep.goalHours, nightsLogged: x.sleep.daily.length, stepsAverage: x.steps.average, stepsDaysLogged: x.steps.daily.length, waterAverageMl: x.water.averageMl, waterGoalMl: x.water.goalMl, waterDaysMet: x.water.daysMet, waterDaysLogged: x.water.daily.length, ...(x.creatine ? { creatine: { ...x.creatine, note: 'Creatine can add a little water weight in its first weeks: say so when the weight went up after it was started, and never suggest an amount.' } } : {}) },
   };
 }
 

@@ -1,5 +1,7 @@
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
 import { APP_CAPABILITIES, installFullscreen } from '../shared/fullscreen';
+import type { CreatineDay } from '../../src/analytics/creatineTypes';
+import { creatineRow } from '../shared/creatine';
 import { h } from '../shared/dom';
 import { icon, textButton } from '../shared/icons';
 import { tripped, waiting } from '../shared/moment';
@@ -33,6 +35,8 @@ interface Logged {
   allergyWarnings?: string[];
   /** Protein by meal, for the meals that have food in the day. */
   meals?: { slot: string; kcal: number; protein: number }[];
+  /** Only for someone who tracks creatine. */
+  creatine?: CreatineDay;
 }
 
 const root = document.getElementById('app')!;
@@ -40,6 +44,8 @@ const app = new App({ name: 'Fitwell food log', version: '0.1.0' }, APP_CAPABILI
 let state: Logged | null = null;
 let error = '';
 let undo: 'no' | 'busy' | 'done' | 'failed' = 'no';
+let creatine: 'no' | 'busy' = 'no';
+let creatineError = '';
 
 /** Takes back what was just logged. */
 async function undoLog() {
@@ -52,6 +58,24 @@ async function undoLog() {
   } catch {
     undo = 'failed';
   }
+  render();
+}
+
+/** Adds a dose of creatine and shows what the server says is logged now. */
+async function logCreatine(grams: number) {
+  if (!state?.creatine || creatine === 'busy') return;
+  creatine = 'busy';
+  creatineError = '';
+  render();
+  try {
+    const res = await app.callServerTool({ name: 'food_log_creatine', arguments: { day: state.creatine.day, grams } });
+    const now = (res.structuredContent as { creatine?: CreatineDay } | undefined)?.creatine;
+    if (now && !res.isError) state = { ...state, creatine: now };
+    else creatineError = (res.content as { text?: string }[] | undefined)?.[0]?.text || 'Creatine was not logged. Try again.'; // the server says why, e.g. too much for one day
+  } catch {
+    creatineError = 'Creatine was not logged. Try again.';
+  }
+  creatine = 'no';
   render();
 }
 
@@ -157,6 +181,8 @@ function draw() {
         ...logged.map((e) => h('li', {}, h('span', { className: 'nm' }, `${e.estimated ? '~' : ''}${e.food} · ${num(e.grams)} g`), h('span', { className: 'kc' }, e.kcalRange ? `~${num(e.kcal)} kcal (${num(e.kcalRange.low)} to ${num(e.kcalRange.high)})` : `${num(e.kcal)} kcal`))),
       ),
       allergyWarnings?.length ? h('div', { className: 'warn', role: 'alert' }, ...allergyWarnings.map((w) => h('span', {}, w))) : null,
+      state.creatine && creatineRow(state.creatine, creatine === 'busy', (g) => void logCreatine(g)),
+      creatineError && h('p', { className: 'error', role: 'alert' }, creatineError),
       undo === 'failed' && h('p', { className: 'error', role: 'alert' }, 'Could not undo that. Try again.'),
       h('div', {}, textButton('undo', 'Undo', () => void undoLog(), { className: 'action', disabled: undo === 'busy', label: 'Undo this log' })),
     ),
@@ -185,6 +211,8 @@ app.ontoolresult = (result) => {
   if (data?.logged) {
     state = data;
     undo = 'no';
+    creatine = 'no';
+    creatineError = '';
     error = '';
   } else if (result.isError) error = 'Nothing was logged. Your agent will explain why.';
   render();

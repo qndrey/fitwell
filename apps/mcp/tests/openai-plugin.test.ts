@@ -32,7 +32,12 @@ describe('OpenAI plugin package', () => {
     expect(path(auth.tokenUrl)).toBe(path(published.token_endpoint));
     // CIMD, as the live plugin: another mode would change how everyone's ChatGPT signs in. (The server offers it only on Cloudflare, so not in this test.)
     expect(auth.client).toEqual({ mode: 'cimd' });
-    expect(auth.registrationUrl).toBeUndefined();
+    // Left out, the portal clears them on the live plugin.
+    expect(path(auth.registrationUrl)).toBe(path(published.registration_endpoint));
+    expect(path(auth.revocationUrl)).toBe(path(published.revocation_endpoint));
+    expect(auth.scopesSupported).toEqual(published.scopes_supported);
+    expect(auth.tokenEndpointAuthMethodsSupported).toEqual([...(published.token_endpoint_auth_methods_supported as string[]), 'private_key_jwt']); // the last one only with CIMD, on Cloudflare
+    expect(auth.authorizationResponseIssParameterSupported).toBe(published.authorization_response_iss_parameter_supported);
     expect(auth.defaultScopes).toEqual(published.scopes_supported);
     expect(auth).toMatchObject({ authorizationServerBase: 'https://mcp.fitwell.fyi', resource: read<McpConfig>('mcp.json').mcpServers.fitwell.url, baseScopes: [], oidcEnabled: false });
   });

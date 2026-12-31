@@ -288,7 +288,7 @@ const ALL: Post[] = [
         "What you choose to tell your assistant to save: your profile (time zone, sex, birth year, height, weight, activity level, equipment, diet and allergies) and goals.",
         "The foods you log, your own foods, recipes, meal plans and shopping lists.",
         "Workouts, templates and notes, plus any injury you ask it to remember. Injuries are used only to flag exercises for you and are never shown to friends.",
-        "Weigh-ins, measurements, sleep, steps, water and the written weekly or monthly reviews.",
+        "Weigh-ins, measurements, sleep, steps, water, creatine and the written weekly or monthly reviews.",
       ] },
       { t: "h2", text: "Where it is stored" },
       { t: "p", text: "In a database run by Cloudflare, set up so that the data stays in the European Union. The saved conversation history of the optional chat coach is kept in the same EU region. Cloudflare also runs the Fitwell server and this website." },

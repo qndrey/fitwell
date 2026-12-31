@@ -1,0 +1,10 @@
+/* Creatine: one row with one button. Until it is logged today it sits on a tint, so it is seen without shouting. */
+.creatine { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: var(--h-row); }
+.creatine .grow { display: grid; min-width: 0; }
+.creatine .who { font-weight: 600; }
+.creatine .meta { color: var(--muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.creatine.open { padding: var(--s1) var(--s2) var(--s1) var(--s3); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.creatine.open .meta { color: var(--text); }
+.creatine .dose { display: flex; align-items: center; gap: var(--s1); }
+.creatine .dose input { width: 3.6em; min-height: var(--h-secondary); box-sizing: border-box; font: inherit; font-size: max(1rem, 16px); text-align: right; color: inherit; background: var(--bg); border: 1px solid var(--border, currentColor); border-radius: var(--radius-sm); padding: 6px 8px; }
+.creatine .dose .unit { margin-right: var(--s1); }

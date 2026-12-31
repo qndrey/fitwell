@@ -113,7 +113,7 @@ export async function createServer(deps: ServerDeps): Promise<McpServer> {
   registerProfileTools(server, { data, email: deps.user.email, digests, injuries, chat: deps.chatApps ?? Boolean(deps.telegramBot) });
   registerInjuryTools(server, { data, injuries });
   registerFoodTools(server, { off: deps.off, data });
-  registerFoodLogTools(server, { off: deps.off, data, plans });
+  registerFoodLogTools(server, { off: deps.off, data, plans, body });
   registerAccountTools(server, { data, extraExport: async () => ({ ...(await workouts.exportAll()), ...(await body.exportAll()), ...(await plans.exportAll()), ...(await reviewNotes.exportAll()), ...(await achievements.exportAll()), ...(await friends.exportAll()), ...(await transfers.exportAll()), ...(await crew.exportAll()), ...(await injuries.exportAll()), ...(await households.exportAll()), ...(await programs.exportAll()), ...(await challenges.exportAll()), ...(await coaching.exportAll()), emailDigests: await digests.settings() }), email: deps.user.email, deleteAccount: deps.deleteAccount });
   await registerExerciseTools(server, { data, injuries });
   await registerWorkoutTools(server, { data, workouts, injuries, programs, coaching });

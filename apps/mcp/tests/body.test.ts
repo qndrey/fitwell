@@ -71,9 +71,11 @@ describe('measurements', () => {
   });
 
   it('returns a body-fat trend once there are two readings in two weeks', async () => {
-    const first = await call(client, 'log_body', { measurements: { 'body-fat': 22 }, day: '2026-10-01' });
+    // Relative to the real today: log_body looks back 90 days from it, so fixed dates fall out of the window.
+    const latest = todayIn('Europe/Copenhagen');
+    const first = await call(client, 'log_body', { measurements: { 'body-fat': 22 }, day: addDays(latest, -7) });
     expect((first.data.logged as { bodyFat: { fourteenDayAveragePct: number | null; note?: string } }).bodyFat).toMatchObject({ percent: 22, fourteenDayAveragePct: null });
-    const second = await call(client, 'log_body', { measurements: { 'body-fat': 21 }, day: '2026-10-08' });
+    const second = await call(client, 'log_body', { measurements: { 'body-fat': 21 }, day: latest });
     expect((second.data.logged as { bodyFat: unknown }).bodyFat).toMatchObject({ percent: 21, fourteenDayAveragePct: 21.5 });
   });
 

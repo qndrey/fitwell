@@ -46,7 +46,7 @@ describe('show_today', () => {
   it('is read-only, and the one-tap tools are for the view, not for Claude', async () => {
     const tools = (await client.listTools()).tools;
     expect(tools.find((t) => t.name === 'show_today')?.annotations).toMatchObject({ readOnlyHint: true });
-    for (const name of ['get_today_data', 'today_eat_planned', 'today_quick_add', 'today_add_water']) {
+    for (const name of ['get_today_data', 'today_eat_planned', 'today_quick_add', 'today_add_water', 'today_log_creatine']) {
       expect((tools.find((t) => t.name === name)?._meta as { ui?: { visibility?: string[] } } | undefined)?.ui?.visibility, name).toEqual(['app']);
     }
   });

@@ -333,6 +333,16 @@ export const ITEMS: RoadmapItem[] = [
       "Calories and protein left, today's planned meals with a one-tap eaten, the foods you eat often to log again, water and steps, and what you trained. Ask what is left today and it opens.",
   },
   {
+    id: "creatine",
+    stage: "shipped",
+    theme: "logging",
+    status: "shipped",
+    title: "Creatine tracking",
+    summary: "Log it in one tap, with a reminder on every food log until you do.",
+    detail:
+      "Say \"track my creatine, 5 g a day\" and each food log shows a short reminder until it is logged that day. Tap what you took, all at once or in several doses. The weekly review counts the days, and says when a small rise on the scale may be water. Off unless you ask, and Fitwell never tells you to take it or how much.",
+  },
+  {
     id: "restaurant",
     stage: "shipped",
     theme: "logging",

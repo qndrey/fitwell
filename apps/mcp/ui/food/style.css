@@ -1,4 +1,5 @@
 @import '../shared/panel.css';
+@import '../shared/creatine.css';
 /* The three macros, in the shared chart colours. Each has its name and its number, so colour is never the only sign. */
 :root { --protein: var(--accent); --carbs: var(--series-2); --fat: var(--series-3); --limit: var(--text); }
 

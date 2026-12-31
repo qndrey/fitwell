@@ -83,10 +83,12 @@ export interface MeasurementProgress {
   types: { key: string; label: string; unit: 'cm' | '%'; firstDay: Day; first: number; latestDay: Day; latest: number; change: number; points: { day: Day; value: number }[] }[];
 }
 
-/** Sleep, steps and water: the days the person logged them. Averages are over those days only. */
+/** Sleep, steps, water and creatine: the days the person logged them. Averages are over those days only. */
 export interface MetricsProgress {
   sleep: { daily: { day: Day; hours: number }[]; averageHours: number | null; /** The person's sleep goal in hours a night; null when they have none. */ goalHours: number | null };
   steps: { daily: { day: Day; steps: number }[]; average: number | null };
+  /** Only for someone who tracks creatine or has logged it in the period. */
+  creatine?: { goalG: number | null; daysLogged: number; /** Days with the usual amount or more; null without one. */ daysMet: number | null; /** The first day ever logged. */ since: Day | null };
   water: { daily: { day: Day; ml: number }[]; averageMl: number | null; goalMl: number | null; /** Logged days at or over the goal. */ daysMet: number | null };
 }
 

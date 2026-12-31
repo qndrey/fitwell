@@ -5,7 +5,10 @@ import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@model
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import { perServing, recipeExtras, type PlanData } from '../data/planData';
-import { slotAt, todayIn } from '../data/time';
+import { creatineDay } from '../analytics/creatine';
+import { CREATINE_MAX_G, CREATINE_TOO_MUCH } from '../analytics/creatineTypes';
+import type { BodyData } from '../data/bodyData';
+import { minuteOfDay, slotAt, todayIn } from '../data/time';
 import type { FoodEntry, Goals, NewFoodEntry } from '../data/userData';
 import { SLOT_NAMES } from '../planning/check';
 import { checkAllergens, termsIn } from '../safety/allergens';
@@ -77,16 +80,27 @@ export function allergyNotes(name: string, terms: string[], food: { allergens?: 
 
 export interface FoodLogDeps extends FoodDeps {
   plans: PlanData;
+  /** For creatine, which is logged with food but kept with the day's other numbers. */
+  body: BodyData;
 }
 
 export function registerFoodLogTools(server: McpServer, deps: FoodLogDeps) {
-  const { data, plans } = deps;
+  const { data, plans, body } = deps;
   const today = async () => todayIn((await data.profile()).timeZone);
+
+  /** Creatine for that day, when the person tracks it: the card draws a button, and `reminder` is there until it is logged. */
+  async function creatineOn(d: string, goals: Goals | null) {
+    if (!goals?.creatineG) return undefined;
+    const { timeZone } = await data.profile();
+    const now = new Date();
+    return creatineDay({ day: d, today: todayIn(timeZone, now), minute: minuteOfDay(timeZone, now), goalG: goals.creatineG, takenG: (await body.metricsOn(d))?.creatineG });
+  }
 
   async function daySummary(d: string) {
     const entries = await data.foodEntries(d);
     const total = sum(entries);
     const goals = await data.goals();
+    const creatine = await creatineOn(d, goals);
     const more = sumExtras(entries.map((e) => e.extras));
     // extras: fibre, sugars, saturated fat... summed over the entries that know them; extrasIncomplete lists the ones some entry lacks (the total is then a minimum).
     // Protein by meal, in the order of the day: protein works best spread over the day, so the split is shown (no target is claimed for a single meal).
@@ -94,7 +108,7 @@ export function registerFoodLogTools(server: McpServer, deps: FoodLogDeps) {
       const of = entries.filter((e) => e.slot === s);
       return of.length ? [{ slot: s, kcal: Math.round(sum(of).kcal), protein: Math.round(sum(of).protein * 10) / 10 }] : [];
     });
-    return { day: d, entries: entries.map(view), totals: round(total), meals, extras: roundExtras(more.totals), ...(more.incomplete.length ? { extrasIncomplete: more.incomplete } : {}), remaining: remaining(total, goals), goals };
+    return { day: d, entries: entries.map(view), totals: round(total), meals, extras: roundExtras(more.totals), ...(more.incomplete.length ? { extrasIncomplete: more.incomplete } : {}), remaining: remaining(total, goals), goals, ...(creatine ? { creatine } : {}) };
   }
 
   registerAppResource(server, 'Food log summary', FOOD_VIEW_URI, { description: 'What was just logged and the day so far against calorie and macro goals.' }, async () => ({
@@ -109,7 +123,7 @@ export function registerFoodLogTools(server: McpServer, deps: FoodLogDeps) {
       description:
         'Log food: what the person ate or drank, for breakfast, lunch, dinner or a snack. Takes a meal, a photo of one, a packaged product, a saved recipe or a repeat of an earlier meal, several items in one call. ' +
         'Each item is a food id from search_foods, lookup_barcode or save_custom_food (macros come from that source) with grams, a recipe with servings, or, only when nothing suitable exists, a name with estimated per-100 g values (stored as an estimate; say so). ' +
-        "Convert portions to grams first. day defaults to today in the person's time zone, slot to the meal for the current time. Returns the day's totals, and allergyWarnings when something logged matches the person's allergies (tell them plainly). " +
+        "Convert portions to grams first. day defaults to today in the person's time zone, slot to the meal for the current time. Returns the day's totals, and allergyWarnings when something logged matches the person's allergies (tell them plainly), and creatine.reminder when they track creatine and have not logged it today (say it in one short, friendly sentence). " +
         'A meal out, or anything without a label or a database entry: use estimate_range (name, the calories as a range such as 500 to 800, best guesses for protein, carbs and fat of the whole portion), never one exact number; it is shown with its range, and you tell the person it is an estimate and how wide. ' +
         'From a photo: name each item, find it with search_foods, estimate the grams, set amount_estimated, and say what you assumed so they can correct it. ' +
         'copy_from repeats what was logged on another day (one meal with its slot, or the whole day), e.g. "same breakfast as yesterday".',
@@ -245,6 +259,24 @@ export function registerFoodLogTools(server: McpServer, deps: FoodLogDeps) {
       let removed = 0;
       for (const id of ids) if (await data.deleteFoodEntry(id)) removed++;
       return json({ removed });
+    },
+  );
+
+  registerAppTool(
+    server,
+    'food_log_creatine',
+    {
+      title: 'Log creatine',
+      description: "Called by the food summary: adds the creatine the person says they took to that day. Several doses a day add up.",
+      inputSchema: z.object({ day, grams: z.number().min(0.1).max(CREATINE_MAX_G) }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      _meta: { ui: { resourceUri: FOOD_VIEW_URI, visibility: ['app'] } },
+    },
+    async ({ day: d, grams }) => {
+      const goals = await data.goals();
+      if (!goals?.creatineG) return toolError('Creatine is not tracked. Ask your agent to turn it on.');
+      if (!(await body.addCreatine(d, grams, CREATINE_MAX_G))) return toolError(CREATINE_TOO_MUCH);
+      return json({ creatine: await creatineOn(d, goals) });
     },
   );
 

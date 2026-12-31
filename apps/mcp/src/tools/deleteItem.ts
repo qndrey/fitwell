@@ -28,7 +28,7 @@ export function registerDeleteTool(server: McpServer, deps: DeleteDeps) {
       description:
         'Delete one stored thing, such as a logged food, a workout, a weigh-in or a recipe. kind says what, and which field identifies it: ' +
         'food_entry (id from get_food_log), injury (id from get_profile; removes it for good, end_injury keeps it as over), workout (id from get_workout_history; strength, session or cardio), workout_template (id), recipe (id from get_recipes; meal plans that use it keep their copy), ' +
-        'meal_plan (week_start, a Monday; food already logged from it stays), weigh_in (day), measurements (day, all of that day), daily_metrics (day: sleep, steps and water). ' +
+        'meal_plan (week_start, a Monday; food already logged from it stays), weigh_in (day), measurements (day, all of that day), daily_metrics (day: sleep, steps, water and creatine). ' +
         'Only after the person asked for it.',
       inputSchema: z.object({
         kind: z.enum(['food_entry', 'injury', 'workout', 'workout_template', 'recipe', 'meal_plan', 'weigh_in', 'measurements', 'daily_metrics']),

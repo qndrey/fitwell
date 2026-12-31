@@ -1,16 +1,22 @@
 import type { ConsentDescription } from '@cloudflare/workers-oauth-provider';
+import { title, type PagePicture } from './pagePictures';
 import { TURNSTILE_SCRIPT } from './turnstile';
 
 export const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// The paper style of the website, in colours and shapes only: no pictures and no jokes, because people type codes and agree to things here.
+// The paper style of the website: colours, shapes, the logo and the paper person beside the title (pagePictures.ts). No jokes in words, and nothing near what
+// people type or agree to.
 const STYLE = `
 :root{color-scheme:light dark;--bg:#ebe5d8;--surface:#fffdf8;--field:#fffdf8;--text:#1f1d1a;--muted:#5d574f;--border:#cfc4b0;--btn:#b04f2f;--on-btn:#fffdf8;--tape:#dccb9cd9;--shade:0 1px 2px #4a37211f,3px 6px 14px #4a372124;--danger:#a32018}
 @media (prefers-color-scheme:dark){:root{--bg:#2b2520;--surface:#3b342b;--field:#2b2520;--text:#f7f0e3;--muted:#cfc6b8;--border:#6a5f50;--btn:#ec9a76;--on-btn:#241f19;--tape:#8c7f63cc;--shade:0 1px 2px #0005,3px 6px 14px #0006;--danger:#ffb4a8}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}
-main{max-width:440px;margin:0 auto;padding:32px 16px calc(32px + env(safe-area-inset-bottom));display:grid;gap:16px}
+main{max-width:440px;margin:0 auto;grid-template-columns:minmax(0,1fr);padding:32px 16px calc(32px + env(safe-area-inset-bottom));display:grid;gap:16px}
 h1{justify-self:start;font-size:1.5rem;font-weight:800;line-height:1.2;letter-spacing:-.02em;margin:0 0 4px;padding:6px 14px 8px;border-radius:3px 5px 4px 3px;background:var(--btn);color:var(--on-btn);box-shadow:var(--shade);transform:rotate(-1deg)}p{margin:0}.muted{color:var(--muted)}.small{font-size:.875rem}.error{color:var(--danger)}
 .card{position:relative;background:var(--surface);border-radius:14px;padding:18px 16px 16px;display:grid;gap:12px;box-shadow:var(--shade)}
+main>.brand{display:flex;align-items:center;font-size:1.5rem;font-weight:800;line-height:1;letter-spacing:-.02em;margin-bottom:-4px}.brand img{height:1.35em;width:auto;margin-right:-.07em}
+.top{position:relative;display:grid;padding-right:92px}.top img{position:absolute;right:16px;bottom:-46px;height:146px;width:auto}
+.top.wide{padding-right:132px}.top.wide img{right:8px;bottom:-26px;height:auto;width:128px}
+@media (max-width:359px){h1{font-size:1.3rem}.top{padding-right:80px}.top img{right:4px}.top.wide{padding-right:104px}.top.wide img{right:0;width:104px;bottom:-24px}}
 h1+.card::before{content:'';position:absolute;top:-11px;right:28px;width:84px;height:22px;background:var(--tape);transform:rotate(3deg);pointer-events:none}
 label{display:grid;gap:6px}input[type=email],input[type=text],input[type=password]{font:inherit;font-size:1.1rem;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--field);color:var(--text);width:100%}
 input.code{font-size:1.6rem;letter-spacing:.4em;text-align:center;font-variant-numeric:tabular-nums}
@@ -33,7 +39,7 @@ export function page(title: string, body: string, opts: { script?: string; statu
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><title>${escape(title)}</title><style nonce="${nonce}">${STYLE}</style></head>
-<body><main>${body}</main>${opts.turnstile ? `<script src="${TURNSTILE_SCRIPT}" async defer></script>` : ''}${opts.script ? `<script nonce="${nonce}">${opts.script}</script>` : ''}</body></html>`;
+<body><main><div class="brand" role="img" aria-label="Fitwell"><img src="/logo.svg" alt="" width="460" height="484"><span aria-hidden="true">itwell</span></div>${body}</main>${opts.turnstile ? `<script src="${TURNSTILE_SCRIPT}" async defer></script>` : ''}${opts.script ? `<script nonce="${nonce}">${opts.script}</script>` : ''}</body></html>`;
   const headers = new Headers(opts.headers);
   headers.set('Content-Type', 'text/html; charset=utf-8');
   // No form-action: the final redirect after a form post goes to the client's callback on another origin.
@@ -53,7 +59,7 @@ const PRIVACY_SUMMARY =
 export function emailPage(d: ConsentDescription, handle: string, opts: { email?: string; error?: string; turnstileSiteKey?: string } = {}): string {
   const who = d.clientDomain ? `${escape(d.clientName)} (${escape(d.clientDomain)})` : `${escape(d.clientName)} <span class="muted small">(name not verified)</span>`;
   return `
-<h1>Sign in to Fitwell</h1>
+${title('Sign in to Fitwell', 'door')}
 <div class="card">
   <p><strong>${who}</strong> wants to use your Fitwell account. Access goes to <strong>${escape(d.redirectHost)}</strong>.</p>
   ${d.redirectIsLoopback ? '<p class="error small"><strong>This sends access to an app on this computer.</strong> Continue only if you just started signing in from it.</p>' : ''}
@@ -79,9 +85,9 @@ export function emailPage(d: ConsentDescription, handle: string, opts: { email?:
 /** After the email step. Polls for the link being opened (in any browser) while the code can be typed here. */
 export function codePage(handle: string, loginId: string, email: string, error?: string): { body: string; script: string } {
   const body = `
-<h1>Check your email</h1>
-<p>A 6-digit code and a link are on their way to <strong>${escape(email)}</strong>. They expire in 10 minutes.</p>
+${title('Check your email', 'box')}
 <form method="post" class="card" id="code-form">
+  <p>A 6-digit code and a link are on their way to <strong>${escape(email)}</strong>. They expire in 10 minutes.</p>
   <input type="hidden" name="handle" value="${escape(handle)}">
   <input type="hidden" name="login" value="${escape(loginId)}">
   <label for="code">Code</label>
@@ -109,8 +115,8 @@ setTimeout(poll,3000);`;
   return { body, script };
 }
 
-export function messageBody(title: string, text: string): string {
-  return `<h1>${escape(title)}</h1><div class="card"><p>${escape(text)}</p></div>`;
+export function messageBody(heading: string, text: string, picture: PagePicture): string {
+  return `${title(escape(heading), picture)}<div class="card"><p>${escape(text)}</p></div>`;
 }
 
 const CHAT_TERMS_AI = `  <p><strong>The chat coach:</strong> in a chat app (Telegram) you talk to an AI, not a person. It can be wrong, so look at what it logs or plans. It asks before it changes or removes something that matters, but you are responsible for what you confirm. It only helps with food, training and progress, and it answers up to a fair amount per day; after that it stops until the next day. Chat apps are other companies' services, under their own terms. We may stop the chat coach, or limit it further, at any time.</p>`;

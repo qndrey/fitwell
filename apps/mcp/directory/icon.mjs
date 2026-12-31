@@ -68,7 +68,7 @@ writeFileSync(at(`${site}public/logo.svg`), `${alone}\n`);
 writeFileSync(at('docs/images/logo.png'), await png(alone, 256));
 await browser.close();
 
-const served = { '/favicon.ico': favicon, '/icon-512.png': icon, '/apple-touch-icon.png': touch };
+const served = { '/favicon.ico': favicon, '/icon-512.png': icon, '/apple-touch-icon.png': touch, '/logo.svg': Buffer.from(alone) };
 let icons = readFileSync(at('apps/mcp/src/icons.ts'), 'utf8');
 for (const [path, file] of Object.entries(served))
   icons = icons.replace(new RegExp(`('${path.replaceAll('.', '\\.')}': \\{[^}]*base64: ')[^']*`), (_, start) => start + file.toString('base64'));

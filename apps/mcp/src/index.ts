@@ -3,6 +3,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server';
 import { turnstileFor } from './auth/turnstile';
 import { handleAuthorize, parseReviewLogin, SCOPE } from './auth/login';
 import { mailerFor } from './auth/mailer';
+import { pagePicture } from './auth/pagePictures';
 import { page, privacyBody, supportBody, termsBody } from './auth/pages';
 import { runChallenges } from './digests/challenges';
 import { costReport } from './data/channels';
@@ -89,6 +90,8 @@ const site = {
     }
     const icon = ICONS[url.pathname];
     if (icon) return new Response(Uint8Array.from(atob(icon.base64), (c) => c.charCodeAt(0)), { headers: { 'content-type': icon.type, 'cache-control': 'public, max-age=86400' } });
+    const picture = pagePicture(url.pathname);
+    if (picture) return picture;
     // The page about Fitwell for Claude, with how to add the connector, is the landing page (apps/landing). It used to be
     // /about/ here, so old links to it go there too.
     if (url.pathname === '/' || url.pathname === '/about' || url.pathname.startsWith('/about/')) return Response.redirect(LANDING_URL, 301);

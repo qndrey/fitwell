@@ -68,6 +68,12 @@ export function suggestTargets(input: TargetInput): Targets {
   return { bmr: Math.round(base), tdee: Math.round(tdee), kcal: r(kcal, 10), proteinG: r(proteinG, 5), carbsG: r(carbsG, 5), fatG: r(fatG, 5), notes };
 }
 
+/** Adults only. */
+export const MIN_AGE = 18;
+
+/** Only the birth year is known, so someone who turns 18 this year may still be 17: not sure means no. */
+export const surelyAdult = (birthYear: number, year: number): boolean => year - birthYear > MIN_AGE;
+
 /** Default weekly rate for a goal, kg (positive). */
 export const defaultRate = (goal: WeightGoal): number => (goal === 'maintain' ? 0 : goal === 'lose' ? 0.5 : 0.25);
 

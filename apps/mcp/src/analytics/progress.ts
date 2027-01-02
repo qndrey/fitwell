@@ -30,6 +30,8 @@ export interface ProgressInput {
   musclesOf: (exerciseRef: string) => { primary: string[]; secondary: string[] };
   /** Basal metabolic rate when the profile allows it: suggested calories never go below it. */
   bmrKcal?: number;
+  /** The person may be under 18: no calories or date for losing weight. */
+  maybeMinor?: boolean;
   /** The person's today: a week ending today (a Sunday) is still in progress. */
   today?: Day;
 }
@@ -225,8 +227,9 @@ function buildEnergy(i: ProgressInput, days: number): EnergyProgress {
   const e = estimateExpenditure({ intake: i.nutrition.map((d) => ({ day: d.day, kcal: d.kcal })), weights: i.weights.map((w) => ({ day: w.day, kg: w.kg })), to: i.to, windowDays: Math.min(28, days) });
   const goalKg = i.goals?.goalWeightKg ?? null;
   const direction = e.trendKg !== null && goalKg !== null ? goalDirection(e.trendKg, goalKg) : null;
-  const target = e.kcal !== null && direction ? targetFromExpenditure(e.kcal, direction, undefined, i.bmrKcal) : null;
-  const goalDate = direction && direction !== 'maintain' && e.trendKg !== null && e.trendKgPerWeek !== null ? projectGoalDate(e.trendKg, e.trendKgPerWeek, goalKg!, i.to) : null;
+  const allowed = !(i.maybeMinor && direction === 'lose');
+  const target = e.kcal !== null && direction && allowed ? targetFromExpenditure(e.kcal, direction, undefined, i.bmrKcal) : null;
+  const goalDate = direction && direction !== 'maintain' && allowed && e.trendKg !== null && e.trendKgPerWeek !== null ? projectGoalDate(e.trendKg, e.trendKgPerWeek, goalKg!, i.to) : null;
   return {
     expenditureKcal: e.kcal,
     reason: e.reason,

@@ -30,6 +30,32 @@ async function seed() {
   await call(client, 'set_goals', { kcal: 1800, goal_weight_kg: 78.5 });
 }
 
+describe('people who may be under 18', () => {
+  const year = new Date().getFullYear();
+
+  it('refuses a birth year under 18', async () => {
+    expect((await call(client, 'update_profile', { birth_year: year - 17 })).text).toContain('18 and over');
+  });
+
+  it('suggests no calories for losing weight in the year they turn 18, and still does for other goals', async () => {
+    await call(client, 'update_profile', { sex: 'female', birth_year: year - 18, height_cm: 168, weight_kg: 70, activity_level: 'moderate' });
+    expect((await call(client, 'suggest_targets', { goal: 'lose' })).text).toContain('may be under 18');
+    expect((await call(client, 'suggest_targets', { goal: 'maintain' })).text).toContain('kcal');
+    await call(client, 'update_profile', { birth_year: year - 19 });
+    expect((await call(client, 'suggest_targets', { goal: 'lose' })).text).toContain('kcal');
+  });
+
+  it('suggests none from the measured burn either', async () => {
+    await seed();
+    await call(client, 'update_profile', { birth_year: 1990 });
+    await env.DB.prepare('UPDATE profiles SET birth_year = ? WHERE user_id = ?').bind(Number(TO.slice(0, 4)) - 16, ana.id).run();
+    const row = await env.DB.prepare('SELECT birth_year FROM profiles WHERE user_id = ?').bind(ana.id).first<{ birth_year: number }>();
+    expect(row?.birth_year).toBe(Number(TO.slice(0, 4)) - 16);
+    const p = (await call(client, 'get_progress', { days: 30, to: TO })).data as { energy: EnergyProgress };
+    expect(p.energy).toMatchObject({ expenditureKcal: 2860, direction: 'lose', suggestedKcal: null, goalDate: null });
+  });
+});
+
 describe('measured expenditure', () => {
   it('reports the burn, the calories for the goal and the goal date in get_progress', async () => {
     await seed();

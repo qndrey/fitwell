@@ -136,7 +136,7 @@ export function supportBody(contact: string): string {
 <h1>Fitwell support</h1>
 <div class="card">
   <p>Questions, something broken, a sign-in code that stopped working, or you want your data exported or erased? Write to <strong>${escape(contact)}</strong>. Andrii Balokha, who runs Fitwell, reads it, usually within a few days.</p>
-  <p><strong>New here?</strong> Add the Fitwell plugin in ChatGPT, or the Fitwell connector in Claude, and sign in with your email: your account is created when you type the code we send.</p>
+  <p><strong>New here?</strong> Add Fitwell to your assistant and sign in with your email: your account is created when you type the code we send.</p>
   <p><strong>On your own:</strong> ask your agent to export your data (export_my_data) or delete your account (delete_my_account) at any time.</p>
   <p class="small"><a href="/privacy">Privacy notice</a> · <a href="/terms">Terms of service</a> · <a href="https://fitwell.fyi">About Fitwell</a></p>
 </div>`;

@@ -35,7 +35,7 @@ This checks the manifest against the portal's limits and writes `apps/mcp/.wrang
 Already in `plugin/plugin.json`; the short one is limited to 30 characters.
 
 - **Display name:** Fitwell
-- **Short description:** Food, training and weight
+- **Short description:** Workout and calorie tracker
 - **Starter prompts:** "How am I doing this week?" / "Start my legs and arms workout" / "Plan my meals for next week and show the shopping list"
 - **Long description:** see the manifest. It leads with what Fitwell does and says sign-up is open.
 - **Website** https://fitwell.fyi · **Support** https://mcp.fitwell.fyi/support · **Privacy** https://mcp.fitwell.fyi/privacy · **Terms** https://mcp.fitwell.fyi/terms

@@ -1,9 +1,9 @@
 <img align="left" src="docs/images/logo.png" alt="Fitwell" width="56" height="56">
 
-# Fitwell for Claude
+# Fitwell
 
-Track food, training and weight by talking to Claude. A calm fitness and meal tracker that lives inside Claude, as a remote [MCP](https://modelcontextprotocol.io) server.<br>
-[fitwell.fyi](https://fitwell.fyi) · open sign-up · open source (MIT) · health data stored in the EU
+A workout and food tracker that lives inside ChatGPT and Claude. You talk, it keeps the log. Under the hood it is a remote [MCP](https://modelcontextprotocol.io) server.<br>
+[fitwell.fyi](https://fitwell.fyi) · open sign-up · open source (MIT) · [words we use](docs/words-we-use.md) · health data stored in the EU
 
 <br clear="left">
 

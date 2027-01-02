@@ -218,7 +218,7 @@ export const ITEMS: RoadmapItem[] = [
     theme: "start",
     status: "shipped",
     title: "Open sign-up",
-    summary: "No waiting list: add the connector and sign in, and your account is made.",
+    summary: "No waiting list: add Fitwell and sign in, and your account is made.",
     detail: "You prove the email address is yours with a code we send, and only then is an account created.",
   },
 
@@ -388,7 +388,7 @@ export const ITEMS: RoadmapItem[] = [
     status: "shipped",
     title: "Works in ChatGPT",
     summary: "Fitwell is listed in ChatGPT and tested there.",
-    detail: "Add it from ChatGPT's directory instead of pasting the connector address. Anyone can sign up.",
+    detail: "Add the plugin from ChatGPT's directory, with no address to paste. Anyone can sign up.",
   },
 
   // After

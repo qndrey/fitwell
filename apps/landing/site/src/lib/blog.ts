@@ -70,7 +70,7 @@ const ALL: Post[] = [
         "Log the same day, not at the end of the week. Memory is the weakest link in any food diary.",
       ] },
       { t: "h2", text: "Which assistants work" },
-      { t: "p", text: "Fitwell works in Claude (add it under Settings, Connectors, Add custom connector), in ChatGPT, where it is listed as an app, and in Cursor. You sign in with a six-digit code sent to your email; there is no password. Your records are stored in a database restricted to the EU, and you can export or delete everything by asking the assistant." },
+      { t: "p", text: "Fitwell works in ChatGPT, where you add it as a plugin, in Claude, where you add it as a connector (at claude.ai/customize/connectors), and in Cursor. You sign in with a six-digit code sent to your email; there is no password. Your records are stored in a database restricted to the EU, and you can export or delete everything by asking the assistant." },
       { t: "note", text: "Calorie numbers from any tool are estimates. They are for planning and awareness, not medical advice." },
     ],
     faq: [
@@ -82,17 +82,17 @@ const ALL: Post[] = [
     slug: "set-up-fitwell-in-claude-and-chatgpt",
     title: "How to set up Fitwell in Claude, ChatGPT or Cursor (3 steps)",
     description:
-      "Add the Fitwell connector, sign in with an emailed code and say hello. A step-by-step guide for Claude, ChatGPT and Cursor, with fixes for the common problems.",
+      "Add Fitwell to your assistant, sign in with an emailed code and say hello. A step-by-step guide for Claude, ChatGPT and Cursor, with fixes for the common problems.",
     date: "2026-12-19",
     minutes: 4,
     answer:
-      "In Claude, open Settings, then Connectors, then Add custom connector, and paste https://mcp.fitwell.fyi/mcp. In ChatGPT, add Fitwell from its app listing. Sign in with the six-digit code emailed to you, then say \"Set up my Fitwell profile\".",
+      "In ChatGPT, add the Fitwell plugin from its listing. In Claude, open claude.ai/customize/connectors, choose Add, then Add custom connector, and paste https://mcp.fitwell.fyi/mcp. Sign in with the six-digit code emailed to you, then say \"Set up my Fitwell profile\".",
     body: [
       { t: "p", text: "Fitwell is a fitness and nutrition tracker that lives inside your AI assistant. There is nothing to install and no separate app to open: you talk to the assistant you already use, and small pages (a workout player, a progress dashboard, a shopping list) appear in the chat when they help." },
-      { t: "h2", text: "Step 1: add the connector" },
-      { t: "p", text: "In Claude: go to Settings, then Connectors, then Add custom connector, and paste this address:" },
+      { t: "h2", text: "Step 1: add Fitwell" },
+      { t: "p", text: "In Claude, Fitwell is a connector: open claude.ai/customize/connectors, choose Add, then Add custom connector, and paste this address:" },
       { t: "say", text: "https://mcp.fitwell.fyi/mcp" },
-      { t: "p", text: "Once added it also shows up in the Claude app on your phone. In ChatGPT, Fitwell is listed as an app, so you can add it from there without pasting anything. In Cursor, add it as a remote MCP server with the same address." },
+      { t: "p", text: "Once added it also shows up in the Claude app on your phone. In ChatGPT, Fitwell is a plugin: add it from its listing, without pasting anything. In Cursor, add it as a remote MCP server with the same address." },
       { t: "h2", text: "Step 2: sign in" },
       { t: "p", text: "Your assistant opens the sign-in page. Enter your email, tick the consent box and type the six-digit code that arrives by email. There is no waiting list and no password: your account is created the first time you enter the code." },
       { t: "h2", text: "Step 3: start talking" },
@@ -233,16 +233,16 @@ const ALL: Post[] = [
     tag: "News",
     title: "Fitwell is open to everyone: no invite, no waiting list",
     description:
-      "Anyone can now use Fitwell. Add the connector, sign in with an emailed code and start talking. Your records are stored in the EU.",
+      "Anyone can now use Fitwell. Add Fitwell to your assistant, sign in with an emailed code and start talking. Your records are stored in the EU.",
     date: "2026-12-19",
     minutes: 3,
     answer:
-      "Fitwell is open to everyone. There is no invitation and no waiting list: add the connector to Claude, ChatGPT or Cursor, sign in with the six-digit code emailed to you and your account is created.",
+      "Fitwell is open to everyone. There is no invitation and no waiting list: add Fitwell to ChatGPT, Claude or Cursor, sign in with the six-digit code emailed to you and your account is created.",
     body: [
       { t: "p", text: "Until recently Fitwell was invite-only. Since 11 December 2026 it is not: anyone can sign up, with no invitation to ask for and no one to approve you." },
       { t: "h2", text: "How to join" },
       { t: "ol", items: [
-        "Add the Fitwell connector in your assistant. In Claude: Settings, Connectors, Add custom connector, and paste https://mcp.fitwell.fyi/mcp. In ChatGPT, add Fitwell from its listing.",
+        "Add Fitwell to your assistant. In ChatGPT, add the Fitwell plugin from its listing. In Claude, open claude.ai/customize/connectors, choose Add, then Add custom connector, and paste https://mcp.fitwell.fyi/mcp.",
         "Sign in. Enter your email, tick the consent box and type the six-digit code we send you. No password.",
         "Say \"Set up my Fitwell profile\" and start talking.",
       ] },

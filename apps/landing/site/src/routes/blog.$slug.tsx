@@ -148,7 +148,7 @@ function PostPage() {
         <section className="sheet mt-14 p-7 sm:p-8">
           <h2 className="text-2xl">Try Fitwell</h2>
           <p className="mt-3 leading-relaxed text-muted-foreground">
-            A fitness and nutrition coach inside Claude, ChatGPT and Cursor. Add the connector, sign in with an emailed code and say hello. Your records are stored in the EU.
+            A workout and food tracker inside ChatGPT and Claude. Add it, sign in with an emailed code and say hello. Your records are stored in the EU.
           </p>
           <p className="mt-5">
             <ButtonLink href="/#join">Add Fitwell</ButtonLink>

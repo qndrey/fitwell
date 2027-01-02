@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "fitwell",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Track food, training and weight by talking to your assistant: macros, meal plans, shopping lists, a workout player and progress dashboards.",
   "author": {
     "name": "Andrii Balokha",
@@ -19,7 +19,7 @@
     "com.openai": {
       "interface": {
         "displayName": "Fitwell",
-        "shortDescription": "Food, training and weight",
+        "shortDescription": "Workout and calorie tracker",
         "longDescription": "Fitwell is a food, training and body-progress tracker you use by talking.\n\nLog meals and get calories and macros (searches Frida, your own foods and Open Food Facts, scans barcodes, copies yesterday's breakfast). Build and run workouts in a card-by-card workout player with suggested weights, warm-ups, supersets, rest timers and new-best tracking. Plan a week of meals that respects your goals, allergies and dislikes, then tick off a shopping list. Log weight, measurements, sleep, steps and water, and open a progress dashboard, a weekly review, a lift-progress chart, a muscle map and illustrated exercise guides.\n\nYour data is yours: export everything or delete your account with one request. No ads, no analytics, no selling or sharing, no AI training.\n\nSign-up is open: connect Fitwell, then sign in with a 6-digit code emailed to you (no password). Details at https://fitwell.fyi. Fitwell gives general guidance, not medical advice.",
         "developerName": "Andrii Balokha",
         "category": "Productivity",
@@ -93,7 +93,7 @@
         "demo_recording_url": "https://fitwell.fyi/demo/fitwell-walkthrough.webm"
       },
       "publication": {
-        "release_notes": "Creatine tracking: set a daily amount, log doses in the chat or with one tap in the food and Today views, and get a reminder until the goal is met; nothing shows for people who do not track it. All views have a new paper look and follow the chat's light or dark theme. A new best is shown as something that weighs about as much, and can be saved as a Story picture. The dashboard has a sticker album of what you have lifted. Weekly and monthly reviews end with a small fun fact, and returning after a break is welcomed. Fixes: meal servings are rounded, and a dislike of olives no longer flags olive oil. Sign-in settings are declared in the package."
+        "release_notes": "Clearer short description: workout and calorie tracker. Creatine tracking: set a daily amount, log doses in the chat or with one tap in the food and Today views, and get a reminder until the goal is met; nothing shows for people who do not track it. All views have a new paper look and follow the chat's light or dark theme. A new best is shown as something that weighs about as much, and can be saved as a Story picture. The dashboard has a sticker album of what you have lifted. Weekly and monthly reviews end with a small fun fact, and returning after a break is welcomed. Fixes: meal servings are rounded, and a dislike of olives no longer flags olive oil. Sign-in settings are declared in the package."
       }
     }
   }

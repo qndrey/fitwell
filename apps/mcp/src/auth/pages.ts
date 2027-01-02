@@ -54,7 +54,7 @@ export function page(title: string, body: string, opts: { script?: string; statu
 
 const PRIVACY_SUMMARY =
   'Fitwell stores the food, workout and body data you share with it, which is health data, to track it for you and show it back to you. ' +
-  'It is kept in the EU, never sold or shared, and you can export or delete it at any time.';
+  "It is stored in the EU and never sold. Your assistant's company, such as OpenAI or Anthropic, handles what passes through the chat, and friends see only what you choose to share. You can export or delete it at any time.";
 
 export function emailPage(d: ConsentDescription, handle: string, opts: { email?: string; error?: string; turnstileSiteKey?: string } = {}): string {
   const who = d.clientDomain ? `${escape(d.clientName)} (${escape(d.clientDomain)})` : `${escape(d.clientName)} <span class="muted small">(name not verified)</span>`;

@@ -299,7 +299,7 @@ export const CATEGORIES: Category[] = [
   {
     id: "meals",
     title: "Meals and recipes",
-    blurb: "A week of meals built around your goals, allergies and recipes, checked before you see it, and a shopping list you tick off in the chat.",
+    blurb: "A week of meals built around your goals, allergies and recipes, and a shopping list you tick off in the chat.",
     tools: [
       {
         name: "save_recipe",
@@ -366,7 +366,7 @@ export const CATEGORIES: Category[] = [
   {
     id: "streaks",
     title: "Streaks and milestones",
-    blurb: "Weeks of training and days of logging, counted from what you did. Forgiving by design: no streak is broken by one quiet week.",
+    blurb: "Weeks of training and days of logging, counted from what you did. Forgiving by design: weekly streaks forgive a quiet week now and then.",
     tools: [
       {
         name: "get_streaks",
@@ -677,7 +677,7 @@ export const CATEGORIES: Category[] = [
       {
         name: "export_my_data",
         kind: "reads",
-        what: "Everything Fitwell stores about you as one file: profile, goals, food, workouts, templates, weigh-ins, recipes, plans, friends, streaks and email choices.",
+        what: "Everything Fitwell stores about you as one file: profile, goals, food, workouts, templates, weigh-ins, recipes, plans, friends, streaks and email choices. Chat-app connections and coach conversations are not in the file yet.",
         ask: "Export all my data.",
       },
       {

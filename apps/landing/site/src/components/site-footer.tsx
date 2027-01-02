@@ -28,7 +28,7 @@ export function Footer({ demo = false }: { demo?: boolean }): ReactNode {
           ))}
         </ul>
         <div className="space-y-3 opacity-85">
-          {demo && <p className="font-semibold">Screenshots show made-up demo data. The paper person is real, in a way.</p>}
+          <p className="font-semibold">{demo && "Screenshots show made-up demo data. "}The paper pictures are AI-generated. The person they are based on is real.</p>
           <p>
             Food data: Frida 5.5, DTU National Food Institute (CC BY 4.0), and Open Food Facts contributors (ODbL). Exercises: free-exercise-db (public domain). Typeface: Figtree (SIL OFL).
           </p>

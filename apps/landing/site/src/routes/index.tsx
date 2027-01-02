@@ -145,11 +145,15 @@ function Index() {
               <ButtonLink href={CHATGPT_URL} external className="px-4 text-base lg:px-6 lg:text-lg">
                 Add to ChatGPT
               </ButtonLink>
-              <ButtonLink href="#connect" tone="paper" className="px-4 text-base lg:px-6 lg:text-lg">
-                Add to Claude
-              </ButtonLink>
             </div>
-            <p className="sheet mt-6 hidden w-fit rounded-lg px-3 py-1.5 text-sm font-semibold lg:block">Open source · your records stay in the EU · nothing to install</p>
+            <p className="sheet mt-4 w-fit rounded-lg px-3 py-1.5 font-semibold">
+              Using Claude?{" "}
+              <a href="#connect" className="font-bold underline underline-offset-4">
+                Add it by hand
+              </a>{" "}
+              for now.
+            </p>
+            <p className="sheet mt-6 hidden w-fit rounded-lg px-3 py-1.5 text-sm font-semibold lg:block">Open source · your records are stored in the EU · nothing to install</p>
           </div>
           <div className="relative mx-auto mt-4 h-[400px] w-full max-w-[370px] md:mt-0 overflow-hidden md:overflow-visible md:h-auto md:max-w-none">
             <Screen name="results" priority className="absolute left-1.5 top-10 w-[210px] -rotate-[1.4deg] md:left-0 md:top-20 md:w-[245px] lg:left-10 lg:w-[300px]" alt="A workout in progress in Fitwell: 3 of 7 sets done, a paper body from the front and the back with the muscles worked, and a new best on the squat" />
@@ -172,13 +176,13 @@ function Index() {
                 <a href={CHATGPT_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline underline-offset-4">
                   open Fitwell in ChatGPT
                 </a>{" "}
-                and add it.
+                and add it, on your phone or a computer.
               </p>
               <p>
-                <strong className="text-foreground">Claude:</strong> go to Settings, Connectors, Add custom connector, and paste this:
+                <strong className="text-foreground">Claude:</strong> Fitwell is not in Claude's directory yet, so you add it by hand. Open claude.ai/customize/connectors, choose Add, then Add custom connector, and paste this:
               </p>
               <CopyBox value={MCP_URL} label="connector address" />
-              <p className="text-sm">Do it once on the web or a computer. It then shows up on your phone too.</p>
+              <p className="text-sm">In Claude, do it once on the web or a computer. Only add connectors you trust. <a href={GITHUB_URL} className="font-semibold text-foreground underline underline-offset-4">Mine is open source</a>, so you can check.</p>
             </Step>
             <Step n={2} title="Sign in with a code" className="tilt-b">
               <p>Type your email, tick the consent box and enter the 6 digits we send you. No password.</p>
@@ -279,7 +283,7 @@ function Index() {
             </div>
             <div className="mt-7 max-w-xl space-y-4 text-lg font-medium leading-relaxed">
               <p>
-                Your food, workouts and weigh-ins live in a database restricted to the EU. Never sold or shared, not used for ads or analytics. Ask your assistant to export or delete everything, whenever you like.
+                Your food, workouts and weigh-ins live in a database restricted to the EU. Never sold, and not used for ads or analytics. Friends see only what you choose to share. Ask your assistant to export or delete everything, whenever you like.
               </p>
               <p>
                 What you say in the chat is handled by the company behind your assistant, such as OpenAI or Anthropic.{" "}
@@ -344,6 +348,12 @@ function Index() {
               The Help page
             </a>{" "}
             knows more.
+          </p>
+          <p className="mt-3 text-lg font-semibold">
+            Tried Fitwell? Tell me what annoyed you:{" "}
+            <a href={`mailto:${EMAIL}`} className="font-bold underline underline-offset-4">
+              {EMAIL}
+            </a>
           </p>
         </div>
       </section>

@@ -63,6 +63,7 @@ export const TROUBLES: Question[] = [
     a: [
       "Check that you typed the address you want to use. Emails are limited to a few per hour per address, so wait a little before asking again.",
       "The code comes from login@fitwell.fyi, so check your spam folder too. It lasts 10 minutes; after that, start signing in again from your assistant.",
+      "New to Fitwell and on shared Wi-Fi, at a gym for example? Only a few new people can sign up from one connection each hour. Try mobile data instead.",
     ],
   },
   {

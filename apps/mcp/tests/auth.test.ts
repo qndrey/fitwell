@@ -237,6 +237,26 @@ describe('email sign-in', () => {
     }
   });
 
+  it('says so when the email with the code cannot be sent, and voids that sign-in', async () => {
+    const { b, html } = await startSignIn(await registerClient());
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fail = vi.spyOn(sent, 'push').mockImplementation(() => {
+      throw new Error('quota reached');
+    });
+    try {
+      const res = await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: 'new@example.com', consent: 'yes' }));
+      const text = await res.text();
+      expect(res.status).toBe(503);
+      expect(text).toContain('on my side');
+      expect(text).not.toContain('on their way');
+      const row = await env.DB.prepare('SELECT completed_at FROM login_requests WHERE email = ?').bind('new@example.com').first<{ completed_at: number | null }>();
+      expect(row?.completed_at).not.toBeNull();
+    } finally {
+      fail.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   it('needs the consent box', async () => {
     const { b, html } = await startSignIn(await registerClient());
     const res = await b('/authorize', form({ step: 'email', handle: hidden(html, 'handle'), email: 'ana@example.com' }));

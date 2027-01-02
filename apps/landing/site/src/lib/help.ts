@@ -80,11 +80,11 @@ export const TROUBLES: Question[] = [
   },
   {
     q: "Fitwell doesn't show up in the app on my phone",
-    a: "Add the connector on the web or desktop first (Settings, then Connectors). It then appears in the app on your phone when you're signed in to the same account.",
+    a: "In Claude, add the connector on the web or desktop first, at claude.ai/customize/connectors. It then appears in the app on your phone when you're signed in to the same account.",
   },
   {
     q: "My assistant asks me to sign in to Fitwell again",
-    a: "A sign-in stays valid while you use Fitwell and ends after 60 days without use. Sign in again from Settings, then Connectors; your data is kept.",
+    a: "A sign-in stays valid while you use Fitwell and ends after 60 days without use. Sign in again from your assistant's list of connectors or apps; your data is kept.",
   },
   {
     q: "A food isn't found",

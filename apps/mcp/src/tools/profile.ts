@@ -1,4 +1,4 @@
-import { suggestTargets, type ActivityLevel } from '@fitwell/core/domain/energy';
+import { MIN_AGE, suggestTargets, surelyAdult, type ActivityLevel } from '@fitwell/core/domain/energy';
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import { CREATINE_MAX_G } from '../analytics/creatineTypes';
@@ -55,7 +55,7 @@ export function registerProfileTools(server: McpServer, deps: { data: UserData; 
         time_zone: z.string().refine(isTimeZone, 'An IANA time zone, e.g. "Europe/Copenhagen"').optional(),
         units: z.enum(['metric', 'imperial']).optional().describe('How to present numbers to the person; storage is always metric'),
         sex: z.enum(['female', 'male']).optional().describe('For energy estimates only'),
-        birth_year: z.number().int().min(1900).max(new Date().getFullYear() - 13).optional(),
+        birth_year: z.number().int().min(1900).max(new Date().getFullYear() - MIN_AGE, 'Fitwell is for people aged 18 and over').optional(),
         height_cm: z.number().min(100).max(250).optional(),
         weight_kg: z.number().min(30).max(300).optional(),
         activity_level: z.enum(ACTIVITY).optional(),
@@ -119,6 +119,8 @@ export function registerProfileTools(server: McpServer, deps: { data: UserData; 
       const p = await data.profile();
       const missing = [!p.sex && 'sex', !p.birthYear && 'birth_year', !p.heightCm && 'height_cm', !p.weightKg && 'weight_kg', !p.activityLevel && expenditure_kcal === undefined && 'activity_level'].filter(Boolean);
       if (missing.length) return toolError(`Ask for and save these profile fields first (update_profile): ${missing.join(', ')}.`);
+      if (goal === 'lose' && !surelyAdult(p.birthYear!, new Date().getFullYear()))
+        return toolError('Fitwell suggests no calories for losing weight to anyone who may be under 18. Do not work out a number yourself: kindly suggest talking to a doctor or dietitian.');
       const targets = suggestTargets({
         sex: p.sex!,
         ageYears: new Date().getFullYear() - p.birthYear!,

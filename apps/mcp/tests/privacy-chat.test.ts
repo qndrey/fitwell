@@ -38,6 +38,6 @@ describe('the terms', () => {
     expect(terms).toContain('an AI, not a person');
     expect(terms).toContain('It can be wrong');
     expect(terms).toContain('fair amount per day');
-    expect(terms).toContain('10 December 2026');
+    expect(terms).toContain('2 January 2027');
   });
 });

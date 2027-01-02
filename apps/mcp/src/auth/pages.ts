@@ -54,7 +54,7 @@ export function page(title: string, body: string, opts: { script?: string; statu
 
 const PRIVACY_SUMMARY =
   'Fitwell stores the food, workout and body data you share with it, which is health data, to track it for you and show it back to you. ' +
-  'It is kept in the EU, never sold or shared, and you can export or delete it at any time.';
+  "It is stored in the EU and never sold. Your assistant's company, such as OpenAI or Anthropic, handles what passes through the chat, and friends see only what you choose to share. You can export or delete it at any time.";
 
 export function emailPage(d: ConsentDescription, handle: string, opts: { email?: string; error?: string; turnstileSiteKey?: string } = {}): string {
   const who = d.clientDomain ? `${escape(d.clientName)} (${escape(d.clientDomain)})` : `${escape(d.clientName)} <span class="muted small">(name not verified)</span>`;
@@ -69,7 +69,7 @@ ${title('Sign in to Fitwell', 'door')}
   <label for="email">Your email</label>
   <input id="email" type="email" name="email" autocomplete="email" required maxlength="254" value="${escape(opts.email ?? '')}" autofocus>
   <div class="check"><input id="consent" type="checkbox" name="consent" value="yes" required aria-describedby="consent-text">
-    <label for="consent" class="small" id="consent-text">${PRIVACY_SUMMARY} I agree to this.</label>
+    <label for="consent" class="small" id="consent-text">${PRIVACY_SUMMARY} I am 18 or older and I agree to this.</label>
   </div>
   <p class="small"><a href="/privacy" target="_blank" rel="noopener">Privacy notice</a></p>
   ${opts.turnstileSiteKey ? `<div class="cf-turnstile" data-sitekey="${escape(opts.turnstileSiteKey)}"></div>` : ''}
@@ -150,6 +150,7 @@ export function termsBody(contact: string, chatAi = true, ownKeys = false): stri
   <p><strong>What Fitwell is:</strong> a connector that lets an AI assistant (Claude, ChatGPT) log your food, plan meals, build and run workouts and show your progress. Fitwell is in early access and open to anyone. It is run by one person, Andrii Balokha, not a company with a support team.</p>
   <p><strong>Who runs Fitwell:</strong> Fitwell is operated by Andrii Balokha, an individual developer. "Fitwell" is the product name, not a company.</p>
   <p><strong>Not medical advice:</strong> calorie and macro targets, training suggestions and weekly reviews are general guidance, estimated from what you enter. They are not medical, dietary or other professional advice, and nothing in Fitwell diagnoses or treats anything. Talk to a doctor or a dietitian before big changes to your diet or training, and if you have a medical condition, an eating disorder, or are pregnant. Stop exercising if something hurts. Food data comes from public databases and from you, and can be wrong: check allergens on the package.</p>
+  <p><strong>Age:</strong> Fitwell is for people aged 18 and over.</p>
   <p><strong>Your account:</strong> you sign in with your own email address, and you are responsible for what is done with your account. Use Fitwell lawfully, do not try to break it, get around its limits, or reach anyone else's data, and do not use it to send messages or friend requests to people who would not want them. We may refuse or end access to anyone who breaks these terms or abuses the service.</p>
 ${chatTerms}
   <p><strong>Your data:</strong> it stays yours. Fitwell stores it only to run the service for you, as described in the <a href="/privacy">privacy notice</a>. You can export it (export_my_data) or erase it together with your account (delete_my_account) at any time.</p>
@@ -157,7 +158,7 @@ ${chatTerms}
   <p><strong>Liability:</strong> to the extent the law allows, Fitwell and its owner are not liable for indirect or consequential loss, or for any decision you make from the numbers and suggestions it shows. Nothing here limits rights you have by law that cannot be limited, or liability for intent or gross negligence.</p>
   <p><strong>Changes:</strong> if these terms change in a way that matters, the new version is posted here and the date below is updated. Using Fitwell after that means you accept it.</p>
   <p><strong>Contact:</strong> ${escape(contact)}</p>
-  <p class="muted small">Last updated 10 December 2026.</p>
+  <p class="muted small">Last updated 2 January 2027.</p>
 </div>`;
 }
 

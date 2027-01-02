@@ -277,7 +277,7 @@ const ALL: Post[] = [
     date: "2026-12-19",
     minutes: 5,
     answer:
-      "Fitwell keeps your records in a database on Cloudflare that is restricted to the EU. They are never sold or shared, and not used for ads, analytics or AI training by Fitwell. The only other companies involved are the one that sends your sign-in emails (Resend), a robot check on the sign-in form (Cloudflare Turnstile) and the food lookup service Open Food Facts, which only receives search words or barcodes. You can export or delete everything by asking your assistant.",
+      "Fitwell keeps your records in a database on Cloudflare that is restricted to the EU. They are never sold or shared, and not used for ads, analytics or AI training by Fitwell. Other companies involved are the one behind your assistant, which handles what passes through the chat, the one that sends your sign-in emails (Resend), a robot check on the sign-in form (Cloudflare Turnstile), the food lookup service Open Food Facts, which only receives search words or barcodes, and your chat app if you connect one. You can export or delete everything by asking your assistant.",
     body: [
       { t: "p", text: "Food, weight, workouts, sleep and allergies are health data, so it is fair to ask exactly where they go. This page answers that without jargon. The official version is the privacy notice, linked at the bottom." },
       { t: "h2", text: "Who is responsible" },
@@ -403,7 +403,7 @@ const ALL: Post[] = [
         "23 November: the developer name had to match a verified person, so the listing and the website now name Andrii Balokha as the person who runs Fitwell.",
         "11 December: the website links to the ChatGPT listing.",
       ] },
-      { t: "p", text: "Nothing about how your data is handled changed because of the review. Records stay in the EU and you can export or delete them any time." },
+      { t: "p", text: "Nothing about how your data is handled changed because of the review. Records are stored in the EU and you can export or delete them any time." },
     ],
   },
   {
@@ -491,7 +491,7 @@ const ALL: Post[] = [
   {
     slug: "release-notes-18-december-2026",
     tag: "Release notes",
-    title: "What's new, 18 December 2026: Telegram commands, your own API key and a safer allergy check",
+    title: "What's new, 18 December 2026: Telegram commands, your own API key and a better allergy check",
     description:
       "Start a workout with /workout, see your week with /week, use your own API key for the chat coach, and a fix to allergy warnings.",
     date: "2026-12-18",

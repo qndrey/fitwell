@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { EMAIL, GITHUB_URL, PRIVACY_URL } from "@/lib/site";
+import { EMAIL, GITHUB_URL, INSTAGRAM_URL, PRIVACY_URL, TIKTOK_URL } from "@/lib/site";
 
 const LINKS = [
   { href: "/", label: "Home" },
@@ -9,6 +9,8 @@ const LINKS = [
   { href: "/help", label: "Help" },
   { href: "/roadmap", label: "Roadmap" },
   { href: "/#support", label: "Support Fitwell" },
+  { href: INSTAGRAM_URL, label: "Instagram" },
+  { href: TIKTOK_URL, label: "TikTok" },
   { href: GITHUB_URL, label: "Open source on GitHub" },
   { href: PRIVACY_URL, label: "Privacy notice" },
   { href: `mailto:${EMAIL}`, label: EMAIL },

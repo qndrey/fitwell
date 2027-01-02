@@ -135,7 +135,7 @@ describe('dashboard cards: structure (AC3, AC5)', () => {
     const v = await open(p);
     const card = v.frame.locator('section.pcard[data-key="weight"]');
     await pwExpect(card.locator('.big')).toHaveText(`${p.weight.trendKg!.toLocaleString('en-GB', { maximumFractionDigits: 1 })} kg`);
-    await pwExpect(card.getByText(/^trend, .* kg since \d+ \w+ \(7-day average\)$/)).toBeVisible();
+    await pwExpect(card.getByText(/^trend, .* kg since \d+ \w+( \d{4})? \(7-day average\)$/)).toBeVisible();
     await pwExpect(card.locator('.hrow', { hasText: 'Last weigh-in' })).toBeVisible();
     await pwExpect(card.locator('h2.sr-only')).toHaveText('Weight');
   }, 60_000);

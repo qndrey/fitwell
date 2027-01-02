@@ -201,6 +201,12 @@ async function sendCode(request: Request, deps: LoginDeps, handle: string, rawEm
       await deps.mailer.send(signInMail(email, code, link, 'your agent'));
     } catch (e) {
       console.error('sign-in email failed', e instanceof Error ? e.message : e);
+      // Say so instead of letting them wait for a code that never comes. With sign-up open every address is mailed, so this
+      // tells nobody whether an account exists; with it closed only known addresses are, so there the page stays the same.
+      if (open) {
+        await deps.db.prepare('UPDATE login_requests SET completed_at = ? WHERE id = ?').bind(now, id).run(); // void it
+        return problem("I couldn't send the email with your code. That's on my side, not yours. Close this window and start again from your agent in a few minutes, or write to hello@fitwell.fyi.", 503);
+      }
     }
   }
   const { body, script } = codePage(handle, id, email);

@@ -96,7 +96,7 @@ ${title('Check your email', 'box')}
   <div class="actions"><button class="primary" name="step" value="code">Continue</button></div>
 </form>
 <p class="muted small" id="wait" aria-live="polite">Opened the link in this browser? This page continues by itself. On another device, type the code instead.</p>
-<p class="muted small">Wrong address or no email? Close this window and start signing in again from your agent.</p>`;
+<p class="muted small">No email after two minutes? Check your spam folder. On shared Wi-Fi only a few new people can sign up each hour, so try another connection. Wrong address? Close this window and start signing in again from your agent.</p>`;
   const script = `
 const f=document.getElementById('code-form');
 const body=new URLSearchParams({step:'poll',handle:f.handle.value,login:f.login.value});
